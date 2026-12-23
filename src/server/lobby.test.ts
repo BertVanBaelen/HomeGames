@@ -340,8 +340,9 @@ describe('guests', () => {
     gone(jan, 'Jan');
     // Their connection is still open for a moment.
     for (const msg of [{ t: 'invite', game: 'oxo', to: 's' }, { t: 'share' }, { t: 'solo', game: 'oxo' }]) lobby.handle(tim, msg);
-    lobby.disconnect(tim);
     expect([inbox[tim].at(-1), last('s').invite]).toEqual([{ t: 'bye' }, null]);
+    lobby.disconnect(tim);
+    expect(inbox[tim].at(-1)).toEqual({ t: 'bye' });
   });
   test('a guest who stops is gone, and the others stay', () => {
     const code = share(), tim = join('Tim'), jan = join('Jan');
