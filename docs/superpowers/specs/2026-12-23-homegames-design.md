@@ -52,7 +52,7 @@ Voor de eerste aanmelding koos Bert een code per e-mail via zijn Resend-account,
 - Eén TypeScript-project met één `package.json`: `src/shared` (berichten en types), `src/server` en `src/web`. Node 26 voert de TypeScript van de server rechtstreeks uit; alleen de website wordt gebouwd, met Vite.
 - **Server:** Fastify met `@fastify/static`, `@fastify/cookie`, `@fastify/rate-limit` en `@fastify/websocket`, `@simplewebauthn/server`, en `node:sqlite` in `/data`.
 - **Website:** React, Tailwind met daisyUI, Motion, `canvas-confetti` en `@simplewebauthn/browser`. De lettertypes Fredoka en Nunito komen uit `@fontsource`; de site haalt niets op bij andere servers.
-- **Mail:** één `fetch` naar `https://api.resend.com/emails`, zonder extra bibliotheek. Resend weigert verzoeken zonder `User-Agent`, dus de app stuurt die mee.
+- **Mail:** één `fetch` naar `https://api.resend.com/emails`, zonder extra bibliotheek. Resend weigert verzoeken zonder `User-Agent`, dus de app stuurt die mee. De mail heeft de kleuren van de site en een getekend spelbord, zonder afbeeldingen of links, en ook een versie met alleen tekst.
 - **Vlaggen:** `flag-icons`, alleen op de server. Landnamen komen uit `Intl.DisplayNames('nl')`.
 
 ## Instellingen in Home Assistant

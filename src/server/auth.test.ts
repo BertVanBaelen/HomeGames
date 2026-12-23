@@ -136,7 +136,7 @@ describe('the emailed code', () => {
 });
 
 describe('Resend', () => {
-  test('sends one plain mail with only the code', async () => {
+  test('sends one mail with only the code', async () => {
     const fetch = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => new Response('{}'));
     await resendMailer('re_key', 'HomeGames <games@example.com>', fetch)(SAM, '123456');
     const [url, init] = fetch.mock.calls[0];
@@ -146,6 +146,14 @@ describe('Resend', () => {
     expect(body).toMatchObject({ from: 'HomeGames <games@example.com>', to: [SAM] });
     expect(body.text).toContain('123456');
     expect(body.text).not.toMatch(/https?:/);
+  });
+  test('the mail shows the code in one piece, and loads or links to nothing', async () => {
+    let mail = { text: '', html: '' };
+    await resendMailer('re_key', 'a@example.com', async (_url, init) => { mail = JSON.parse(init!.body as string); return new Response('{}'); })(SAM, '123456');
+    expect(mail.text).toContain('123456');
+    expect(mail.html).toMatch(/>123456</);
+    expect(mail.html).toContain('10 minuten geldig');
+    expect(mail.html).not.toMatch(/https?:|<a\b|<img|src=|url\(/);
   });
   test('an error names the reason but not the key or the address', async () => {
     const fetch = async () => new Response(JSON.stringify({ name: 'validation_error', message: `only to ${SAM}` }), { status: 403 });
