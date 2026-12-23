@@ -68,6 +68,8 @@ afterAll(async () => {
 
 test('an address that is not listed gets no further, and a passkey is enough the next time', async () => {
   const { page } = await visitor('Mallory', PHONE);
+  await button(page, 'Inloggen met passkey').waitFor();
+  await page.waitForTimeout(500);
   await shot(page, 'login-phone');
   await button(page, 'Eerste keer op dit toestel?').click();
   await page.getByLabel('Je e-mailadres').fill('mallory@example.com');
@@ -79,6 +81,8 @@ test('an address that is not listed gets no further, and a passkey is enough the
   await page.context().close();
 
   await button(finn.page, 'Uitloggen').click();
+  await finn.page.getByRole('heading', { name: 'Klaar om te spelen?' }).waitFor();
+  await finn.page.waitForTimeout(500);
   await shot(finn.page, 'login-desktop');
   await button(finn.page, 'Inloggen met passkey').click();
   await finn.page.getByText('Hoi Finn').first().waitFor();
@@ -105,6 +109,7 @@ describe.concurrent('three pairs play at the same time', () => {
       await cell(p, i);
     }
     await noor.page.getByText('Jij bent aan zet').waitFor();
+    await noor.page.waitForTimeout(1000);
     await shot(noor.page, 'oxo-phone');
 
     await sam.context.setOffline(true);

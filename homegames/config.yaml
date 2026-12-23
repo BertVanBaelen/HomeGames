@@ -1,0 +1,31 @@
+# The release workflow uses this version as the image tag.
+name: HomeGames
+version: "0.1.0"
+slug: homegames
+description: Playful website with games for one or two players, with passkey sign-in.
+url: https://github.com/BertVanBaelen/HomeGames
+arch:
+  - amd64
+  - aarch64
+image: ghcr.io/bertvanbaelen/homegames
+init: false
+startup: application
+boot: auto
+watchdog: http://[HOST]:[PORT:8080]/healthz
+# The add-on stops for a moment during a backup, so the database is copied whole.
+backup: cold
+
+ports:
+  8080/tcp: 8095
+ports_description:
+  8080/tcp: HomeGames website (point your Cloudflare Tunnel at this port)
+
+# Options are read when the add-on starts. New ones may only ever be added as
+# optional (with ?): a required one would block updates of installed add-ons.
+options:
+  emails: []
+schema:
+  emails:
+    - email
+  resend_api_key: password?
+  mail_from: str?

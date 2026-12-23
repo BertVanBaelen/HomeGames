@@ -82,7 +82,7 @@ De add-on krijgt een `watchdog` op `/healthz` en ondersteunt `amd64` en `aarch64
 **Nieuw toestel of passkey kwijt.** Dezelfde stappen als de eerste keer. Een adres kan dus meerdere passkeys hebben, en de naam blijft bewaard. Dit geldt ook als de domeinnaam van de tunnel verandert: een passkey hoort bij één domeinnaam, dus de app bewaart die erbij.
 
 **Regels**
-- Een code geldt 10 minuten, werkt één keer en vervalt na 5 foute pogingen. Een nieuwe code maakt de vorige in dezelfde browser ongeldig. De mail bevat alleen de code, geen link. De database bewaart alleen de hash.
+- Een code geldt 10 minuten, werkt één keer en vervalt na 5 foute pogingen. Een nieuwe code maakt de vorige in dezelfde browser ongeldig. De mail bevat alleen de code, geen link. De server houdt alleen de hash bij, in het geheugen: na een herstart vraag je een nieuwe code.
 - Een code werkt alleen in de browser die ze aanvroeg (via een tijdelijke cookie), en geeft enkel recht op het maken van een passkey, niet op inloggen.
 - Per adres verstuurt de app hoogstens één code per minuut en vijf per uur.
 - Mislukt het versturen, dan komt dat in het log, zonder het volledige e-mailadres. Het scherm raadt aan de spammap te bekijken of de beheerder te vragen.
@@ -153,7 +153,7 @@ Voor elk spel bepaalt de server alles: het begin, de geldige zetten, de uitslag,
 
 ## Uitbrengen
 
-`repository.yaml` en de add-on-map `homegames/` met `config.yaml`, `Dockerfile`, `DOCS.md`, `CHANGELOG.md`, icoon en Nederlandse en Engelse vertalingen van de instellingen. Een versietag laat GitHub Actions de image voor beide architecturen naar `ghcr.io/bertvanbaelen/homegames` sturen. Bert zet dat pakket één keer op publiek.
+`repository.yaml` en de add-on-map `homegames/` met `config.yaml`, `Dockerfile`, `DOCS.md`, `CHANGELOG.md`, icoon en Nederlandse en Engelse vertalingen van de instellingen. Staat er op `main` een nieuwe versie in `config.yaml` en slagen alle controles, dan stuurt GitHub Actions de image voor beide architecturen naar `ghcr.io/bertvanbaelen/homegames` en maakt het de versietag, zoals bij Home AI. Bert zet dat pakket één keer op publiek.
 
 ## Vrij voor de bouwer
 

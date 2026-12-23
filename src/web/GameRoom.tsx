@@ -15,7 +15,7 @@ export function GameRoom({ room, me, send }: { room: Room; me: string; send: Sen
     <main className={`game-${room.game} ${room.game === 'uno' ? '' : 'on-dark'} min-h-dvh overflow-x-clip bg-(--g) text-(--gi)`}>
       <div className="mx-auto flex min-h-dvh max-w-[30rem] flex-col gap-5 p-5">
         <header className="flex items-center justify-between">
-          <button type="button" className="btn btn-ghost -ml-3 text-lg hover:bg-black/10" onClick={() => send({ t: 'leave' })}>← Lobby</button>
+          <button type="button" className="btn btn-ghost -ml-3 text-lg text-(--gi)! hover:bg-black/10" onClick={() => send({ t: 'leave' })}>← Lobby</button>
           <h1 className="text-3xl font-bold">{GAMES[room.game]}</h1>
         </header>
         {room.opponent?.away && <p role="status" className="rounded-3xl bg-neutral px-4 py-3 text-center text-neutral-content">{room.opponent.name} is even weg. Het spel wacht een minuut.</p>}

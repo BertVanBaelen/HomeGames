@@ -1,0 +1,40 @@
+# HomeGames
+
+Een website met spelletjes: OXO, Uno, 4 op een rij en Vlaggen raden. Je speelt alleen, of met twee op twee toestellen.
+
+## Wat je nodig hebt
+
+- **Een domeinnaam met https**, bijvoorbeeld via een Cloudflare Tunnel. Passkeys werken niet op `http://<ip-adres>:8095`; dat ligt aan de browser.
+- **Een account bij [Resend](https://resend.com)** met een geverifieerd domein, om de codes te versturen.
+
+## Instellen
+
+1. Maak in Resend een sleutel met alleen *Sending access*.
+2. Vul op het tabblad **Configuratie** in:
+   - **E-mailadressen van de spelers**: wie mag inloggen.
+   - **Resend-sleutel** en **Afzender van de mails**, bijvoorbeeld `HomeGames <spelletjes@voorbeeld.be>`.
+   - Onder **Netwerk**: de poort van de website, standaard 8095.
+3. Laat je tunnel naar `http://<ip-adres van Home Assistant>:8095` wijzen.
+4. Start de add-on en open je domeinnaam.
+
+Herstart de add-on na elke wijziging.
+
+## De eerste keer op een toestel
+
+Kies **Eerste keer op dit toestel?**, vul je e-mailadres in en daarna de code uit de mail. Dan maak je een passkey. Vanaf dan log je in met je vingerafdruk, gezicht of pincode. Je kunt op elk toestel een eigen passkey maken.
+
+## Goed om te weten
+
+- **Een adres weghalen** wist bij de volgende start ook de naam en de passkeys van die speler. Zet je het adres terug, dan begint die speler opnieuw.
+- **Een andere domeinnaam** betekent dat iedereen een nieuwe passkey moet maken, met een nieuwe code. Een passkey hoort bij één domein.
+- **De e-mailadressen** gaan naar Resend om de code te versturen. Andere spelers zien alleen je naam.
+- **De add-on stopt even** tijdens een back-up van Home Assistant. Lopende spelletjes gaan dan verloren.
+
+## Als het niet lukt
+
+| Wat je ziet | Wat je kunt doen |
+|---|---|
+| Geen mail | Kijk bij je spam en in het logboek van de add-on. Staat het adres op de lijst en is de add-on daarna herstart? |
+| "Een passkey maken kan nog niet" | De Resend-sleutel of de afzender is nog leeg. |
+| Een foutmelding over https | Open de site via je domeinnaam, niet via het ip-adres. |
+| De add-on start niet | Kijk in het logboek. |

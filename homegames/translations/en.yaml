@@ -1,0 +1,12 @@
+configuration:
+  emails:
+    name: Email addresses of the players
+    description: Only these addresses can sign in. When you remove one, the name and passkeys of that player are deleted at the next start. Restart the add-on after a change.
+  resend_api_key:
+    name: Resend API key
+    description: The add-on sends the 6-digit codes with it. A key with only Sending access is enough.
+  mail_from:
+    name: Sender of the emails
+    description: An address on a domain you verified in Resend, for example HomeGames <games@example.com>.
+network:
+  8080/tcp: The port of the website. Point your Cloudflare Tunnel at it.

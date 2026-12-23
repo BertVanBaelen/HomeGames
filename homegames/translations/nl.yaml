@@ -1,0 +1,12 @@
+configuration:
+  emails:
+    name: E-mailadressen van de spelers
+    description: Alleen deze adressen kunnen inloggen. Haal je een adres weg, dan verdwijnen bij de volgende start ook de naam en de passkeys van die speler. Herstart de add-on na een wijziging.
+  resend_api_key:
+    name: Resend-sleutel
+    description: Hiermee verstuurt de add-on de codes van 6 cijfers. Een sleutel die alleen mag versturen (Sending access) is genoeg.
+  mail_from:
+    name: Afzender van de mails
+    description: Een adres op een domein dat je in Resend hebt geverifieerd, bijvoorbeeld HomeGames <spelletjes@voorbeeld.be>.
+network:
+  8080/tcp: De poort van de website. Laat je Cloudflare Tunnel hiernaar wijzen.

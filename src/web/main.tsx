@@ -51,7 +51,7 @@ function Online({ onSignedOut }: { onSignedOut: () => void }) {
 }
 
 const Toast = ({ text }: { text: string }) => (
-  <motion.div initial={{ y: -80, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -80, opacity: 0 }} className="alert alert-neutral justify-center border-0 text-center text-base whitespace-normal">
+  <motion.div initial={{ y: -80, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -80, opacity: 0 }} className="mx-auto rounded-3xl bg-neutral px-5 py-3 text-center text-base whitespace-normal text-neutral-content shadow-xl">
     {text}
   </motion.div>
 );
