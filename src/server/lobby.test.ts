@@ -62,6 +62,11 @@ describe('inviting', () => {
     expect(last('s').invite).toEqual({ dir: 'in', game: 'oxo', name: 'Noor' });
     expect(notices('s')).toEqual(['Noor daagde jou net uit']);
   });
+  test('someone who is invited has to answer before playing alone', () => {
+    lobby.handle('n', { t: 'invite', game: 'oxo', to: 's' });
+    lobby.handle('s', { t: 'solo', game: 'uno' });
+    expect([room('s'), notices('s')]).toEqual([null, ['Noor daagde jou net uit']]);
+  });
   test('an invite ends when one of them leaves', () => {
     lobby.handle('n', { t: 'invite', game: 'oxo', to: 's' });
     lobby.disconnect('n');

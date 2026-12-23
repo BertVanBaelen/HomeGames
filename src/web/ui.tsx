@@ -15,6 +15,8 @@ export interface BoardProps<V> {
 }
 export const pop = { type: 'spring', stiffness: 500, damping: 18 } as const;
 export const otherSeat = (seat: Seat): Seat => (seat === 0 ? 1 : 0);
+/** Who a mark or disc belongs to, for screen readers. */
+export const owner = (room: Room, seat: Seat) => (seat === room.seat ? 'jij' : (room.opponent?.name ?? 'computer'));
 export const opponentName = (room: Room) => room.opponent?.name ?? 'De computer';
 
 const AVATARS = ['#ff6b5e', '#7cd4b4', '#8fb3ff', '#ffc831', '#e59bff', '#ffa24c'];

@@ -69,7 +69,9 @@ export class Lobby {
     const room = this.#rooms.get(id), invite = this.#invites.get(id);
     switch (m.t) {
       case 'solo':
-        if (game && !room && !invite) this.#open(game, [id, null]);
+        if (!game || room) break;
+        if (!invite) this.#open(game, [id, null]);
+        else if (invite.to === id) this.#invitedFirst(invite);
         break;
       case 'invite':
         if (game && !room) this.#invite(id, m.to, game);
@@ -104,9 +106,11 @@ export class Lobby {
   #seat = (room: Room, id: string): Seat => (room.seats[0] === id ? 0 : 1);
   #notice = (id: string, text: string) => this.#online.has(id) && this.#send(id, { t: 'notice', text });
 
+  #invitedFirst = (invite: Invite) => this.#notice(invite.to, `${this.#name(invite.from)} daagde jou net uit`);
+
   #invite(from: string, to: unknown, game: GameId) {
     const pending = this.#invites.get(from);
-    if (pending) return void (pending.to === from && this.#notice(from, `${this.#name(pending.from)} daagde jou net uit`));
+    if (pending) return void (pending.to === from && this.#invitedFirst(pending));
     if (typeof to !== 'string' || to === from || !this.#players().some((p) => p.id === to)) return;
     if (!this.#online.has(to)) return void this.#notice(from, `${this.#name(to)} is niet meer online`);
     if (this.#rooms.has(to) || this.#invites.has(to)) return void this.#notice(from, `${this.#name(to)} is net bezet`);

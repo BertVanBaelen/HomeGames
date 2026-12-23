@@ -1,6 +1,6 @@
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import { motion } from 'motion/react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { pop } from './ui.tsx';
 import { post, Problem, type Session } from './server.ts';
 
@@ -22,17 +22,23 @@ export function Login({ signup, onDone }: { signup: boolean; onDone: (player: Pl
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
+  /** True for a player who already chose a name on another device. */
+  const [known, setKnown] = useState(false);
+  const running = useRef(false);
   const [player, setPlayer] = useState<Player | null>(null);
   const [mayResend, setMayResend] = useState(false);
 
-  /** Runs one step; on trouble it shows why and returns to where the player can try again. */
+  /** Runs one step at a time, so a double tap does nothing extra; on trouble it shows why and returns to where the player can try again. */
   const step = (back: Stage, work: () => Promise<void>) => async (e?: { preventDefault: () => void }) => {
     e?.preventDefault();
+    if (running.current) return;
+    running.current = true;
     setError('');
     await work().catch((err) => {
       setError(explain(err));
       setStage(back);
     });
+    running.current = false;
   };
   const finish = ({ player }: { player: Player }) => {
     setPlayer(player);
@@ -56,8 +62,9 @@ export function Login({ signup, onDone }: { signup: boolean; onDone: (player: Pl
       finish(await post('/api/passkey', { response: await startRegistration({ optionsJSON }) }));
     })();
   const checkCode = step('code', async () => {
-    const known = await post('/api/code/check', { code });
-    if (known.name) setName(known.name);
+    const player = await post('/api/code/check', { code });
+    setName(player.name ?? '');
+    setKnown(player.name !== null);
     setStage('name');
   });
 
@@ -114,10 +121,11 @@ export function Login({ signup, onDone }: { signup: boolean; onDone: (player: Pl
           </Panel>
         )}
         {stage === 'name' && (
-          <Panel title={name && !error ? `Hoi ${name}` : 'Hoe heet je?'} onSubmit={(e) => { e.preventDefault(); void register('name'); }}>
-            <Field label="Deze naam zien andere spelers" autoComplete="given-name" maxLength={20} value={name} onChange={setName} />
+          <Panel title={known ? `Hoi ${name}` : 'Hoe heet je?'} onSubmit={(e) => { e.preventDefault(); void register('name'); }}>
+            {known ? <p className="text-base-content/80">Maak een passkey voor dit toestel.</p> : <Field label="Deze naam zien andere spelers" autoComplete="given-name" maxLength={20} value={name} onChange={setName} />}
             {problem}
             <button type="submit" className={main}>Maak mijn passkey</button>
+            <button type="button" className="btn btn-ghost btn-lg" onClick={() => { setError(''); setStage('start'); }}>Terug</button>
           </Panel>
         )}
         {stage === 'busy' && (

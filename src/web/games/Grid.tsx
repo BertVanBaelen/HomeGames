@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import type { GridView, Seat } from '../../shared/protocol.ts';
-import { opponentName, pop, Scores, Status, type BoardProps } from '../ui.tsx';
+import { opponentName, owner, pop, Scores, Status, type BoardProps } from '../ui.tsx';
 
 type Props = BoardProps<GridView> & { me: string };
 const wobble = { scale: [1, 1.12, 1], rotate: [0, 4, 0] };
@@ -27,7 +27,7 @@ export function Oxo({ room, view, me, send }: Props) {
       <div className="mx-auto grid w-full max-w-[min(30rem,60dvh)] grid-cols-3 gap-3 rounded-[2.2rem] bg-(--gd) p-3">
         <AnimatePresence initial={false}>
           {view.board.map((cell, i) => (
-            <motion.button key={`${room.round} ${i}`} type="button" whileTap={{ scale: 0.92 }} aria-disabled={!mine || cell !== null} aria-label={`Vak ${i + 1}, ${cell === null ? 'leeg' : cell === 0 ? 'kruisje' : 'rondje'}`} onClick={() => send({ t: 'move', move: i })} className="flex aspect-square cursor-pointer items-center justify-center rounded-3xl bg-white">
+            <motion.button key={`${room.round} ${i}`} type="button" whileTap={{ scale: 0.92 }} aria-disabled={!mine || cell !== null} aria-label={`Vak ${i + 1}, ${cell === null ? 'leeg' : owner(room, cell)}`} onClick={() => send({ t: 'move', move: i })} className="flex aspect-square cursor-pointer items-center justify-center rounded-3xl bg-white">
               {cell !== null && <Mark seat={cell} wins={view.line?.includes(i)} />}
             </motion.button>
           ))}
@@ -55,9 +55,9 @@ export function Vier({ room, view, me, send }: Props) {
       <div className="mx-auto -mt-1 grid w-[calc(100%+1rem)] max-w-[min(31rem,70dvh)] -translate-x-2 grid-cols-7 rounded-[1.8rem] bg-(--gd) p-2 shadow-[0_10px_0_#0e2768] sm:w-full sm:translate-x-0">
         {[0, 1, 2, 3, 4, 5, 6].map((col) => {
           const cells = [0, 1, 2, 3, 4, 5].map((row) => row * 7 + col);
-          const filled = cells.filter((i) => view.board[i] !== null).length;
+          const filled = cells.flatMap((i) => view.board[i] ?? []).reverse();
           return (
-            <button key={col} type="button" aria-disabled={!mine || filled === 6} aria-label={`Kolom ${col + 1}, ${filled} van 6 gevuld`} onClick={() => send({ t: 'move', move: col })} className="flex cursor-pointer flex-col gap-1.5 overflow-hidden rounded-3xl p-[3px] py-1 transition-colors hover:bg-white/10">
+            <button key={col} type="button" aria-disabled={!mine || filled.length === 6} aria-label={`Kolom ${col + 1}, ${filled.length ? `van onder naar boven: ${filled.map((seat) => owner(room, seat)).join(', ')}` : 'leeg'}`} onClick={() => send({ t: 'move', move: col })} className="flex cursor-pointer flex-col gap-1.5 overflow-hidden rounded-3xl p-[3px] py-1 transition-colors hover:bg-white/10">
               {cells.map((i, row) => (
                 <span key={i} className="block aspect-square w-full rounded-full bg-[#0e2768]">
                   <AnimatePresence initial={false}>

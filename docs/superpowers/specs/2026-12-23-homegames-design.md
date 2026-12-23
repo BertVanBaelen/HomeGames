@@ -101,7 +101,7 @@ De add-on krijgt een `watchdog` op `/healthz` en ondersteunt `amd64` en `aarch64
 - Een speler heeft hoogstens één uitnodiging (verstuurd of ontvangen) en één spel tegelijk. Wie bezet is, kan niet uitgenodigd worden.
 - Dezelfde speler op twee toestellen ziet op beide hetzelfde spel.
 - Valt de verbinding weg, dan verbindt de site vanzelf opnieuw en gaat het spel verder. Een spel met twee wacht 60 seconden op de speler die weg is en stopt dan met een melding; niemand wint. Een spel alleen blijft 30 minuten klaarstaan.
-- De server en de site sturen elkaar elke 30 seconden een teken, omdat Cloudflare stille verbindingen sluit.
+- De server en de site sturen elkaar elke 5 seconden een teken. Blijft een toestel 12 seconden stil, dan geldt het als weg en wacht het spel.
 - Wie op "Lobby" tikt tijdens een spel, stopt het spel. De tegenstander ziet dat.
 - Na afloop kunnen beide spelers "Nog een keer" kiezen; het nieuwe spel start als beiden dat doen. Wie begint, wisselt per spel. De stand telt door zolang ze samen blijven.
 

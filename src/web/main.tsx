@@ -37,7 +37,7 @@ function Online({ onSignedOut }: { onSignedOut: () => void }) {
     <>
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={screen} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
-          {state.room ? <GameRoom room={state.room} me={state.me.name} send={send} /> : <Lobby state={state} send={send} onLogout={() => post('/api/logout').then(onSignedOut, () => {})} />}
+          {state.room ? <GameRoom room={state.room} me={state.me.name} send={send} /> : <Lobby state={state} notice={notice} send={send} onLogout={() => post('/api/logout').then(onSignedOut, () => {})} />}
         </motion.div>
       </AnimatePresence>
       <div className="toast toast-top toast-center z-50 w-full max-w-md" role="status">

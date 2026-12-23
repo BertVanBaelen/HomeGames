@@ -22,7 +22,7 @@ declare module 'fastify' {
 }
 
 /** Cloudflare drops silent connections, and a phone that goes to sleep does not say goodbye. */
-const PING_MS = 25_000, SILENT_MS = 60_000;
+const PING_MS = 5_000, SILENT_MS = 12_000;
 
 const WEB = resolve(import.meta.dirname, '../../dist');
 const NOT_HERE = `<!doctype html><html lang="nl"><meta charset="utf-8"><title>HomeGames</title>
@@ -71,12 +71,17 @@ export async function buildApp({ db, emails, sendCode, logger = false }: { db: D
   });
   await app.register(auth, { db, emails, sendCode });
 
-  const sockets = new Map<string, Map<WebSocket, number>>();
+  interface Line {
+    heard: number;
+    /** False once the player logged out, also in another tab, or the session expired. */
+    signedIn: () => boolean;
+  }
+  const sockets = new Map<string, Map<WebSocket, Line>>();
   const lobby = new Lobby(db.players, (id, msg) => sockets.get(id)?.forEach((_, socket) => socket.send(JSON.stringify(msg))));
   const ping = setInterval(() => {
     for (const mine of sockets.values())
-      for (const [socket, heard] of mine) {
-        if (heard < Date.now() - SILENT_MS) socket.terminate();
+      for (const [socket, line] of mine) {
+        if (line.heard < Date.now() - SILENT_MS || !line.signedIn()) socket.terminate();
         else socket.send('{"t":"ping"}');
       }
   }, PING_MS);
@@ -84,10 +89,11 @@ export async function buildApp({ db, emails, sendCode, logger = false }: { db: D
 
   app.get('/api/ws', { websocket: true, preValidation: async (req, reply) => sessionPlayer(db, req) || reply.code(401).send({ error: 'session' }) }, (socket, req) => {
     const { id } = sessionPlayer(db, req)!;
-    const mine = sockets.get(id) ?? new Map<WebSocket, number>();
-    sockets.set(id, mine.set(socket, Date.now()));
+    const mine = sockets.get(id) ?? new Map<WebSocket, Line>();
+    const line = { heard: Date.now(), signedIn: () => sessionPlayer(db, req) !== undefined };
+    sockets.set(id, mine.set(socket, line));
     socket.on('message', (data) => {
-      mine.set(socket, Date.now());
+      line.heard = Date.now();
       let msg: unknown;
       try {
         msg = JSON.parse(String(data));

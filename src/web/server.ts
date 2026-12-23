@@ -31,8 +31,8 @@ export const getSession = (): Promise<Session> => request('/api/session');
 
 export type Send = (msg: ToServer) => void;
 
-/** The server pings every 25 seconds, so a longer silence means the line is dead. */
-const SILENT_MS = 40_000;
+/** The server pings every 5 seconds, so a longer silence means the line is dead. */
+const SILENT_MS = 12_000;
 
 /** The live connection. It reconnects by itself, and calls `onSignedOut` when the session is gone. */
 export function useServer(onSignedOut: () => void) {

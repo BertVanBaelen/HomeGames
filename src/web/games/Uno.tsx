@@ -33,8 +33,14 @@ export function Uno({ room, view, me, send }: BoardProps<UnoView> & { me: string
   }, [wild]);
 
   const mine = view.turn === room.seat;
+  // After a card the others slide under the finger, so the second half of a double tap must not count.
+  const tapped = useRef(0);
+  const doubleTap = () => Date.now() - tapped.current < 400 || ((tapped.current = Date.now()), false);
+  const holder = useRef<HTMLDivElement>(null);
   const play = (card: UnoView['hand'][number]) => {
-    if (!card.ok) return;
+    if (!card.ok || doubleTap()) return;
+    // The played card disappears; without this the keyboard would start again at the top of the page.
+    holder.current?.focus({ preventScroll: true });
     if (card.colour) send({ t: 'move', move: { play: card.id } });
     else setWild(card);
   };
@@ -90,7 +96,7 @@ export function Uno({ room, view, me, send }: BoardProps<UnoView> & { me: string
       >
         {view.drawn ? 'Die past! Leggen?' : mine ? `Speel ${view.colour}${top}` : room.opponent ? `${opponentName(room)} is aan zet` : 'De computer denkt na'}
       </Status>
-      <div className="relative mt-auto flex flex-col pt-10 pb-2 short:pt-7">
+      <div ref={holder} tabIndex={-1} role="group" aria-label="Kaarten in je hand" className="relative mt-auto flex flex-col pt-10 pb-2 outline-none short:pt-7">
         {view.hand.length === 1 && !room.result && <span className="absolute top-8 right-0 z-10"><UnoBadge /></span>}
         {rows.map((row, r) => (
           <ul key={r} className="flex justify-center pr-12" style={{ marginTop: r ? '-3.6rem' : 0 }} aria-label={r ? undefined : 'Jouw kaarten'}>
@@ -124,7 +130,7 @@ export function Uno({ room, view, me, send }: BoardProps<UnoView> & { me: string
           <h2 className="mb-4 text-3xl font-semibold">Kies een kleur</h2>
           <div className="grid grid-cols-2 gap-3">
             {COLOURS.map((colour) => (
-              <button key={colour} type="button" className="btn btn-xl h-20 border-0 capitalize" style={{ background: HEX[colour], color: colour === 'geel' ? '#1b1f3b' : '#fff' }} onClick={() => { send({ t: 'move', move: { play: wild!.id, colour } }); setWild(null); }}>
+              <button key={colour} type="button" className="btn btn-xl h-20 border-0 capitalize" style={{ background: HEX[colour], color: colour === 'geel' ? '#1b1f3b' : '#fff' }} onClick={() => { if (doubleTap()) return; send({ t: 'move', move: { play: wild!.id, colour } }); setWild(null); }}>
                 {colour}
               </button>
             ))}

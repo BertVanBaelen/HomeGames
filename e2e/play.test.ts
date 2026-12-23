@@ -1,14 +1,16 @@
 import type { AddressInfo } from 'node:net';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core';
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { buildApp } from '../src/server/app.ts';
 import { openDb } from '../src/server/db.ts';
+import { games } from '../src/server/games/index.ts';
+import { DECK } from '../src/server/games/uno.ts';
 
 /** Needs a build (`npm run build`) and an installed Chrome. */
 /** The phone is an iPhone with Safari's address bar in view. */
 const PHONE = { width: 390, height: 664 }, DESKTOP = { width: 1280, height: 800 };
 const NAMES = ['Noor', 'Sam', 'Lotte', 'Finn', 'Eva', 'Tom'];
-const EMAILS = NAMES.map((n) => `${n.toLowerCase()}@example.com`);
+const EMAILS = [...NAMES, 'Gus'].map((n) => `${n.toLowerCase()}@example.com`);
 const codes = new Map<string, string>();
 const problems: string[] = [];
 
@@ -66,7 +68,10 @@ async function together(game: string, a: Player, b: Player) {
 const result = (p: Player) => p.page.getByText(/^(Gewonnen!|Gelijkspel|\w+ wint)$/);
 
 beforeAll(async () => {
-  app = await buildApp({ db: openDb(':memory:', EMAILS), emails: EMAILS, sendCode: async (to, code) => void codes.set(to, code) });
+  const db = openDb(':memory:', EMAILS);
+  // Gus was here before, on another device.
+  db.addPlayer({ id: 'gus', email: 'gus@example.com', name: 'Gus' });
+  app = await buildApp({ db, emails: EMAILS, sendCode: async (to, code) => void codes.set(to, code) });
   await app.listen({ port: 0 });
   url = `http://localhost:${(app.server.address() as AddressInfo).port}`;
   browser = await chromium.launch({ channel: 'chrome' });
@@ -94,6 +99,32 @@ describe.concurrent('at the same time', () => {
     await page.context().close();
   });
 
+  test('double taps while signing in do no harm, and there is a way back', async ({ expect }) => {
+    const { page } = await visitor('Gus', PHONE);
+    const asked: string[] = [];
+    // A slow line, so the second tap comes before the first answer.
+    await page.route('**/api/code**', async (route) => {
+      asked.push(new URL(route.request().url()).pathname);
+      await new Promise((r) => setTimeout(r, 400));
+      await route.continue();
+    });
+    await button(page, 'Eerste keer op dit toestel?').click();
+    await page.getByLabel('Je e-mailadres').fill('gus@example.com');
+    await button(page, 'Stuur mij een code').dblclick();
+    await expect.poll(() => codes.get('gus@example.com')).toBeTruthy();
+    await page.getByLabel('Code van 6 cijfers').fill(codes.get('gus@example.com')!);
+    await button(page, 'Verder').dblclick();
+    await page.getByRole('heading', { name: 'Hoi Gus' }).waitFor();
+    await page.waitForTimeout(600);
+    expect(asked).toEqual(['/api/code', '/api/code/check']);
+    // The name is already known, so there is nothing to fill in.
+    expect(await page.getByRole('textbox').count()).toBe(0);
+    await shot(page, 'name-phone');
+    await button(page, 'Terug').click();
+    await button(page, 'Inloggen met passkey').waitFor();
+    await page.context().close();
+  });
+
   test('OXO to a win with a lost connection, then 4 op een rij', async () => {
     await shot(noor.page, 'lobby-phone');
     await shot(sam.page, 'lobby-desktop');
@@ -104,6 +135,10 @@ describe.concurrent('at the same time', () => {
     await button(sam.page, 'Speel mee').waitFor();
     await sam.page.waitForTimeout(500);
     await shot(sam.page, 'invite-desktop');
+    // Playing alone has to wait until the invite is answered.
+    await button(sam.page, 'Uno').click();
+    await button(sam.page, 'Tegen de computer').click();
+    await sam.page.getByText('Noor daagde jou net uit').waitFor();
     await button(sam.page, 'Speel mee').click();
     await noor.page.waitForTimeout(700);
     await shot(noor.page, 'versus-phone');
@@ -116,6 +151,8 @@ describe.concurrent('at the same time', () => {
     await noor.page.waitForTimeout(1000);
     await shot(noor.page, 'oxo-phone');
     await fits(noor.page);
+    await button(noor.page, 'Vak 1, jij').waitFor();
+    await button(noor.page, 'Vak 5, Sam').waitFor();
 
     await sam.context.setOffline(true);
     await sam.page.evaluate(() => (window as any).line.close());
@@ -145,6 +182,9 @@ describe.concurrent('at the same time', () => {
     for (const [p, col] of [[noor, 1], [sam, 2], [noor, 1], [sam, 2], [noor, 3], [sam, 4]] as const) await drop(p, col);
     await noor.page.waitForTimeout(700);
     await shot(noor.page, 'vier-phone');
+    await button(noor.page, 'Kolom 1, van onder naar boven: jij, jij').waitFor();
+    await button(noor.page, 'Kolom 4, van onder naar boven: Sam').waitFor();
+    await button(noor.page, 'Kolom 7, leeg').waitFor();
     await fits(noor.page);
     for (const [p, col] of [[noor, 1], [sam, 2], [noor, 1]] as const) await drop(p, col);
     await noor.page.getByText('Gewonnen!').waitFor();
@@ -154,16 +194,43 @@ describe.concurrent('at the same time', () => {
     await noor.page.getByText('Sam is gestopt met spelen').waitFor();
   }, 60_000);
 
-  test('Uno to the end, and a passkey is enough the next time', async () => {
+  test('Uno to the end, and a passkey is enough the next time', async ({ expect }) => {
+    const card = (colour: string, value: string) => DECK.find((c) => c.colour === colour && c.value === value)!;
+    const mine = [card('rood', 'skip'), card('rood', '5'), card('rood', '7'), card('geel', '1')], top = card('rood', '3');
+    const rest = DECK.filter((c) => ![...mine, top].includes(c));
+    const start = vi.spyOn(games.uno, 'start').mockReturnValueOnce({ hands: [mine, rest.slice(0, 5)], stock: rest.slice(5), pile: [top], colour: 'rood', turn: 0, drawn: null, event: null });
+    await button(eva.page, 'Uno').click();
+    await button(eva.page, 'Tegen de computer').click();
+    const hand = eva.page.getByRole('list', { name: 'Jouw kaarten' }).getByRole('button');
+    await expect.poll(() => hand.count()).toBe(4);
+    await eva.page.waitForTimeout(500);
+    // After "skip" it is still Eva's turn and the next card slides under her finger.
+    const box = (await button(eva.page, 'rood sla een beurt over').boundingBox())!;
+    for (const wait of [200, 600]) {
+      await eva.page.mouse.click(box.x + 50, box.y + 40);
+      await eva.page.waitForTimeout(wait);
+    }
+    expect(await hand.count()).toBe(3);
+    await button(eva.page, 'rood 5').press('Enter');
+    await expect.poll(() => hand.count()).toBe(2);
+    expect(await eva.page.evaluate(() => document.activeElement?.tagName)).not.toBe('BODY');
+    await button(eva.page, '← Lobby').click();
+
+    // Tom starts with three cards, so this does not take long.
+    const deal = games.uno.start(0, false);
+    start.mockReturnValueOnce({ ...deal, hands: [deal.hands[0].slice(0, 3), deal.hands[1]], stock: [...deal.stock, ...deal.hands[0].slice(3)] });
     await together('Uno', tom, eva);
     await eva.page.waitForTimeout(1700);
     await shot(eva.page, 'uno-phone');
     await fits(eva.page);
     await shot(tom.page, 'uno-desktop');
     let wild = false;
+    const tapped = { Eva: 0, Tom: 0 } as Record<string, number>;
     for (let turns = 0; turns < 400 && !(await result(eva).count()); turns++) {
       for (const p of [eva, tom]) {
         if (!(await p.page.getByText(/^(Speel (rood|geel|groen|blauw)|Die past)/).count())) continue;
+        // Taps right after each other are ignored.
+        await p.page.waitForTimeout(Math.max(0, tapped[p.name] + 450 - Date.now()));
         const card = button(p.page, /, speelbaar$/).first();
         if (await card.count()) {
           const label = await card.getAttribute('aria-label');
@@ -171,11 +238,13 @@ describe.concurrent('at the same time', () => {
           if (label!.startsWith('kies')) {
             const colour = p.page.getByRole('button', { name: 'groen', exact: true });
             await colour.waitFor();
-            if (!wild) await p.page.waitForTimeout(300).then(() => shot(p.page, 'uno-colour'));
+            await p.page.waitForTimeout(450);
+            if (!wild) await shot(p.page, 'uno-colour');
             wild = true;
             await colour.click();
           }
         } else await button(p.page, 'Pak').click();
+        tapped[p.name] = Date.now();
         await p.page.waitForTimeout(60);
       }
     }
@@ -203,7 +272,18 @@ describe.concurrent('at the same time', () => {
         await p.page.getByRole('img', { name: `Vlag ${i} van 10` }).waitFor();
         await p.page.getByText('Welk land is dit?').waitFor();
         expect(await p.page.getByAltText('De vlag om te raden').evaluate((img: HTMLImageElement) => img.decode().then(() => img.naturalWidth))).toBeGreaterThan(0);
-        await p.page.locator('button[aria-pressed]').nth(p === lotte ? 0 : 1).click();
+        const option = p.page.locator('button[aria-pressed]').nth(p === lotte ? 0 : 1);
+        if (i === 2 && p === lotte) expect(await p.page.evaluate(() => document.activeElement?.hasAttribute('aria-pressed'))).toBe(true);
+        if (i === 3 && p === lotte) {
+          // Back after a lost connection: the clock starts again, and so does the bar.
+          await p.page.waitForTimeout(2500);
+          await p.page.evaluate(() => (window as any).line.close());
+          await p.page.getByText('Verbinding kwijt').waitFor();
+          await p.page.getByText('Verbinding kwijt').waitFor({ state: 'detached' });
+          expect(await p.page.locator('[role=presentation] > div').evaluate((bar) => bar.clientWidth / bar.parentElement!.clientWidth)).toBeGreaterThan(0.92);
+        }
+        if (i === 1) await option.press('Enter');
+        else await option.click();
       }
       await lotte.page.getByText(/^(Juist!|Dit is .+)$/).waitFor();
       if (i === 2) await shot(lotte.page, 'flags-answer-phone').then(() => shot(finn.page, 'flags-answer-desktop'));

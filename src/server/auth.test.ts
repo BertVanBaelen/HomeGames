@@ -45,6 +45,12 @@ describe('settings', () => {
   test.each(['', '{', '{}', '{"emails":"x"}', '{"emails":[1]}'])('unreadable settings stop the start: %j', (text) => {
     expect(() => loadOptions(file(text))).toThrow();
   });
+  test('a key that was pasted with stray characters is trimmed or refused, and never shown', () => {
+    expect(loadOptions(file('{"emails":[],"resend_api_key":" re_x\\n"}')).resendKey).toBe('re_x');
+    const load = () => loadOptions(file('{"emails":[],"resend_api_key":"re_sec\\nret"}'));
+    expect(load).toThrow('resend_api_key');
+    expect(load).not.toThrow(/sec|ret$/);
+  });
   test('a removed address loses its player, passkeys and sessions; others keep them', () => {
     const path = join(mkdtempSync(join(tmpdir(), 'hg-')), 'db');
     const db = openDb(path, [SAM, LOTTE]);

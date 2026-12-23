@@ -12,7 +12,7 @@ const ART: Record<GameId, ReactNode> = {
   vlaggen: <><path d="M16 10 V104" stroke="#fff" strokeWidth="9" strokeLinecap="round" /><path d="M22 14 H52 V74 H22Z" fill="#1b1f3b" /><path d="M52 14 H82 V74 H52Z" fill="#ffc831" /><path d="M82 14 H112 V74 H82Z" fill="#ff6b5e" /></>,
 };
 
-export function Lobby({ state, send, onLogout }: { state: Snapshot; send: Send; onLogout: () => void }) {
+export function Lobby({ state, notice, send, onLogout }: { state: Snapshot; notice: object | null; send: Send; onLogout: () => void }) {
   const { me, players, invite } = state;
   const [game, setGame] = useState<GameId | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -22,10 +22,9 @@ export function Lobby({ state, send, onLogout }: { state: Snapshot; send: Send; 
     if (open) dialog.current?.showModal();
     else dialog.current?.close();
   }, [open]);
-  // The invite takes over the window, so an answer closes it.
-  useEffect(() => {
-    if (invite) setGame(null);
-  }, [invite]);
+  // A new invite, or a notice why something is not possible, closes the choice.
+  const invited = invite && `${invite.dir} ${invite.name}`;
+  useEffect(() => setGame(null), [invited, notice]);
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-5 p-5 pt-7">

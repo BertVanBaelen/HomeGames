@@ -1,9 +1,12 @@
 import { motion } from 'motion/react';
+import { useMemo } from 'react';
 import type { FlagsView, Seat } from '../../shared/protocol.ts';
 import { Avatar, opponentName, otherSeat, Scores, Status, type BoardProps } from '../ui.tsx';
 
 export function Flags({ room, view, me, send }: BoardProps<FlagsView> & { me: string }) {
   const { seat } = room, them = otherSeat(seat);
+  // Every message from the server brings the time that is left, so the bar starts again from there.
+  const arrived = useMemo(() => performance.now(), [room.timer]);
   const correct = view.log.map((l) => l.filter(Boolean).length) as [number, number];
   const right = view.answer !== null && view.mine === view.answer;
   const picked = (s: Seat, i: number) => (s === seat ? view.mine : view.theirs) === i;
@@ -27,7 +30,7 @@ export function Flags({ room, view, me, send }: BoardProps<FlagsView> & { me: st
           </motion.div>
           <div className="mt-1 h-3 overflow-hidden rounded-full" role="presentation">
             {view.phase === 'ask' && room.timer && (
-              <motion.div key={view.flag} className="h-full rounded-full bg-primary" initial={{ width: `${(room.timer.left / room.timer.total) * 100}%` }} animate={{ width: '0%' }} transition={{ duration: room.timer.left / 1000, ease: 'linear' }} />
+              <motion.div key={arrived} className="h-full rounded-full bg-primary" initial={{ width: `${(room.timer.left / room.timer.total) * 100}%` }} animate={{ width: '0%' }} transition={{ duration: room.timer.left / 1000, ease: 'linear' }} />
             )}
           </div>
           <Status room={room} send={send}>{text}</Status>
@@ -37,7 +40,7 @@ export function Flags({ room, view, me, send }: BoardProps<FlagsView> & { me: st
               const chosen = view.answer === null && view.mine === i;
               return (
                 <motion.button
-                  key={`${view.flag} ${i}`}
+                  key={i}
                   type="button"
                   aria-disabled={view.mine !== null || view.phase !== 'ask'}
                   aria-pressed={view.mine === i}
