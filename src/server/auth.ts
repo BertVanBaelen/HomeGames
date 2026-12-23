@@ -52,8 +52,8 @@ export async function auth(app: FastifyInstance, { db, emails, sendCode }: { db:
   const logins = new Expiring<string>();
   const sends = new Expiring<number[]>();
 
-  // A visitor on the home network can fake this header; codes have their own limit per address.
-  await app.register(rateLimit, { max: 20, timeWindow: MINUTE, keyGenerator: (req) => String(req.headers['cf-connecting-ip'] ?? req.ip) });
+  // A whole family shares one address, so this only stops floods. Codes have their own, stricter limits.
+  await app.register(rateLimit, { max: 60, timeWindow: MINUTE, keyGenerator: (req) => String(req.headers['cf-connecting-ip'] ?? req.ip) });
 
   const refuse = (reply: FastifyReply, status: number, error: string) => reply.code(status).send({ error });
   const signIn = (reply: FastifyReply, player: Player) => {

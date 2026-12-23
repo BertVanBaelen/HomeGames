@@ -1,0 +1,80 @@
+import { AnimatePresence, motion } from 'motion/react';
+import type { GridView, Seat } from '../../shared/protocol.ts';
+import { opponentName, pop, Scores, Status, type BoardProps } from '../ui.tsx';
+
+type Props = BoardProps<GridView> & { me: string };
+const wobble = { scale: [1, 1.12, 1], rotate: [0, 4, 0] };
+const forever = { repeat: Infinity, duration: 0.7 };
+
+function Mark({ seat, wins, size = '66%' }: { seat: Seat; wins?: boolean; size?: number | string }) {
+  const draw = { initial: { pathLength: 0 }, animate: { pathLength: 1 }, transition: { duration: 0.22 } };
+  return (
+    <motion.svg aria-hidden="true" width={size} height={size} viewBox="0 0 66 66" animate={wins ? wobble : undefined} transition={wins ? forever : pop} fill="none" strokeLinecap="round" strokeWidth="16">
+      {seat === 0 ? (
+        <><motion.path d="M13 13 L53 53" stroke="#d92f38" {...draw} /><motion.path d="M53 13 L13 53" stroke="#d92f38" {...draw} transition={{ duration: 0.22, delay: 0.14 }} /></>
+      ) : (
+        <motion.circle cx="33" cy="33" r="22" stroke="#2457d6" {...draw} transition={{ duration: 0.35 }} />
+      )}
+    </motion.svg>
+  );
+}
+
+export function Oxo({ room, view, me, send }: Props) {
+  const mine = view.turn === room.seat;
+  return (
+    <>
+      <Scores room={room} me={me} turn={view.turn} marks={[<Mark key="x" seat={0} size={30} />, <Mark key="o" seat={1} size={30} />]} />
+      <div className="mx-auto grid w-full max-w-[min(30rem,60dvh)] grid-cols-3 gap-3 rounded-[2.2rem] bg-(--gd) p-3">
+        <AnimatePresence initial={false}>
+          {view.board.map((cell, i) => (
+            <motion.button key={`${room.round} ${i}`} type="button" whileTap={{ scale: 0.92 }} aria-disabled={!mine || cell !== null} aria-label={`Vak ${i + 1}, ${cell === null ? 'leeg' : cell === 0 ? 'kruisje' : 'rondje'}`} onClick={() => send({ t: 'move', move: i })} className="flex aspect-square cursor-pointer items-center justify-center rounded-3xl bg-white">
+              {cell !== null && <Mark seat={cell} wins={view.line?.includes(i)} />}
+            </motion.button>
+          ))}
+        </AnimatePresence>
+      </div>
+      <Status room={room} send={send}>{mine ? 'Jij bent aan zet' : room.opponent ? `${opponentName(room)} is aan zet` : 'De computer denkt na'}</Status>
+    </>
+  );
+}
+
+/** The ring and the dot keep the two colours apart for everyone. */
+const Disc = ({ seat }: { seat: Seat }) => (
+  <svg aria-hidden="true" viewBox="0 0 40 40" className="block h-full w-full">
+    <circle cx="20" cy="20" r="20" fill={seat === 0 ? '#ff6b5e' : '#ffc831'} />
+    {seat === 0 ? <circle cx="20" cy="20" r="12" fill="none" stroke="#c43a30" strokeWidth="4" /> : <circle cx="20" cy="20" r="7" fill="#b98500" />}
+  </svg>
+);
+
+export function Vier({ room, view, me, send }: Props) {
+  const mine = view.turn === room.seat;
+  const mark = (seat: Seat) => <span key={seat} className="h-8 w-8 shrink-0"><Disc seat={seat} /></span>;
+  return (
+    <>
+      <Scores room={room} me={me} turn={view.turn} marks={[mark(0), mark(1)]} />
+      <div className="mx-auto -mt-1 grid w-[calc(100%+1rem)] max-w-[min(31rem,70dvh)] -translate-x-2 grid-cols-7 rounded-[1.8rem] bg-(--gd) p-2 shadow-[0_10px_0_#0e2768] sm:w-full sm:translate-x-0">
+        {[0, 1, 2, 3, 4, 5, 6].map((col) => {
+          const cells = [0, 1, 2, 3, 4, 5].map((row) => row * 7 + col);
+          const filled = cells.filter((i) => view.board[i] !== null).length;
+          return (
+            <button key={col} type="button" aria-disabled={!mine || filled === 6} aria-label={`Kolom ${col + 1}, ${filled} van 6 gevuld`} onClick={() => send({ t: 'move', move: col })} className="flex cursor-pointer flex-col gap-1.5 overflow-hidden rounded-3xl p-[3px] py-1 transition-colors hover:bg-white/10">
+              {cells.map((i, row) => (
+                <span key={i} className="block aspect-square w-full rounded-full bg-[#0e2768]">
+                  <AnimatePresence initial={false}>
+                    {view.board[i] !== null && (
+                      <motion.span key={room.round} className="block h-full w-full" initial={{ y: `${-(row + 1) * 115}%` }} animate={view.line?.includes(i) ? { y: 0, ...wobble } : { y: ['', '0%', '-20%', '0%'].map((y) => y || `${-(row + 1) * 115}%`) }} transition={view.line?.includes(i) ? { ...forever, y: { duration: 0.3 } } : { duration: 0.35 + row * 0.05, times: [0, 0.65, 0.82, 1], ease: 'easeIn' }}>
+                        <Disc seat={view.board[i]!} />
+                      </motion.span>
+                    )}
+                  </AnimatePresence>
+                </span>
+              ))}
+            </button>
+          );
+        })}
+      </div>
+      <div className="h-1" />
+      <Status room={room} send={send}>{mine ? 'Kies een kolom' : room.opponent ? `${opponentName(room)} is aan zet` : 'De computer denkt na'}</Status>
+    </>
+  );
+}

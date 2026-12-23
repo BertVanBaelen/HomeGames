@@ -1,0 +1,102 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Snapshot, ToClient, ToServer } from '../shared/protocol.ts';
+
+const ERRORS: Record<string, string> = {
+  code: 'Die code klopt niet of is niet meer geldig.',
+  expired: 'Dat duurde te lang. Vraag een nieuwe code.',
+  name: 'Kies een naam van 1 tot 20 tekens.',
+  passkey: 'Deze passkey werkt hier niet. Vraag een nieuwe code aan.',
+  mail: 'Aanmelden kan nog niet. De beheerder moet eerst de mail instellen.',
+  busy: 'Even rustig aan. Probeer het over een minuut opnieuw.',
+};
+
+/** Its message can be shown to the player. */
+export class Problem extends Error {}
+
+async function request(url: string, init?: RequestInit) {
+  const res = await fetch(url, init).catch(() => null);
+  if (!res) throw new Problem('Geen verbinding. Probeer het opnieuw.');
+  const data = res.status === 204 ? null : await res.json().catch(() => null);
+  if (!res.ok) throw new Problem(ERRORS[data?.error] ?? 'Er ging iets mis. Probeer het opnieuw.');
+  return data;
+}
+export const post = (url: string, body: object = {}) =>
+  request(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+
+export interface Session {
+  player: { id: string; name: string } | null;
+  signup: boolean;
+}
+export const getSession = (): Promise<Session> => request('/api/session');
+
+export type Send = (msg: ToServer) => void;
+
+/** The server pings every 25 seconds, so a longer silence means the line is dead. */
+const SILENT_MS = 40_000;
+
+/** The live connection. It reconnects by itself, and calls `onSignedOut` when the session is gone. */
+export function useServer(onSignedOut: () => void) {
+  const [state, setState] = useState<Snapshot | null>(null);
+  const [connected, setConnected] = useState(true);
+  const [notice, setNotice] = useState<{ key: number; text: string } | null>(null);
+  const socket = useRef<WebSocket | null>(null);
+
+  useEffect(() => {
+    let heard = 0, tries = 0, retry = 0, stopped = false;
+    const open = () => {
+      const ws = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/api/ws`);
+      socket.current = ws;
+      heard = Date.now();
+      ws.onmessage = (e) => {
+        heard = Date.now();
+        const msg: ToClient = JSON.parse(e.data);
+        if (msg.t === 'ping') ws.send('{"t":"pong"}');
+        else if (msg.t === 'notice') setNotice({ key: heard, text: msg.text });
+        else {
+          tries = 0;
+          setState(msg);
+          setConnected(true);
+        }
+      };
+      ws.onclose = again;
+    };
+    const again = () => {
+      if (stopped) return;
+      setConnected(false);
+      retry = window.setTimeout(async () => {
+        const session = await getSession().catch(() => null);
+        if (stopped) return;
+        if (session && !session.player) onSignedOut();
+        else open();
+      }, Math.min(8000, 400 * 2 ** tries++));
+    };
+    const check = () => {
+      const ws = socket.current;
+      if (document.hidden || ws?.readyState !== WebSocket.OPEN || Date.now() - heard < SILENT_MS) return;
+      ws.onclose = null;
+      ws.close();
+      again();
+    };
+    open();
+    const watch = window.setInterval(check, 5000);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      stopped = true;
+      clearInterval(watch);
+      clearTimeout(retry);
+      document.removeEventListener('visibilitychange', check);
+      socket.current?.close();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!notice) return;
+    const hide = setTimeout(() => setNotice(null), 4000);
+    return () => clearTimeout(hide);
+  }, [notice]);
+
+  const send = useCallback<Send>((msg) => {
+    if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(msg));
+  }, []);
+  return { state, connected, notice, send };
+}

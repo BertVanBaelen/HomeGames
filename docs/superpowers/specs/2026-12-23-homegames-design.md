@@ -91,7 +91,7 @@ De add-on krijgt een `watchdog` op `/healthz` en ondersteunt `amd64` en `aarch64
 - Een challenge werkt één keer en vervalt na 5 minuten.
 - De sessie duurt 30 dagen: een willekeurig token in een cookie met `HttpOnly`, `Secure` en `SameSite=Lax`. De database bewaart alleen de hash.
 - Verzoeken die iets wijzigen en de WebSocket-verbinding worden geweigerd als `Origin` niet bij `Host` past.
-- De inlogadressen hebben een limiet van 20 verzoeken per minuut per bezoeker. Het adres van de bezoeker komt uit `CF-Connecting-IP`, met het verbindingsadres als terugval. Wie op het thuisnetwerk zit, kan die limiet omzeilen; dat is aanvaard, want een passkey is niet te raden en de codes hebben een eigen limiet per adres.
+- De inlogadressen hebben een limiet van 60 verzoeken per minuut per internetadres, want een heel gezin deelt er één. Het adres van de bezoeker komt uit `CF-Connecting-IP`, met het verbindingsadres als terugval. Wie op het thuisnetwerk zit, kan die limiet omzeilen; dat is aanvaard, want een passkey is niet te raden en de codes hebben een eigen limiet per adres.
 - Alle antwoorden krijgen een strenge Content Security Policy en de gebruikelijke beveiligingsheaders.
 
 ## Lobby en samen spelen

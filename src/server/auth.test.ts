@@ -158,11 +158,11 @@ describe('where requests come from', () => {
     for (const origin of ['https://evil.example', 'http://games.example.com', 'null', '']) expect((await browser().post('/api/code', { email: SAM }, { origin })).statusCode).toBe(403);
     expect(sent).toHaveLength(0);
   });
-  test('more than 20 tries a minute are stopped', async () => {
+  test('more than 60 tries a minute are stopped', async () => {
     const b = browser(), codes: number[] = [];
-    for (let i = 0; i < 21; i++) codes.push((await b.post('/api/login', { response: {} })).statusCode);
-    expect(codes.slice(0, 20)).toEqual(Array(20).fill(400));
-    expect(codes[20]).toBe(429);
+    for (let i = 0; i < 61; i++) codes.push((await b.post('/api/login', { response: {} })).statusCode);
+    expect(codes.slice(0, 60)).toEqual(Array(60).fill(400));
+    expect(codes[60]).toBe(429);
   });
   test('every answer has a content security policy', async () => {
     const res = await app.inject({ url: '/api/session', headers: { host: 'games.example.com', 'x-forwarded-proto': 'https' } });
