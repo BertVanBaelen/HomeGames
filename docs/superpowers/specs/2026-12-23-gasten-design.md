@@ -4,51 +4,56 @@ Aanvulling op [het ontwerp van HomeGames](2026-12-23-homegames-design.md). Wat h
 
 ## Bedoeling
 
-Bezoek of een vriend even laten meespelen, zonder e-mailadres op de lijst, passkey of herstart van de add-on. Een speler geeft de link en een spelcode; de gast vult de code en een naam in en het spel begint.
+Bezoek of vrienden even laten meespelen, zonder e-mailadres op de lijst, passkey of herstart van de add-on. Een speler deelt vanuit de lobby één code, laat daarmee een of meer vrienden binnen, en wisselt daarna vrij tussen spelletjes en vrienden.
 
 ## Doelen
 
-- Een gast speelt binnen een minuut mee, op een eigen toestel.
-- Een gast speelt enkel met de speler die de code gaf: de gastheer.
-- Een gast ziet van niemand anders de naam, en niemand anders ziet de gast.
+- Een gast is binnen een minuut binnen, op een eigen toestel.
+- Eén code voor alle vrienden van die speler, en voor alle spelletjes.
+- Een gast speelt enkel met de speler die de code deelde: de gastheer.
+- Een gast ziet van niemand anders de naam, ook niet van andere gasten. Andere spelers zien de gasten niet.
 - Van een gast wordt niets op schijf bewaard.
 
 ## Niet in deze versie
 
 - Spellen met meer dan twee, of gasten tegen elkaar.
-- Een gast die alleen speelt, iemand uitdaagt of zelf een code maakt.
+- Een gast die alleen speelt, iemand uitdaagt of zelf een code deelt.
+- Eén gast verwijderen; stoppen met delen geldt voor alle gasten.
 - Een QR-code, of een link waar de code al in zit.
-- Een melding op je telefoon als je gast er is.
+- Een melding op je telefoon als een gast er is terwijl de site dicht is.
 - Een instelling in Home Assistant om gasten uit te zetten.
 
 ## Aanpakken
 
 | Aanpak | Afweging |
 |---|---|
-| **De gast hoort bij één gastheer** (gekozen door Bert) | De namen van de andere spelers blijven privé en er is niets te beheren. Elke gast heeft een eigen code nodig. |
-| Eén code voor de hele lobby | Handiger voor een feestje, maar gasten zien alle namen en wie de code doorkrijgt, kan ook binnen. Vraagt een einduur en een knop om iemand te verwijderen. |
+| **Eén code per gastheer, gedeeld vanuit de lobby** (gekozen door Bert) | Je kiest het spel pas als je vrienden er zijn en wisselt vrij. De code werkt voor meer mensen en langer, dus de gastheer moet kunnen stoppen met delen. |
+| Een code per spel en per gast | Een code is na één gebruik weg, maar elke vriend heeft een eigen code nodig en je moet vooraf een spel kiezen. |
+| Eén code voor de hele lobby | Gasten kunnen met iedereen spelen, maar zien dan ook alle namen. |
 
 Gasten en codes staan alleen in het geheugen, niet in de database. Na een herstart zijn ze weg, net als de spellen zelf.
 
 ## De gastheer
 
-Elke ingelogde speler kan gastheer zijn. Onder "Tegen de computer" (of "Alleen spelen") komt een knop bij:
+Elke ingelogde speler kan gastheer zijn, met een knop in de lobby.
 
 ```
- OXO                              OXO
- [ Tegen de computer        → ]   Laat je gast naar games.voorbeeld.be gaan
- [ Met een gast             → ]   en deze code invullen:
- [ Samen met Sam       Online ]
-                                          482 913
-                                       nog 9 minuten
-                                  [ Deel link en code ]
-                                  [ Annuleren         ]
+ Hoi Bert              Uitloggen     Je gasten
+ Wat spelen we?                      Laat ze naar games.voorbeeld.be gaan
+ [ Delen met gasten            ]     en deze code invullen:
+ [ OXO ] [ Uno ] [ 4 op een rij ]              482 913
+ [ Vlaggen ] [ Landen ]              [ Deel link en code ]
+
+ Tijdens het delen:                  Lotte          Online
+ [ Gasten: 2 · code 482 913    ]     Jan            Niet online
+                                     [ Stoppen met delen ]
 ```
 
-- Bij Vlaggen raden en Landen raden kiest de gastheer eerst het gebied, zoals nu.
+- "Delen met gasten" maakt een code en opent het venster. Tijdens het delen toont de knop het aantal gasten en de code, en opent hij hetzelfde venster.
 - "Deel link en code" opent het deelvenster van het toestel. Kan het toestel dat niet, dan kopieert de knop de tekst.
-- De gastheer mag de site verlaten om de code door te sturen: de code blijft gelden, en bij terugkomst staat hetzelfde scherm er nog. Bij een gewone uitnodiging blijft de regel dat die vervalt als iemand weggaat.
-- Zolang de code openstaat, is de gastheer bezet voor andere spelers. "Annuleren" maakt de code meteen ongeldig.
+- Komt er een gast binnen, dan ziet de gastheer "Lotte is er", ook tijdens een spel.
+- Tikt de gastheer op een spel, dan staan de gasten bij de andere spelers: "Samen met Lotte (gast)". De gast krijgt de gewone uitnodiging, met "Speel mee" en "Nu niet".
+- Delen houdt niets anders tegen: de gastheer kan intussen ook alleen of met andere spelers spelen, en de site verlaten om de code door te sturen.
 
 ## De gast
 
@@ -60,40 +65,36 @@ Elke ingelogde speler kan gastheer zijn. Onder "Tegen de computer" (of "Alleen s
 ```
 
 - De gast hoeft geen e-mailadres, mail of passkey te gebruiken. Dit werkt ook als de mail niet ingesteld is.
-- Klopt de code, dan start het gekozen spel meteen, met dezelfde animatie als bij twee spelers.
-- Is de gastheer net even weg, dan wacht de gast op "Bert is even weg. Het spel begint zodra Bert terug is."
+- Daarna wacht de gast op een scherm met "Bert kiest een spel" en een knop "Stoppen". Speelt de gastheer of is die weg, dan staat dat er, zonder te zeggen met wie.
+- "Nog een keer" en de stand werken zoals bij twee spelers. Gaat een van beiden uit het spel, dan komt de gast terug op het wachtscherm en de gastheer in de lobby. Bij de gast heet de knop in het spel "← Terug", niet "← Lobby".
+- Een gast die de pagina sluit of wiens scherm uitgaat, kan gewoon terugkomen zolang het delen loopt. Een lopend spel wacht ook met een gast 60 seconden.
 
-## Na het spel
+## Einde
 
-- "Nog een keer" werkt zoals altijd, en de stand telt door.
-- Gaat de gastheer naar de lobby, dan ziet de gast "Bert kiest een spel" met een knop "Stoppen". De gastheer ziet "Samen met Lotte (gast)" tussen de spelers en kan een ander spel kiezen. De gast krijgt dan de gewone uitnodiging, met "Speel mee" en "Nu niet".
-- Een gastheer kan meerdere gasten na elkaar binnenlaten en om de beurt met hen spelen.
-
-**De toegang stopt als**
-- de gast op "Stoppen" tikt. In het spel staat die knop op de plaats van "← Lobby";
-- de gastheer uitlogt;
-- gast en gastheer 30 minuten niet samen gespeeld hebben;
+Het delen stopt, met de code en voor alle gasten tegelijk, als
+- de gastheer op "Stoppen met delen" tikt of uitlogt;
+- de gastheer een uur niet met een gast gespeeld heeft;
 - de add-on herstart.
 
-De gast komt dan op het beginscherm. Stopte de gast niet zelf, dan staat daar: "Je bezoek is voorbij. Vraag een nieuwe code om verder te spelen." Een gast die de pagina sluit of wiens scherm uitgaat, kan binnen die 30 minuten gewoon terugkomen. Een lopend spel wacht ook met een gast 60 seconden.
+Een gast kan ook zelf stoppen. Stopt het delen, dan stopt ook het spel met een gast. De gasten komen op het beginscherm, met "Je bezoek is voorbij. Vraag een nieuwe code om verder te spelen."
 
 ## Veiligheid
 
-- Een spelcode is 6 willekeurige cijfers, geldt 10 minuten en werkt één keer. Een gastheer heeft hoogstens één open code; een nieuwe vervangt de vorige.
-- Een foute, verlopen of al gebruikte code geeft altijd hetzelfde antwoord.
-- Per internetadres kun je hoogstens 10 keer per minuut een code proberen. Dat zijn 100 pogingen op een miljoen codes zolang een code geldt. Wie toch juist raadt, kan alleen met die gastheer spelen, ziet alleen diens naam, en neemt de plaats van de echte gast in. De gastheer ziet dan een onbekende naam, stopt en geeft een nieuwe code.
-- De server beslist wat een gast mag: zetten doen, "Nog een keer", antwoorden op een uitnodiging van de gastheer en stoppen. Al het andere wordt genegeerd, ook als iemand de berichten zelf maakt.
-- De server stuurt een gast alleen de naam van de gastheer. De spelerslijst gaat niet mee. Andere spelers krijgen de gast niet te zien.
+- Een spelcode is 6 willekeurige cijfers en geldt zolang het delen loopt. Een gastheer heeft één code tegelijk en hoogstens 10 gasten.
+- Een foute code, een code die niet meer geldt en een vol bezoek geven hetzelfde antwoord.
+- Per internetadres kun je hoogstens 10 keer per minuut een code proberen: 600 pogingen per uur op een miljoen codes. Wie toch juist raadt, ziet alleen de naam van de gastheer en kan pas spelen als die hem uitnodigt.
+- De server beslist wat een gast mag: antwoorden op een uitnodiging, zetten doen, "Nog een keer" en stoppen. Al het andere wordt genegeerd, ook als iemand de berichten zelf maakt.
+- De server stuurt een gast alleen de naam van de gastheer. De spelerslijst gaat niet mee. Andere spelers en andere gasten krijgen de gast niet te zien, en kunnen hem niet uitnodigen.
 - De gast krijgt dezelfde soort sessiecookie als een speler. De server houdt alleen de hash bij, in het geheugen.
 - De naam is 1 tot 20 tekens, zoals bij spelers.
 
 ## Testen
 
-- **Code:** juist, fout, verlopen, al gebruikt, geannuleerd, vervangen, en de limiet per internetadres.
-- **Afscherming:** een gast krijgt nooit een andere naam dan die van de gastheer, andere spelers krijgen de gast nooit te zien, en een gast kan niet alleen spelen, uitnodigen of een code maken.
-- **Weggaan:** de gastheer is weg als de gast de code invult, de gast valt even weg, en elke manier waarop de toegang stopt.
-- **Browser:** een gastheer en een gast spelen een spel uit en daarna een ander spel, op telefoonformaat, zonder passkey bij de gast.
-- **Door Bert:** een code doorsturen vanaf een echte telefoon en een echte gast laten meespelen via de tunnel.
+- **Code:** juist, fout, gestopt, verlopen na een uur, vol, twee gasten met dezelfde code, en de limiet per internetadres.
+- **Afscherming:** een gast krijgt nooit een andere naam dan die van de gastheer, andere spelers en gasten krijgen de gast nooit te zien, en een gast kan niet alleen spelen, uitnodigen of delen.
+- **Weggaan:** gast of gastheer valt even weg, en elke manier waarop het delen stopt, ook midden in een spel.
+- **Browser:** een gastheer speelt op telefoonformaat een spel met een eerste gast, een ander spel met diezelfde gast en daarna een spel met een tweede gast, zonder passkey bij de gasten.
+- **Door Bert:** een code doorsturen vanaf een echte telefoon en echte vrienden laten meespelen via de tunnel.
 
 ## Uitbrengen
 
