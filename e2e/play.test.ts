@@ -20,6 +20,15 @@ const button = (page: Page, name: string | RegExp) => page.getByRole('button', {
 
 async function visitor(name: string, viewport: { width: number; height: number }, reducedMotion?: 'reduce'): Promise<Player> {
   const context = await browser.newContext({ viewport, locale: 'nl-BE', reducedMotion });
+  await context.addInitScript(() => {
+    const Real = WebSocket;
+    window.WebSocket = class extends Real {
+      constructor(url: string) {
+        super(url);
+        (window as any).line = this;
+      }
+    } as any;
+  });
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   page.on('pageerror', (e) => problems.push(`${name}: ${e.message}`));
@@ -66,31 +75,23 @@ afterAll(async () => {
   await app?.close();
 });
 
-test('an address that is not listed gets no further, and a passkey is enough the next time', async () => {
-  const { page } = await visitor('Mallory', PHONE);
-  await button(page, 'Inloggen met passkey').waitFor();
-  await page.waitForTimeout(500);
-  await shot(page, 'login-phone');
-  await button(page, 'Eerste keer op dit toestel?').click();
-  await page.getByLabel('Je e-mailadres').fill('mallory@example.com');
-  await button(page, 'Stuur mij een code').click();
-  await page.getByLabel('Code van 6 cijfers').fill('123456');
-  await button(page, 'Verder').click();
-  await page.getByText('Die code klopt niet').waitFor();
-  await shot(page, 'code-phone');
-  await page.context().close();
+describe.concurrent('at the same time', () => {
+  test('an address that is not listed gets no further', async () => {
+    const { page } = await visitor('Mallory', PHONE);
+    await button(page, 'Inloggen met passkey').waitFor();
+    await page.waitForTimeout(500);
+    await shot(page, 'login-phone');
+    await button(page, 'Eerste keer op dit toestel?').click();
+    await page.getByLabel('Je e-mailadres').fill('mallory@example.com');
+    await button(page, 'Stuur mij een code').click();
+    await page.getByLabel('Code van 6 cijfers').fill('123456');
+    await button(page, 'Verder').click();
+    await page.getByText('Die code klopt niet').waitFor();
+    await shot(page, 'code-phone');
+    await page.context().close();
+  });
 
-  await button(finn.page, 'Uitloggen').click();
-  await finn.page.getByRole('heading', { name: 'Klaar om te spelen?' }).waitFor();
-  await finn.page.waitForTimeout(500);
-  await shot(finn.page, 'login-desktop');
-  await button(finn.page, 'Inloggen met passkey').click();
-  await finn.page.getByText('Hoi Finn').first().waitFor();
-  await finn.page.getByRole('heading', { name: 'Wat spelen we?' }).waitFor();
-});
-
-describe.concurrent('three pairs play at the same time', () => {
-  test('OXO to a win, with a lost connection', async () => {
+  test('OXO to a win with a lost connection, then 4 op een rij', async () => {
     await shot(noor.page, 'lobby-phone');
     await shot(sam.page, 'lobby-desktop');
     await button(noor.page, 'OXO').click();
@@ -113,7 +114,7 @@ describe.concurrent('three pairs play at the same time', () => {
     await shot(noor.page, 'oxo-phone');
 
     await sam.context.setOffline(true);
-    for (const client of (app as any).websocketServer.clients) client.terminate();
+    await sam.page.evaluate(() => (window as any).line.close());
     await noor.page.getByText('Sam is even weg').waitFor();
     await sam.page.getByText('Verbinding kwijt').waitFor();
     await shot(noor.page, 'away-phone');
@@ -132,9 +133,22 @@ describe.concurrent('three pairs play at the same time', () => {
     await sam.page.getByText('Jij bent aan zet').waitFor();
     await button(sam.page, '← Lobby').click();
     await noor.page.getByText('Sam is gestopt met spelen').waitFor();
+    await noor.page.getByText('Sam is gestopt met spelen').waitFor({ state: 'detached' });
+
+    await together('4 op een rij', noor, sam);
+    const drop = async (p: Player, col: number) => { await p.page.getByText('Kies een kolom').waitFor(); await button(p.page, new RegExp(`^Kolom ${col},`)).click(); };
+    for (const [p, col] of [[noor, 1], [sam, 2], [noor, 1], [sam, 2], [noor, 3], [sam, 4]] as const) await drop(p, col);
+    await noor.page.waitForTimeout(700);
+    await shot(noor.page, 'vier-phone');
+    for (const [p, col] of [[noor, 1], [sam, 2], [noor, 1]] as const) await drop(p, col);
+    await noor.page.getByText('Gewonnen!').waitFor();
+    await sam.page.waitForTimeout(700);
+    await shot(sam.page, 'vier-desktop');
+    await button(sam.page, '← Lobby').click();
+    await noor.page.getByText('Sam is gestopt met spelen').waitFor();
   }, 60_000);
 
-  test('Uno to the end', async () => {
+  test('Uno to the end, and a passkey is enough the next time', async () => {
     await together('Uno', tom, eva);
     await eva.page.waitForTimeout(1700);
     await shot(eva.page, 'uno-phone');
@@ -161,21 +175,18 @@ describe.concurrent('three pairs play at the same time', () => {
     await result(eva).waitFor();
     await eva.page.waitForTimeout(400);
     await shot(eva.page, 'uno-end-phone');
+
+    await button(tom.page, '← Lobby').click();
+    await button(tom.page, 'Uitloggen').click();
+    await tom.page.getByRole('heading', { name: 'Klaar om te spelen?' }).waitFor();
+    await tom.page.waitForTimeout(500);
+    await shot(tom.page, 'login-desktop');
+    await button(tom.page, 'Inloggen met passkey').click();
+    await tom.page.getByText('Hoi Tom').first().waitFor();
+    await tom.page.getByRole('heading', { name: 'Wat spelen we?' }).waitFor();
   }, 90_000);
 
-  test('4 op een rij to a win, then a round of flags', async () => {
-    await together('4 op een rij', lotte, finn);
-    const drop = async (p: Player, col: number) => { await p.page.getByText('Kies een kolom').waitFor(); await button(p.page, new RegExp(`^Kolom ${col},`)).click(); };
-    for (const [p, col] of [[lotte, 1], [finn, 2], [lotte, 1], [finn, 2], [lotte, 3], [finn, 4]] as const) await drop(p, col);
-    await lotte.page.waitForTimeout(700);
-    await shot(lotte.page, 'vier-phone');
-    for (const [p, col] of [[lotte, 1], [finn, 2], [lotte, 1]] as const) await drop(p, col);
-    await lotte.page.getByText('Gewonnen!').waitFor();
-    await finn.page.waitForTimeout(700);
-    await shot(finn.page, 'vier-desktop');
-    await button(finn.page, '← Lobby').click();
-    await lotte.page.getByText('Finn is gestopt met spelen').waitFor();
-
+  test('a round of flags', async () => {
     await together('Vlaggen raden', finn, lotte);
     await lotte.page.waitForTimeout(1700);
     await shot(lotte.page, 'flags-phone');

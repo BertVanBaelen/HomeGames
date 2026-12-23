@@ -2,6 +2,7 @@
 @plugin 'daisyui' {
   themes: false;
   logs: false;
+  exclude: rootscrollgutter;
 }
 @plugin 'daisyui/theme' {
   name: 'speelgoed';
