@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Lobby</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1B1F3B}a:hover{color:#1B1F3B}
+button,a{font-family:inherit}
+button:focus-visible,a:focus-visible{outline:3px solid #1B1F3B;outline-offset:3px}
+.push{transition:transform .14s;cursor:pointer}
+.push:hover{transform:translateY(-4px) rotate(-1deg)}
+.push:active{transform:translateY(5px)}
+.in{animation:in .4s cubic-bezier(.2,1.4,.4,1)}
+.up{animation:up .35s cubic-bezier(.2,1.1,.4,1)}
+.pulse{animation:pulse 1s ease-in-out infinite}
+@keyframes in{from{transform:scale(.7);opacity:0}}
+@keyframes up{from{transform:translateY(320px)}}
+@keyframes pulse{50%{transform:scale(1.14)}}
+@media (prefers-reduced-motion:reduce){.in,.up,.pulse{animation:none}.push{transition:none}}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; background: #E9F0FF; color: #1B1F3B; font-family: Nunito, sans-serif; font-weight: 700; font-size: 17px; padding: 28px 20px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; align-items: center; justify-content: space-between">
+<div style="display: flex; align-items: center; gap: 12px">
+<div aria-hidden="true" style="width: 48px; height: 48px; border-radius: 50%; background: #FF6B5E; display: flex; align-items: center; justify-content: center; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 24px">N</div>
+<div style="font-size: 19px; font-weight: 800">Hoi Noor</div>
+</div>
+<a href="Main.dc.html" style="min-height: 44px; display: flex; align-items: center; font-weight: 800; font-size: 16px">Uitloggen</a>
+</div>
+<h1 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 44px; line-height: 1.05; letter-spacing: -0.5px">Wat spelen we?</h1>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 14px">
+<button type="button" class="push" onClick="{{ pickOxo }}" style="height: 200px; border: 0; border-radius: 28px; background: #D92F38; box-shadow: 0 7px 0 #9C1820; color: #FFFFFF; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; text-align: left; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 25px">
+<svg aria-hidden="true" width="132" height="110" viewBox="0 0 132 110"><path d="M14 22 L58 66 M58 22 L14 66" stroke="#FFFFFF" stroke-width="17" stroke-linecap="round"></path><circle cx="94" cy="66" r="25" fill="none" stroke="#FFC831" stroke-width="17"></circle></svg>
+OXO</button>
+<button type="button" class="push" onClick="{{ pickUno }}" style="height: 200px; border: 0; border-radius: 28px; background: #FFC831; box-shadow: 0 7px 0 #B98500; color: #1B1F3B; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; text-align: left; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 25px">
+<svg aria-hidden="true" width="132" height="110" viewBox="0 0 132 110"><g stroke="#FFFFFF" stroke-width="5"><rect x="22" y="18" width="52" height="78" rx="9" fill="#2457D6" transform="rotate(-20 48 96)"></rect><rect x="40" y="12" width="52" height="78" rx="9" fill="#0F7A50"></rect><rect x="58" y="18" width="52" height="78" rx="9" fill="#D92F38" transform="rotate(20 84 96)"></rect></g></svg>
+Uno</button>
+<button type="button" class="push" onClick="{{ pickVier }}" style="height: 200px; border: 0; border-radius: 28px; background: #2457D6; box-shadow: 0 7px 0 #163A96; color: #FFFFFF; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; text-align: left; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 25px">
+<svg aria-hidden="true" width="132" height="110" viewBox="0 0 132 110"><g fill="#163A96"><circle cx="18" cy="20" r="14"></circle><circle cx="50" cy="20" r="14"></circle><circle cx="82" cy="20" r="14"></circle><circle cx="18" cy="54" r="14"></circle></g><g fill="#FFC831"><circle cx="50" cy="54" r="14"></circle><circle cx="18" cy="88" r="14"></circle><circle cx="114" cy="54" r="14"></circle></g><g fill="#FF6B5E"><circle cx="82" cy="54" r="14"></circle><circle cx="50" cy="88" r="14"></circle><circle cx="82" cy="88" r="14"></circle><circle cx="114" cy="88" r="14"></circle><circle cx="114" cy="20" r="14"></circle></g></svg>
+4 op een rij</button>
+<button type="button" class="push" onClick="{{ pickVlag }}" style="height: 200px; border: 0; border-radius: 28px; background: #0F7A50; box-shadow: 0 7px 0 #084D32; color: #FFFFFF; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; text-align: left; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 25px">
+<svg aria-hidden="true" width="132" height="110" viewBox="0 0 132 110"><path d="M16 10 V104" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round"></path><path d="M22 14 H52 V74 H22Z" fill="#1B1F3B"></path><path d="M52 14 H82 V74 H52Z" fill="#FFC831"></path><path d="M82 14 H112 V74 H82Z" fill="#FF6B5E"></path></svg>
+Vlaggen raden</button>
+</div>
+<sc-if value="{{ invite }}" hint-placeholder-val="{{ true }}">
+<div class="in" role="status" style="margin-top: 6px; background: #FFFFFF; border-radius: 26px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; gap: 12px; line-height: 1.3"><div aria-hidden="true" class="pulse" style="flex: none; width: 44px; height: 44px; border-radius: 50%; background: #7CD4B4; display: flex; align-items: center; justify-content: center; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 22px">S</div><div>Sam daagt je uit voor 4&nbsp;op&nbsp;een&nbsp;rij</div></div>
+<div style="display: flex; gap: 10px">
+<a href="VierOpEenRij.dc.html" style="flex: 1; height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 16px; background: #1B1F3B; color: #FFFFFF; text-decoration: none; font-weight: 800">Speel mee</a>
+<button type="button" onClick="{{ decline }}" style="flex: 1; height: 48px; border: 3px solid #D5DCEE; border-radius: 16px; background: #FFFFFF; color: #1B1F3B; font-weight: 800; font-size: 17px; cursor: pointer">Nu niet</button>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{ open }}" hint-placeholder-val="{{ false }}">
+<button type="button" aria-label="Sluiten" onClick="{{ close }}" style="position: absolute; inset: 0; border: 0; background: rgba(27,31,59,0.6); cursor: pointer"></button>
+<div class="up" role="dialog" aria-label="Kies je tegenstander" style="position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; border-radius: 34px 34px 0 0; padding: 30px 24px 34px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0 0 4px; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 30px">{{ title }}</h2>
+<sc-if value="{{ choosing }}" hint-placeholder-val="{{ true }}">
+<a href="{{ href }}" style="min-height: 68px; box-sizing: border-box; padding: 0 18px; border-radius: 20px; background: #FFC831; text-decoration: none; display: flex; align-items: center; justify-content: space-between; font-weight: 800; font-size: 19px"><span>{{ soloLabel }}</span><span aria-hidden="true" style="font-family: Fredoka, sans-serif; font-size: 26px">→</span></a>
+<button type="button" onClick="{{ ask }}" style="min-height: 68px; padding: 0 18px; border: 0; border-radius: 20px; background: #E9F0FF; color: #1B1F3B; display: flex; align-items: center; justify-content: space-between; font-weight: 800; font-size: 19px; cursor: pointer"><span>Samen met Sam</span><span style="font-size: 15px; color: #0B6340">Online</span></button>
+<div style="min-height: 68px; padding: 0 18px; border-radius: 20px; background: #F4F5F9; color: #5B6180; display: flex; align-items: center; justify-content: space-between; font-size: 19px"><span>Lotte</span><span style="font-size: 15px">Niet online</span></div>
+</sc-if>
+<sc-if value="{{ waiting }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 18px 0 8px; text-align: center; font-size: 19px">
+<div aria-hidden="true" class="pulse" style="width: 92px; height: 92px; border-radius: 50%; background: #7CD4B4; display: flex; align-items: center; justify-content: center; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 46px">S</div>
+<div>Wachten tot Sam ja zegt</div>
+<button type="button" onClick="{{ close }}" style="height: 48px; padding: 0 24px; border: 3px solid #D5DCEE; border-radius: 16px; background: #FFFFFF; color: #1B1F3B; font-weight: 800; font-size: 17px; cursor: pointer">Annuleren</button>
+</div>
+</sc-if>
+<sc-if value="{{ ready }}" hint-placeholder-val="{{ false }}">
+<div class="in" style="display: flex; flex-direction: column; gap: 18px; padding-top: 6px; text-align: center; font-size: 19px">
+<div style="display: flex; justify-content: center; align-items: center; gap: 14px; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 40px"><div style="width: 88px; height: 88px; border-radius: 50%; background: #FF6B5E; display: flex; align-items: center; justify-content: center">N</div><span style="font-size: 28px">tegen</span><div style="width: 88px; height: 88px; border-radius: 50%; background: #7CD4B4; display: flex; align-items: center; justify-content: center">S</div></div>
+<a href="{{ href }}" style="height: 62px; border-radius: 20px; background: #FFC831; text-decoration: none; display: flex; align-items: center; justify-content: center; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 22px">Start het spel</a>
+</div>
+</sc-if>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+state = { invite: true, game: null, step: 'choose' };
+componentWillUnmount() { clearTimeout(this.t); }
+renderVals() {
+const s = this.state;
+const g = s.game || {};
+const pick = (href, name, solo) => () => this.setState({ game: { href, name, solo }, step: 'choose' });
+const titles = { choose: g.name, wait: 'Uitnodiging verstuurd', ready: 'Sam doet mee!' };
+return {
+invite: s.invite, decline: () => this.setState({ invite: false }),
+open: !!s.game, choosing: s.step === 'choose', waiting: s.step === 'wait', ready: s.step === 'ready',
+title: titles[s.step], href: g.href || 'Oxo.dc.html', soloLabel: g.solo || 'Tegen de computer',
+pickOxo: pick('Oxo.dc.html', 'OXO'),
+pickUno: pick('Uno.dc.html', 'Uno'),
+pickVier: pick('VierOpEenRij.dc.html', '4 op een rij'),
+pickVlag: pick('Vlaggen.dc.html', 'Vlaggen raden', 'Alleen spelen'),
+close: () => { clearTimeout(this.t); this.setState({ game: null }); },
+ask: () => { this.setState({ step: 'wait' }); this.t = setTimeout(() => this.setState({ step: 'ready' }), 1800); }
+};
+}
+}
+</script>
+</body>
+</html>

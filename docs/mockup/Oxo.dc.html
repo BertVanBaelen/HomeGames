@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>OXO</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#FFFFFF}a:hover{color:#FFFFFF}
+button,a{font-family:inherit}
+button:focus-visible,a:focus-visible{outline:4px solid #1B1F3B;outline-offset:2px}
+.cell{transition:transform .12s;cursor:pointer}
+.cell:active{transform:scale(.93)}
+.pop{animation:pop .4s cubic-bezier(.2,1.8,.4,1)}
+.win{animation:win .6s ease-in-out infinite}
+.conf{animation:conf 2.4s ease-in forwards}
+@keyframes pop{from{transform:scale(0) rotate(-90deg)}}
+@keyframes win{50%{transform:scale(1.09) rotate(3deg)}}
+@keyframes conf{from{transform:translateY(-880px) rotate(0)}to{transform:translateY(60px) rotate(700deg)}}
+@media (prefers-reduced-motion:reduce){.pop,.win,.conf{animation:none}}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; background: #D92F38; color: #FFFFFF; font-family: Nunito, sans-serif; font-weight: 700; font-size: 18px; padding: 24px 22px 30px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; align-items: center; justify-content: space-between">
+<a href="Lobby.dc.html" style="min-height: 44px; display: flex; align-items: center; font-weight: 800">← Lobby</a>
+<h1 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 32px">OXO</h1>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<div style="border-radius: 22px; padding: 14px 16px; background: {{ youBg }}; color: {{ youInk }}; transition: background .25s"><div style="font-weight: 800">Noor</div><div style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 38px; line-height: 1.1">{{ you }}</div></div>
+<div style="border-radius: 22px; padding: 14px 16px; background: {{ botBg }}; color: {{ botInk }}; transition: background .25s"><div style="font-weight: 800">Computer</div><div style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 38px; line-height: 1.1">{{ bot }}</div></div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 12px; border-radius: 34px; background: #9C1820">
+<sc-for list="{{ cells }}" as="c" hint-placeholder-count="9">
+<button type="button" class="cell" aria-label="{{ c.label }}" onClick="{{ c.play }}" style="height: 98px; padding: 0; border: 0; border-radius: 24px; background: #FFFFFF; display: flex; align-items: center; justify-content: center">
+<sc-if value="{{ c.x }}" hint-placeholder-val="{{ false }}"><svg class="{{ c.cls }}" aria-hidden="true" width="66" height="66" viewBox="0 0 66 66"><path d="M12 12 L54 54 M54 12 L12 54" stroke="#D92F38" stroke-width="17" stroke-linecap="round"></path></svg></sc-if>
+<sc-if value="{{ c.o }}" hint-placeholder-val="{{ false }}"><svg class="{{ c.cls }}" aria-hidden="true" width="70" height="70" viewBox="0 0 70 70"><circle cx="35" cy="35" r="24" fill="none" stroke="#2457D6" stroke-width="17"></circle></svg></sc-if>
+</button>
+</sc-for>
+</div>
+<div role="status" style="font-family: Fredoka, sans-serif; font-weight: 600; font-size: 34px; line-height: 1.1; text-align: center">{{ message }}</div>
+<sc-if value="{{ over }}" hint-placeholder-val="{{ false }}">
+<button type="button" class="cell pop" onClick="{{ again }}" style="height: 64px; border: 0; border-radius: 22px; background: #FFC831; color: #1B1F3B; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 22px">Nog een keer</button>
+</sc-if>
+<sc-for list="{{ confetti }}" as="k" hint-placeholder-count="0">
+<div class="conf" aria-hidden="true" style="position: absolute; bottom: -40px; left: {{ k.left }}; width: 14px; height: 20px; border-radius: 4px; background: {{ k.color }}; animation-delay: {{ k.delay }}; pointer-events: none"></div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+class Component extends DCLogic {
+state = { b: ['X','','','','O','','','',''], turn: 'X', you: 2, bot: 1 };
+componentWillUnmount() { clearTimeout(this.t); }
+line(b) { return LINES.find((l) => b[l[0]] && l.every((i) => b[i] === b[l[0]])); }
+put(i, who) {
+const s = this.state;
+const b = s.b.slice(); b[i] = who;
+const won = this.line(b), full = b.every(Boolean);
+this.setState({ b, turn: won || full ? '' : who === 'X' ? 'O' : 'X', you: s.you + (won && who === 'X' ? 1 : 0), bot: s.bot + (won && who === 'O' ? 1 : 0) });
+if (!won && !full && who === 'X') this.t = setTimeout(() => this.put(this.think(b), 'O'), 750);
+}
+think(b) {
+const free = b.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0);
+const wins = (w) => free.find((i) => { const c = b.slice(); c[i] = w; return this.line(c); });
+return wins('O') ?? wins('X') ?? free[Math.floor(Math.random() * free.length)];
+}
+renderVals() {
+const s = this.state;
+const win = this.line(s.b), who = win && s.b[win[0]];
+const over = !s.turn;
+const on = (a) => (a ? '#FFFFFF' : '#B3202A');
+const ink = (a) => (a ? '#1B1F3B' : '#FFFFFF');
+const colors = ['#FFC831', '#FFFFFF', '#7CD4B4', '#8FB3FF'];
+return {
+cells: s.b.map((v, i) => ({ x: v === 'X', o: v === 'O', cls: win && win.includes(i) ? 'win' : 'pop', label: 'Vak ' + (i + 1) + (v ? ', ' + v : ', leeg'), play: () => { if (!v && s.turn === 'X') this.put(i, 'X'); } })),
+you: s.you, bot: s.bot, over,
+youBg: on(s.turn === 'X'), youInk: ink(s.turn === 'X'), botBg: on(s.turn === 'O'), botInk: ink(s.turn === 'O'),
+message: who === 'X' ? 'Gewonnen!' : who === 'O' ? 'Computer wint' : over ? 'Gelijkspel' : s.turn === 'X' ? 'Jij bent aan zet' : 'Computer denkt na',
+again: () => this.setState({ b: Array(9).fill(''), turn: 'X' }),
+confetti: who === 'X' ? Array.from({ length: 28 }, (_, i) => ({ left: (i * 37) % 100 + '%', color: colors[i % 4], delay: (i % 7) * 0.12 + 's' })) : []
+};
+}
+}
+</script>
+</body>
+</html>

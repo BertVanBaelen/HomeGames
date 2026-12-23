@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Uno</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1B1F3B}a:hover{color:#1B1F3B}
+button,a{font-family:inherit}
+button:focus-visible,a:focus-visible{outline:4px solid #1B1F3B;outline-offset:2px}
+.card{transition:transform .28s cubic-bezier(.2,1.5,.4,1),left .28s;cursor:pointer}
+.up0{animation:up0 .42s cubic-bezier(.2,1.2,.4,1)}.up1{animation:up1 .42s cubic-bezier(.2,1.2,.4,1)}
+.dn0{animation:dn0 .42s cubic-bezier(.2,1.2,.4,1)}.dn1{animation:dn1 .42s cubic-bezier(.2,1.2,.4,1)}
+.pop{animation:pop .5s cubic-bezier(.2,1.9,.4,1)}
+.conf{animation:conf 2.4s ease-in forwards}
+@keyframes up0{from{transform:translateY(300px) rotate(-30deg)}}
+@keyframes up1{from{transform:translateY(300px) rotate(30deg)}}
+@keyframes dn0{from{transform:translateY(-240px) rotate(40deg)}}
+@keyframes dn1{from{transform:translateY(-240px) rotate(-40deg)}}
+@keyframes pop{from{transform:scale(0) rotate(-20deg)}}
+@keyframes conf{from{transform:translateY(-880px) rotate(0)}to{transform:translateY(60px) rotate(700deg)}}
+@media (prefers-reduced-motion:reduce){.up0,.up1,.dn0,.dn1,.pop,.conf{animation:none}.card{transition:none}}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; background: #FFC831; color: #1B1F3B; font-family: Nunito, sans-serif; font-weight: 700; font-size: 18px; padding: 24px 22px 0; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; align-items: center; justify-content: space-between">
+<a href="Lobby.dc.html" style="min-height: 44px; display: flex; align-items: center; font-weight: 800">← Lobby</a>
+<h1 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 32px">Uno</h1>
+</div>
+<div style="display: flex; align-items: center; justify-content: space-between; min-height: 86px">
+<div><div style="font-weight: 800; font-size: 20px">Computer</div><div>{{ botText }}</div></div>
+<div aria-hidden="true" style="display: flex; padding-left: 30px">
+<sc-for list="{{ botCards }}" as="b" hint-placeholder-count="5">
+<div class="pop" style="width: 54px; height: 80px; margin-left: -32px; box-sizing: border-box; border: 4px solid #FFFFFF; border-radius: 12px; background: #1B1F3B; box-shadow: 0 3px 0 rgba(27,31,59,0.25)"></div>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; justify-content: center; align-items: center; gap: 26px; height: 226px; border-radius: 40px; background: #F0B411">
+<button type="button" class="card" aria-label="Pak een kaart" onClick="{{ draw }}" style="width: 106px; height: 156px; box-sizing: border-box; border: 7px solid #FFFFFF; border-radius: 22px; background: #1B1F3B; box-shadow: 0 5px 0 #FFFFFF, 0 11px 0 rgba(27,31,59,0.3); color: #FFFFFF; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 24px">Pak</button>
+<div class="{{ pileCls }}" role="img" aria-label="{{ pileLabel }}" style="width: 106px; height: 156px; box-sizing: border-box; border: 7px solid #FFFFFF; border-radius: 22px; background: {{ pileColor }}; box-shadow: 0 6px 0 rgba(27,31,59,0.3); display: flex; align-items: center; justify-content: center"><span style="width: 74px; height: 74px; border-radius: 50%; background: #FFFFFF; color: #1B1F3B; display: flex; align-items: center; justify-content: center; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 46px">{{ pileN }}</span></div>
+</div>
+<div role="status" style="font-family: Fredoka, sans-serif; font-weight: 600; font-size: 30px; line-height: 1.15; text-align: center; min-height: 70px; display: flex; align-items: center; justify-content: center">{{ message }}</div>
+<sc-if value="{{ over }}" hint-placeholder-val="{{ false }}">
+<button type="button" class="pop" onClick="{{ again }}" style="height: 64px; border: 0; border-radius: 22px; background: #1B1F3B; color: #FFFFFF; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 22px; cursor: pointer">Nog een keer</button>
+</sc-if>
+<div style="position: absolute; left: 22px; right: 22px; bottom: 34px; height: 190px">
+<sc-for list="{{ hand }}" as="h" hint-placeholder-count="6">
+<button type="button" class="card" aria-label="{{ h.label }}" onClick="{{ h.play }}" style="position: absolute; bottom: 0; left: {{ h.left }}; transform: {{ h.move }}; width: 88px; height: 130px; box-sizing: border-box; padding: 0; border: 6px solid #FFFFFF; border-radius: 18px; background: {{ h.color }}; box-shadow: -3px 3px 0 rgba(27,31,59,0.28); display: flex; align-items: flex-start; justify-content: flex-start"><span style="margin: 5px; min-width: 36px; height: 36px; box-sizing: border-box; padding: 0 5px; border-radius: 18px; background: #FFFFFF; color: #1B1F3B; display: flex; align-items: center; justify-content: center; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 25px">{{ h.n }}</span></button>
+</sc-for>
+</div>
+<sc-if value="{{ uno }}" hint-placeholder-val="{{ false }}">
+<div class="pop" aria-hidden="true" style="position: absolute; right: 20px; bottom: 70px; width: 124px; height: 124px; border-radius: 50%; background: #D92F38; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 42px; pointer-events: none">Uno!</div>
+</sc-if>
+<sc-for list="{{ confetti }}" as="k" hint-placeholder-count="0">
+<div class="conf" aria-hidden="true" style="position: absolute; bottom: -40px; left: {{ k.left }}; width: 14px; height: 20px; border-radius: 4px; background: {{ k.color }}; animation-delay: {{ k.delay }}; pointer-events: none"></div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+const HEX = { rood: '#D92F38', blauw: '#2457D6', groen: '#0F7A50', geel: '#FFC831' };
+const NAMES = Object.keys(HEX);
+const START = () => ({ hand: [['blauw','3'],['rood','7'],['groen','5'],['geel','2'],['blauw','+2'],['rood','1']], top: ['blauw','7'], bots: 5, turn: 'N', by: 'up', flip: 0, note: '' });
+class Component extends DCLogic {
+state = START();
+componentWillUnmount() { clearTimeout(this.t); }
+rnd(n) { return Math.floor(Math.random() * n); }
+fits(c) { return c[0] === this.state.top[0] || c[1] === this.state.top[1]; }
+play(i) {
+const s = this.state, c = s.hand[i];
+if (s.turn !== 'N' || !this.fits(c)) return;
+const hand = s.hand.filter((_, j) => j !== i), two = c[1] === '+2';
+this.setState({ hand, top: c, by: 'up', flip: 1 - s.flip, bots: s.bots + (two ? 2 : 0), turn: !hand.length ? '' : two ? 'N' : 'C', note: two ? 'Computer pakt 2 kaarten' : '' });
+if (hand.length && !two) this.later();
+}
+draw() {
+const s = this.state;
+if (s.turn !== 'N') return;
+this.setState({ hand: [...s.hand, [NAMES[this.rnd(4)], String(this.rnd(10))]], turn: 'C', note: '' });
+this.later();
+}
+later() {
+this.t = setTimeout(() => {
+const s = this.state;
+if (Math.random() < 0.25) return this.setState({ bots: s.bots + 1, turn: 'N', note: 'Computer pakt een kaart' });
+const c = Math.random() < 0.7 ? [s.top[0], String(this.rnd(10))] : [NAMES[this.rnd(4)], s.top[1] === '+2' ? '4' : s.top[1]];
+if (s.top[1] === '+2') c[0] = s.top[0];
+this.setState({ top: c, by: 'dn', flip: 1 - s.flip, bots: s.bots - 1, turn: s.bots === 1 ? '' : 'N', note: '' });
+}, 1200);
+}
+renderVals() {
+const s = this.state, n = s.hand.length;
+const step = n > 1 ? Math.min(62, 258 / (n - 1)) : 0, start = (346 - 88 - step * (n - 1)) / 2, mid = (n - 1) / 2;
+const won = !n, lost = !s.bots;
+const colors = ['#D92F38', '#2457D6', '#0F7A50', '#FFFFFF'];
+return {
+hand: s.hand.map((c, i) => {
+const ok = s.turn === 'N' && this.fits(c);
+return { n: c[1], color: HEX[c[0]], label: c[0] + ' ' + c[1] + (ok ? ', speelbaar' : ''), left: start + i * step + 'px', move: 'translateY(' + (Math.abs(i - mid) * 5 - (ok ? 38 : 0)) + 'px) rotate(' + (i - mid) * 4 + 'deg)', play: () => this.play(i) };
+}),
+botCards: Array.from({ length: Math.min(s.bots, 8) }, (_, i) => ({ i })),
+botText: s.bots === 1 ? '1 kaart' : s.bots + ' kaarten',
+pileN: s.top[1], pileColor: HEX[s.top[0]], pileLabel: 'Bovenste kaart: ' + s.top[0] + ' ' + s.top[1], pileCls: s.by + s.flip,
+draw: () => this.draw(), again: () => this.setState(START()),
+over: !s.turn, uno: n === 1 && !lost,
+message: won ? 'Gewonnen!' : lost ? 'Computer wint' : s.note || (s.turn === 'N' ? 'Speel ' + s.top[0] + ' of een ' + s.top[1] : 'Computer denkt na'),
+confetti: won ? Array.from({ length: 28 }, (_, i) => ({ left: (i * 37) % 100 + '%', color: colors[i % 4], delay: (i % 7) * 0.12 + 's' })) : []
+};
+}
+}
+</script>
+</body>
+</html>

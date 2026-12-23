@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>4 op een rij</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#FFFFFF}a:hover{color:#FFFFFF}
+button,a{font-family:inherit}
+button:focus-visible,a:focus-visible{outline:4px solid #FFFFFF;outline-offset:1px}
+.col{cursor:pointer;transition:background .15s}
+.col:hover{background:#2A56C0!important}
+.drop{animation:drop .62s ease-in}
+.win{animation:win .6s ease-in-out infinite}
+.pop{animation:pop .4s cubic-bezier(.2,1.8,.4,1)}
+.conf{animation:conf 2.4s ease-in forwards}
+@keyframes drop{0%{transform:translateY(-340px)}62%{transform:translateY(0)}80%{transform:translateY(-24px)}100%{transform:translateY(0)}}
+@keyframes win{50%{transform:scale(1.14)}}
+@keyframes pop{from{transform:scale(0)}}
+@keyframes conf{from{transform:translateY(-880px) rotate(0)}to{transform:translateY(60px) rotate(700deg)}}
+@media (prefers-reduced-motion:reduce){.drop,.win,.pop,.conf{animation:none}}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; background: #2457D6; color: #FFFFFF; font-family: Nunito, sans-serif; font-weight: 700; font-size: 18px; padding: 24px 14px 30px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 0 8px">
+<a href="Lobby.dc.html" style="min-height: 44px; display: flex; align-items: center; font-weight: 800">← Lobby</a>
+<h1 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 32px">4 op een rij</h1>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 0 8px">
+<div style="border-radius: 22px; padding: 16px; background: {{ youBg }}; color: {{ youInk }}; display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 20px; transition: background .25s"><span aria-hidden="true" style="width: 34px; height: 34px; border-radius: 50%; background: #FF6B5E"></span>Noor</div>
+<div style="border-radius: 22px; padding: 16px; background: {{ samBg }}; color: {{ samInk }}; display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 20px; transition: background .25s"><span aria-hidden="true" style="width: 34px; height: 34px; border-radius: 50%; background: #FFC831"></span>Sam</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; padding: 8px; border-radius: 28px; background: #163A96; box-shadow: 0 10px 0 #0E2768">
+<sc-for list="{{ cols }}" as="col" hint-placeholder-count="7">
+<button type="button" class="col" aria-label="{{ col.label }}" onClick="{{ col.play }}" style="border: 0; border-radius: 22px; background: #163A96; padding: 4px 3px; display: flex; flex-direction: column; gap: 7px; overflow: hidden">
+<sc-for list="{{ col.cells }}" as="c" hint-placeholder-count="6">
+<span style="display: block; width: 100%; aspect-ratio: 1 / 1; border-radius: 50%; background: #0E2768">
+<sc-if value="{{ c.on }}" hint-placeholder-val="{{ false }}"><span class="{{ c.cls }}" style="display: block; width: 100%; height: 100%; box-sizing: border-box; border-radius: 50%; background: {{ c.color }}; border: 6px solid {{ c.rim }}"></span></sc-if>
+</span>
+</sc-for>
+</button>
+</sc-for>
+</div>
+<div role="status" style="margin-top: 10px; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 34px; line-height: 1.1; text-align: center">{{ message }}</div>
+<sc-if value="{{ over }}" hint-placeholder-val="{{ false }}">
+<button type="button" class="pop" onClick="{{ again }}" style="margin: 0 8px; height: 64px; border: 0; border-radius: 22px; background: #FFC831; color: #1B1F3B; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 22px; cursor: pointer">Nog een keer</button>
+</sc-if>
+<sc-for list="{{ confetti }}" as="k" hint-placeholder-count="0">
+<div class="conf" aria-hidden="true" style="position: absolute; bottom: -40px; left: {{ k.left }}; width: 16px; height: 16px; border-radius: 50%; background: {{ k.color }}; animation-delay: {{ k.delay }}; pointer-events: none"></div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+const EMPTY = () => Array.from({ length: 7 }, () => []);
+class Component extends DCLogic {
+state = { g: [[], ['S'], ['N', 'S'], ['N', 'N', 'S'], ['S', 'N'], ['N'], []], turn: 'N' };
+componentWillUnmount() { clearTimeout(this.t); }
+line(g) {
+for (let c = 0; c < 7; c++) for (let r = 0; r < g[c].length; r++) for (const [dc, dr] of [[1,0],[0,1],[1,1],[1,-1]]) {
+const cells = [0,1,2,3].map((k) => [c + dc * k, r + dr * k]);
+if (cells.every(([x, y]) => g[x] && g[x][y] === g[c][r])) return cells.map(String);
+}
+return null;
+}
+add(g, c, who) { return g.map((col, i) => (i === c ? [...col, who] : col)); }
+put(c, who) {
+const g = this.add(this.state.g, c, who);
+const done = this.line(g) || g.every((col) => col.length === 6);
+this.setState({ g, turn: done ? '' : who === 'N' ? 'S' : 'N' });
+if (!done && who === 'N') this.t = setTimeout(() => this.put(this.think(g), 'S'), 1100);
+}
+think(g) {
+const free = [3,2,4,1,5,0,6].filter((c) => g[c].length < 6);
+const wins = (w) => free.find((c) => this.line(this.add(g, c, w)));
+return wins('S') ?? wins('N') ?? free[Math.floor(Math.random() * Math.min(4, free.length))];
+}
+renderVals() {
+const s = this.state;
+const win = this.line(s.g);
+const who = win && s.g[win[0].split(',')[0]][win[0].split(',')[1]];
+const bg = (a) => (a ? '#FFFFFF' : '#163A96'), ink = (a) => (a ? '#1B1F3B' : '#FFFFFF');
+const colors = ['#FF6B5E', '#FFC831', '#FFFFFF', '#7CD4B4'];
+return {
+cols: s.g.map((col, c) => ({
+label: 'Kolom ' + (c + 1) + ', ' + col.length + ' van 6 gevuld',
+play: () => { if (s.turn === 'N' && col.length < 6) this.put(c, 'N'); },
+cells: [5,4,3,2,1,0].map((r) => ({ on: !!col[r], color: col[r] === 'N' ? '#FF6B5E' : '#FFC831', rim: col[r] === 'N' ? '#D9483B' : '#DDA20C', cls: win && win.includes(c + ',' + r) ? 'win' : 'drop' }))
+})),
+youBg: bg(s.turn === 'N'), youInk: ink(s.turn === 'N'), samBg: bg(s.turn === 'S'), samInk: ink(s.turn === 'S'),
+over: !s.turn,
+message: who === 'N' ? 'Vier op een rij!' : who === 'S' ? 'Sam wint' : !s.turn ? 'Gelijkspel' : s.turn === 'N' ? 'Kies een kolom' : 'Sam is aan zet',
+again: () => this.setState({ g: EMPTY(), turn: 'N' }),
+confetti: who === 'N' ? Array.from({ length: 28 }, (_, i) => ({ left: (i * 37) % 100 + '%', color: colors[i % 4], delay: (i % 7) * 0.12 + 's' })) : []
+};
+}
+}
+</script>
+</body>
+</html>

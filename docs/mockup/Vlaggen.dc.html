@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Vlaggen raden</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#FFFFFF}a:hover{color:#FFFFFF}
+button,a{font-family:inherit}
+button:focus-visible,a:focus-visible{outline:4px solid #FFC831;outline-offset:2px}
+.opt{cursor:pointer;transition:background .2s,transform .12s}
+.opt:active{transform:translateY(4px)}
+.good{animation:good .5s cubic-bezier(.2,1.8,.4,1)}
+.bad{animation:bad .4s linear}
+.in0{animation:in0 .55s cubic-bezier(.2,1.3,.4,1)}.in1{animation:in1 .55s cubic-bezier(.2,1.3,.4,1)}
+.conf{animation:conf 2.4s ease-in forwards}
+@keyframes good{40%{transform:scale(1.07)}}
+@keyframes bad{25%{transform:translateX(-9px)}50%{transform:translateX(9px)}75%{transform:translateX(-5px)}}
+@keyframes in0{from{transform:translateX(420px) rotate(14deg)}}
+@keyframes in1{from{transform:translateX(420px) rotate(-14deg)}}
+@keyframes conf{from{transform:translateY(-880px) rotate(0)}to{transform:translateY(60px) rotate(700deg)}}
+@media (prefers-reduced-motion:reduce){.good,.bad,.in0,.in1,.conf{animation:none}.opt{transition:none}}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; background: #0F7A50; color: #FFFFFF; font-family: Nunito, sans-serif; font-weight: 700; font-size: 18px; padding: 24px 22px 30px; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; align-items: center; justify-content: space-between">
+<a href="Lobby.dc.html" style="min-height: 44px; display: flex; align-items: center; font-weight: 800">← Lobby</a>
+<h1 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 700; font-size: 30px">Vlaggen raden</h1>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<div style="border-radius: 20px; padding: 12px 16px; background: #FFFFFF; color: #1B1F3B; display: flex; align-items: center; justify-content: space-between; font-weight: 800; font-size: 19px">Noor<span style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 32px; line-height: 1.1">{{ you }}</span></div>
+<div style="border-radius: 20px; padding: 12px 16px; background: #084D32; display: flex; align-items: center; justify-content: space-between; font-weight: 800; font-size: 19px">Sam<span style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 32px; line-height: 1.1">{{ sam }}</span></div>
+</div>
+<sc-if value="{{ playing }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 20px">
+<div aria-hidden="true" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{ dots }}" as="d" hint-placeholder-count="5"><div style="height: 12px; border-radius: 6px; background: {{ d.color }}; transition: background .3s"></div></sc-for>
+</div>
+<div class="{{ flagCls }}" role="img" aria-label="Vlag" style="height: 218px; box-sizing: border-box; border: 8px solid #FFFFFF; border-radius: 26px; overflow: hidden; display: flex; flex-direction: {{ dir }}; box-shadow: 0 8px 0 #084D32">
+<sc-for list="{{ bands }}" as="b" hint-placeholder-count="3"><div style="flex: 1; background: {{ b.color }}"></div></sc-for>
+</div>
+<div role="status" style="margin-top: 6px; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 28px; line-height: 1.15; text-align: center">{{ message }}</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px">
+<sc-for list="{{ options }}" as="o" hint-placeholder-count="4">
+<button type="button" class="{{ o.cls }}" onClick="{{ o.pick }}" style="min-height: 82px; padding: 8px; border: 0; border-radius: 22px; background: {{ o.bg }}; box-shadow: 0 6px 0 #084D32; color: {{ o.ink }}; font-weight: 800; font-size: 20px">{{ o.label }}</button>
+</sc-for>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{ done }}" hint-placeholder-val="{{ false }}">
+<div class="good" style="margin-top: 60px; display: flex; flex-direction: column; gap: 26px; text-align: center">
+<div style="font-family: Fredoka, sans-serif; font-weight: 700; font-size: 58px; line-height: 1">{{ result }}</div>
+<div style="font-size: 21px">Je had {{ you }} van de 5 vlaggen juist.</div>
+<button type="button" class="opt" onClick="{{ again }}" style="height: 64px; border: 0; border-radius: 22px; background: #FFC831; color: #1B1F3B; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 22px">Nog een keer</button>
+</div>
+</sc-if>
+<sc-for list="{{ confetti }}" as="k" hint-placeholder-count="0">
+<div class="conf" aria-hidden="true" style="position: absolute; bottom: -40px; left: {{ k.left }}; width: 14px; height: 20px; border-radius: 4px; background: {{ k.color }}; animation-delay: {{ k.delay }}; pointer-events: none"></div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+const Q = [
+['België', 'row', ['#1B1B1B', '#FDDA24', '#EF3340'], ['Duitsland', 'België', 'Roemenië', 'Tsjaad']],
+['Oekraïne', 'column', ['#0057B7', '#FFD700'], ['Zweden', 'Kazachstan', 'Oekraïne', 'Bosnië']],
+['Ierland', 'row', ['#169B62', '#FFFFFF', '#FF883E'], ['Ierland', 'Italië', 'Ivoorkust', 'India']],
+['Duitsland', 'column', ['#1B1B1B', '#DD0000', '#FFCE00'], ['België', 'Oostenrijk', 'Oeganda', 'Duitsland']],
+['Italië', 'row', ['#009246', '#FFFFFF', '#CE2B37'], ['Mexico', 'Italië', 'Hongarije', 'Ierland']]
+];
+class Component extends DCLogic {
+state = { q: 0, pick: null, you: 0, sam: 0, log: [] };
+componentWillUnmount() { clearTimeout(this.t); }
+choose(o) {
+const s = this.state;
+if (s.pick) return;
+const ok = o === Q[s.q][0];
+this.setState({ pick: o, you: s.you + (ok ? 1 : 0), sam: s.sam + (s.q % 2 === 0 ? 1 : 0), log: [...s.log, ok] });
+this.t = setTimeout(() => this.setState({ q: s.q + 1, pick: null }), 1500);
+}
+renderVals() {
+const s = this.state, done = s.q >= Q.length;
+const [name, dir, bands, opts] = Q[Math.min(s.q, Q.length - 1)];
+const ok = s.pick === name;
+const colors = ['#FFC831', '#FFFFFF', '#FF6B5E', '#8FB3FF'];
+const won = done && s.you > s.sam;
+return {
+playing: !done, done, you: s.you, sam: s.sam, dir, flagCls: 'in' + (s.q % 2),
+bands: bands.map((color) => ({ color })),
+dots: Q.map((_, i) => ({ color: s.log[i] === true ? '#FFC831' : s.log[i] === false ? '#FF9A90' : '#084D32' })),
+message: !s.pick ? 'Welk land is dit?' : ok ? 'Juist!' : 'Helaas, dit is ' + name,
+options: opts.map((o) => {
+const right = s.pick && o === name, wrong = s.pick === o && !ok;
+return { label: (right ? '✓ ' : wrong ? '✕ ' : '') + o, cls: 'opt' + (right ? ' good' : wrong ? ' bad' : ''), bg: right ? '#FFC831' : wrong ? '#B3202A' : '#FFFFFF', ink: wrong ? '#FFFFFF' : '#1B1F3B', pick: () => this.choose(o) };
+}),
+result: won ? 'Gewonnen!' : s.you === s.sam ? 'Gelijkspel' : 'Sam wint',
+again: () => this.setState({ q: 0, pick: null, you: 0, sam: 0, log: [] }),
+confetti: won ? Array.from({ length: 28 }, (_, i) => ({ left: (i * 37) % 100 + '%', color: colors[i % 4], delay: (i % 7) * 0.12 + 's' })) : []
+};
+}
+}
+</script>
+</body>
+</html>
