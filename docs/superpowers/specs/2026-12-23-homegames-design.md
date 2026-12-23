@@ -2,7 +2,7 @@
 
 ## Bedoeling
 
-Een speelse website met spelletjes voor gezin en vrienden, die als add-on op Home Assistant draait. De beheerder kiest in de add-on-instellingen de poort en de e-mailadressen die erin mogen. Spelers loggen in met een passkey en spelen alleen of met twee, elk op een eigen toestel.
+Een speelse website met spelletjes voor gezin en vrienden, die als add-on op Home Assistant draait. De beheerder kiest in de add-on-instellingen de poort en de e-mailadressen die erin mogen. Spelers bevestigen hun adres één keer met een code per e-mail, loggen daarna in met een passkey en spelen alleen of met twee, elk op een eigen toestel.
 
 De goedgekeurde mockup (stijl, schermen en animaties) staat in `docs/mockup/` en is het visuele voorbeeld voor de bouw. Waar dit document en de mockup verschillen, geldt dit document.
 
@@ -11,7 +11,8 @@ De goedgekeurde mockup (stijl, schermen en animaties) staat in `docs/mockup/` en
 - Vier spelletjes: OXO, Uno, 4 op een rij en Vlaggen raden.
 - Elk spel kan alleen en met twee ingelogde spelers tegelijk.
 - Speels en geanimeerd, op telefoon, tablet en pc.
-- In de instellingen staan alleen de poort en de e-mailadressen.
+- In de instellingen staan alleen de poort, de e-mailadressen en de gegevens om mail te versturen.
+- Alleen wie de mailbox van een adres op de lijst kan lezen, kan er een passkey voor maken.
 - De server bewaakt de regels: een speler kan niet valsspelen en ziet nooit de kaarten van de ander.
 
 ## Niet in deze versie
@@ -19,8 +20,8 @@ De goedgekeurde mockup (stijl, schermen en animaties) staat in `docs/mockup/` en
 - Meer dan twee spelers, chat, ranglijsten of een geschiedenis.
 - Spelen zonder internet of via `http://<ip>:<poort>`.
 - Andere talen dan Nederlands.
-- E-mails versturen.
-- Meer dan één passkey per e-mailadres.
+- Andere e-mails dan de code, en andere mailproviders dan Resend.
+- Een scherm om passkeys te beheren.
 - Spellen bewaren over een herstart van de add-on heen.
 
 ## Dit mag niet gebeuren
@@ -44,13 +45,14 @@ De goedgekeurde mockup (stijl, schermen en animaties) staat in `docs/mockup/` en
 | Phaser | Sterk in effecten en actiespelletjes, maar menu's, login en kaarten moeten grotendeels zelf getekend worden. |
 | boardgame.io | Regelt beurten en samenspelen, maar de laatste versie is van november 2022 en de schermen moeten toch zelf gemaakt worden. |
 
-Voor de eerste aanmelding koos Bert "wie op de lijst staat en als eerste komt, maakt de passkey", in plaats van een eenmalige link of een code per e-mail. Het risico dat iemand anders een adres inpikt, is aanvaard en komt in `DOCS.md` te staan, samen met de oplossing.
+Voor de eerste aanmelding koos Bert een code per e-mail via zijn Resend-account, gevolgd door een passkey. Afgevallen: "wie als eerste komt, maakt de passkey" (iemand anders kan een adres inpikken) en een eenmalige link die de beheerder zelf doorstuurt (meer werk voor de beheerder).
 
 ## Techniek
 
 - Eén TypeScript-project met één `package.json`: `src/shared` (berichten en types), `src/server` en `src/web`. Node 26 voert de TypeScript van de server rechtstreeks uit; alleen de website wordt gebouwd, met Vite.
 - **Server:** Fastify met `@fastify/static`, `@fastify/cookie`, `@fastify/rate-limit` en `@fastify/websocket`, `@simplewebauthn/server`, en `node:sqlite` in `/data`.
 - **Website:** React, Tailwind met daisyUI, Motion, `canvas-confetti` en `@simplewebauthn/browser`. De lettertypes Fredoka en Nunito komen uit `@fontsource`; de site haalt niets op bij andere servers.
+- **Mail:** één `fetch` naar `https://api.resend.com/emails`, zonder extra bibliotheek. Resend weigert verzoeken zonder `User-Agent`, dus de app stuurt die mee.
 - **Vlaggen:** `flag-icons`, alleen op de server. Landnamen komen uit `Intl.DisplayNames('nl')`.
 
 ## Instellingen in Home Assistant
@@ -58,27 +60,38 @@ Voor de eerste aanmelding koos Bert "wie op de lijst staat en als eerste komt, m
 - **Poort:** het standaard netwerkveld van de add-on. In de container luistert de app op 8080; de voorgestelde poort is 8095.
 - **`emails`:** een lijst van e-mailadressen (`email` in het schema), standaard leeg. Hoofdletters en spaties eromheen tellen niet mee.
 
-Wijzigingen gelden na een herstart van de add-on. Bij het starten verwijdert de app de passkey en de sessies van elk adres dat niet meer op de lijst staat. Kan de app `/data/options.json` niet lezen, dan start ze niet en verwijdert ze niets.
+- **`resend_api_key`:** de sleutel van Resend, als wachtwoordveld. De app schrijft die nooit in het log. `DOCS.md` raadt een sleutel aan die alleen mag versturen, en vermeldt dat de e-mailadressen van spelers langs Resend gaan.
+- **`mail_from`:** het afzenderadres, op een domein dat in Resend geverifieerd is.
 
-Een passkey kwijt of een adres ingepikt: adres weghalen, herstarten, adres terugzetten, herstarten. Het gevolg is dat ook een tikfout in een adres die passkey wist. Dat is aanvaard: de speler maakt een nieuwe passkey en verliest verder niets.
+De beheerder vult de sleutel zelf in Home Assistant in. Ontbreekt een van beide mailvelden, dan start de app wel en blijven bestaande passkeys werken, maar het aanmaakscherm zegt dat aanmelden nog niet kan en het log zegt waarom.
 
-Een passkey hoort bij één domeinnaam. Verandert de domeinnaam van de tunnel, dan moet elke speler opnieuw beginnen: lijst leegmaken, herstarten, lijst terugzetten, herstarten. Dat komt in `DOCS.md` te staan.
+Wijzigingen gelden na een herstart van de add-on. Bij het starten verwijdert de app de passkeys en de sessies van elk adres dat niet meer op de lijst staat. Zo sluit je iemand buiten, of trek je de passkeys van een gestolen toestel in. Kan de app `/data/options.json` niet lezen, dan start ze niet en verwijdert ze niets. Na een tikfout in de lijst vraagt de speler gewoon een nieuwe code.
 
 De add-on krijgt een `watchdog` op `/healthz` en ondersteunt `amd64` en `aarch64`.
 
 ## Inloggen
 
-**Eerste keer.** De speler vult een naam (1 tot 20 tekens) en een e-mailadres in en maakt een passkey. Andere spelers zien alleen die naam. Staat het adres niet op de lijst, of heeft het al een passkey, dan verschijnt in beide gevallen: "Met dit adres kun je geen passkey maken. Vraag de beheerder om je toe te voegen." De database dwingt één passkey per adres af, ook als twee mensen het tegelijk proberen.
+**Eerste keer op een toestel.**
+1. De speler vult een e-mailadres in en tikt op "Stuur mij een code".
+2. Het volgende scherm is altijd hetzelfde, of het adres nu op de lijst staat of niet: "Staat dit adres op de lijst, dan krijg je een mail met een code." De app antwoordt voordat ze de mail verstuurt, zodat ook de snelheid niets verraadt.
+3. De speler vult de code van 6 cijfers in. Wie hier voor het eerst komt, kiest een naam (1 tot 20 tekens). Andere spelers zien alleen die naam.
+4. Het toestel maakt de passkey en de speler is ingelogd.
 
-**Daarna.** Eén knop, "Inloggen met passkey", zonder e-mailadres (de passkey is een *discoverable credential*). Op een pc zonder die passkey kan de speler de telefoon gebruiken via de QR-code van de browser. Andersom werkt dat niet, dus het aanmaakscherm raadt aan om de passkey op de telefoon te maken.
+**Daarna.** Eén knop, "Inloggen met passkey", zonder e-mailadres of code (de passkey is een *discoverable credential*).
+
+**Nieuw toestel of passkey kwijt.** Dezelfde stappen als de eerste keer. Een adres kan dus meerdere passkeys hebben, en de naam blijft bewaard. Dit geldt ook als de domeinnaam van de tunnel verandert: een passkey hoort bij één domeinnaam, dus de app bewaart die erbij.
 
 **Regels**
+- Een code geldt 10 minuten, werkt één keer en vervalt na 5 foute pogingen. Een nieuwe code maakt de vorige in dezelfde browser ongeldig. De mail bevat alleen de code, geen link. De database bewaart alleen de hash.
+- Een code werkt alleen in de browser die ze aanvroeg (via een tijdelijke cookie), en geeft enkel recht op het maken van een passkey, niet op inloggen.
+- Per adres verstuurt de app hoogstens één code per minuut en vijf per uur.
+- Mislukt het versturen, dan komt dat in het log, zonder het volledige e-mailadres. Het scherm raadt aan de spammap te bekijken of de beheerder te vragen.
 - Gebruikersverificatie (vinger, gezicht of pincode) is verplicht, bij aanmaken en bij inloggen.
 - Het domein komt uit de `Host` van het verzoek, zodat er geen extra instelling nodig is. Alleen `https` wordt aanvaard (de tunnel meldt dat in `X-Forwarded-Proto`), behalve op `localhost` tijdens het ontwikkelen en voor `/healthz`, dat Home Assistant rechtstreeks via http opvraagt.
 - Een challenge werkt één keer en vervalt na 5 minuten.
 - De sessie duurt 30 dagen: een willekeurig token in een cookie met `HttpOnly`, `Secure` en `SameSite=Lax`. De database bewaart alleen de hash.
 - Verzoeken die iets wijzigen en de WebSocket-verbinding worden geweigerd als `Origin` niet bij `Host` past.
-- De inlogadressen hebben een limiet van 20 verzoeken per minuut per bezoeker. Het adres van de bezoeker komt uit `CF-Connecting-IP`, met het verbindingsadres als terugval. Wie op het thuisnetwerk zit, kan die limiet omzeilen; dat is aanvaard, want een passkey is niet te raden.
+- De inlogadressen hebben een limiet van 20 verzoeken per minuut per bezoeker. Het adres van de bezoeker komt uit `CF-Connecting-IP`, met het verbindingsadres als terugval. Wie op het thuisnetwerk zit, kan die limiet omzeilen; dat is aanvaard, want een passkey is niet te raden en de codes hebben een eigen limiet per adres.
 - Alle antwoorden krijgen een strenge Content Security Policy en de gebruikelijke beveiligingsheaders.
 
 ## Lobby en samen spelen
@@ -132,11 +145,11 @@ Voor elk spel bepaalt de server alles: het begin, de geldige zetten, de uitslag,
 ## Testen
 
 - **Spelregels:** geautomatiseerde tests per spel, ook met honderden willekeurige spellen tot het einde.
-- **Inloggen:** adres niet op de lijst, adres al bezet, twee tegelijk, verlopen challenge, verkeerd domein, adres van de lijst gehaald.
+- **Inloggen:** adres niet op de lijst (zelfde antwoord, geen mail), verkeerde, verlopen en al gebruikte code, te veel pogingen, code in een andere browser, limiet per adres, verlopen challenge, verkeerd domein, adres van de lijst gehaald, Resend geeft een fout. De tests gebruiken een nagebootste Resend en versturen nooit echte mail.
 - **Geheimen:** een test controleert dat Uno-kaarten van de ander en het juiste vlagantwoord nooit naar de browser gaan voordat dat mag, ook niet in het vlagbestand zelf.
 - **Twee spelers:** een browsertest met twee sessies en virtuele passkeys, van uitnodiging tot uitslag, ook met een verbroken verbinding.
 - **Image:** GitHub Actions bouwt de image, start ze en controleert `/healthz`.
-- **Door Bert:** installeren in Home Assistant, de tunnel instellen, en passkeys op echte telefoons.
+- **Door Bert:** installeren in Home Assistant, de tunnel en de Resend-sleutel instellen, een echte code ontvangen, en passkeys op echte telefoons.
 
 ## Uitbrengen
 

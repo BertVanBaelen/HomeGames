@@ -38,17 +38,35 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #1B1F
 <h2 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 32px">Klaar om te spelen?</h2>
 <p style="margin: 0; line-height: 1.45; color: #4A5070">Log in met je vingerafdruk, je gezicht of je pincode.</p>
 <button type="button" class="push" onClick="{{ login }}" style="height: 62px; border: 0; border-radius: 20px; background: #FFC831; box-shadow: 0 6px 0 #B98500; color: #1B1F3B; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 21px">Inloggen met passkey</button>
-<button type="button" onClick="{{ toNew }}" style="margin-top: 8px; height: 52px; border: 3px solid #D5DCEE; border-radius: 18px; background: #FFFFFF; color: #1B1F3B; font-weight: 800; font-size: 17px; cursor: pointer">Eerste keer hier? Maak je passkey</button>
+<button type="button" onClick="{{ toNew }}" style="margin-top: 8px; height: 52px; border: 3px solid #D5DCEE; border-radius: 18px; background: #FFFFFF; color: #1B1F3B; font-weight: 800; font-size: 17px; cursor: pointer">Eerste keer op dit toestel?</button>
 </div>
 </sc-if>
 <sc-if value="{{ isNew }}" hint-placeholder-val="{{ false }}">
-<form class="in" onSubmit="{{ create }}" style="display: flex; flex-direction: column; gap: 14px">
+<form class="in" onSubmit="{{ sendCode }}" style="display: flex; flex-direction: column; gap: 14px">
 <h2 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 32px">Leuk dat je er bent</h2>
 <label for="mail" style="font-weight: 800">Je e-mailadres</label>
-<input id="mail" type="email" value="{{ email }}" onChange="{{ setEmail }}" style="height: 56px; box-sizing: border-box; border: 3px solid {{ fieldColor }}; border-radius: 18px; padding: 0 18px; font-size: 18px; font-weight: 700; color: #1B1F3B; background: #F3F6FC">
-<sc-if value="{{ error }}" hint-placeholder-val="{{ false }}"><p role="alert" style="margin: 0; color: #B3202A; line-height: 1.4">Met dit adres kun je geen passkey maken. Vraag de beheerder om je toe te voegen.</p></sc-if>
-<button type="submit" class="push" style="height: 62px; border: 0; border-radius: 20px; background: #FFC831; box-shadow: 0 6px 0 #B98500; color: #1B1F3B; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 21px">Maak mijn passkey</button>
+<input id="mail" type="email" value="{{ email }}" onChange="{{ setEmail }}" style="height: 56px; box-sizing: border-box; border: 3px solid #C3CCE3; border-radius: 18px; padding: 0 18px; font-size: 18px; font-weight: 700; color: #1B1F3B; background: #F3F6FC">
+<button type="submit" class="push" style="height: 62px; border: 0; border-radius: 20px; background: #FFC831; box-shadow: 0 6px 0 #B98500; color: #1B1F3B; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 21px">Stuur mij een code</button>
 <button type="button" onClick="{{ toStart }}" style="margin-top: 6px; height: 46px; border: 0; background: none; color: #1B1F3B; font-weight: 800; font-size: 17px; cursor: pointer">Terug</button>
+</form>
+</sc-if>
+<sc-if value="{{ isCode }}" hint-placeholder-val="{{ false }}">
+<form class="in" onSubmit="{{ checkCode }}" style="display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 32px">Kijk in je mailbox</h2>
+<p style="margin: 0; line-height: 1.4; color: #4A5070">Staat dit adres op de lijst, dan krijg je een mail met een code.</p>
+<label for="code" style="font-weight: 800">Code van 6 cijfers</label>
+<input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" value="{{ code }}" onChange="{{ setCode }}" style="height: 60px; box-sizing: border-box; border: 3px solid {{ codeColor }}; border-radius: 18px; padding: 0 18px; font-family: Fredoka, sans-serif; font-size: 32px; font-weight: 600; letter-spacing: 12px; color: #1B1F3B; background: #F3F6FC">
+<sc-if value="{{ error }}" hint-placeholder-val="{{ false }}"><p role="alert" style="margin: 0; color: #B3202A">Vul de 6 cijfers uit de mail in.</p></sc-if>
+<button type="submit" class="push" style="height: 62px; border: 0; border-radius: 20px; background: #FFC831; box-shadow: 0 6px 0 #B98500; color: #1B1F3B; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 21px">Verder</button>
+<button type="button" onClick="{{ toNew }}" style="height: 44px; border: 0; background: none; color: #1B1F3B; font-weight: 800; font-size: 17px; cursor: pointer">Ander adres of nieuwe code</button>
+</form>
+</sc-if>
+<sc-if value="{{ isName }}" hint-placeholder-val="{{ false }}">
+<form class="in" onSubmit="{{ create }}" style="display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 32px">Hoe heet je?</h2>
+<label for="name" style="font-weight: 800">Deze naam zien andere spelers</label>
+<input id="name" type="text" maxlength="20" value="{{ name }}" onChange="{{ setName }}" style="height: 56px; box-sizing: border-box; border: 3px solid #C3CCE3; border-radius: 18px; padding: 0 18px; font-size: 18px; font-weight: 700; color: #1B1F3B; background: #F3F6FC">
+<button type="submit" class="push" style="height: 62px; border: 0; border-radius: 20px; background: #FFC831; box-shadow: 0 6px 0 #B98500; color: #1B1F3B; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 21px">Maak mijn passkey</button>
 </form>
 </sc-if>
 <sc-if value="{{ isBusy }}" hint-placeholder-val="{{ false }}">
@@ -60,7 +78,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #1B1F
 <sc-if value="{{ isDone }}" hint-placeholder-val="{{ false }}">
 <div class="in" style="display: flex; flex-direction: column; align-items: center; gap: 22px; padding-top: 16px; text-align: center">
 <svg aria-hidden="true" width="104" height="104" viewBox="0 0 104 104"><circle cx="52" cy="52" r="52" fill="#0F7A50"></circle><path d="M30 54 L46 70 L76 36" fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"></path></svg>
-<h2 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 34px">Hoi Noor!</h2>
+<h2 style="margin: 0; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 34px">Hoi {{ name }}!</h2>
 <a class="push" href="Lobby.dc.html" style="align-self: stretch; height: 62px; display: flex; align-items: center; justify-content: center; border-radius: 20px; background: #FFC831; box-shadow: 0 6px 0 #B98500; text-decoration: none; font-family: Fredoka, sans-serif; font-weight: 600; font-size: 21px">Naar de spelletjes</a>
 </div>
 </sc-if>
@@ -69,7 +87,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #1B1F
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
 class Component extends DCLogic {
-state = { stage: 'start', email: 'noor@voorbeeld.be', error: false };
+state = { stage: 'start', email: 'noor@voorbeeld.be', code: '', name: 'Noor', error: false };
 componentWillUnmount() { clearTimeout(this.t); }
 busy() {
 this.setState({ stage: 'busy', error: false });
@@ -78,13 +96,17 @@ this.t = setTimeout(() => this.setState({ stage: 'done' }), 1600);
 renderVals() {
 const s = this.state;
 return {
-isStart: s.stage === 'start', isNew: s.stage === 'new', isBusy: s.stage === 'busy', isDone: s.stage === 'done',
-email: s.email, error: s.error, fieldColor: s.error ? '#B3202A' : '#C3CCE3',
+isStart: s.stage === 'start', isNew: s.stage === 'new', isCode: s.stage === 'code', isName: s.stage === 'name', isBusy: s.stage === 'busy', isDone: s.stage === 'done',
+email: s.email, code: s.code, name: s.name, error: s.error, codeColor: s.error ? '#B3202A' : '#C3CCE3',
 login: () => this.busy(),
-toNew: () => this.setState({ stage: 'new' }),
+toNew: () => this.setState({ stage: 'new', code: '', error: false }),
 toStart: () => this.setState({ stage: 'start', error: false }),
-setEmail: (e) => this.setState({ email: e.target.value, error: false }),
-create: (e) => { e.preventDefault(); if (s.email.trim().toLowerCase() === 'noor@voorbeeld.be') this.busy(); else this.setState({ error: true }); }
+setEmail: (e) => this.setState({ email: e.target.value }),
+setCode: (e) => this.setState({ code: e.target.value.replace(/[^0-9]/g, ''), error: false }),
+setName: (e) => this.setState({ name: e.target.value }),
+sendCode: (e) => { e.preventDefault(); if (s.email.includes('@')) this.setState({ stage: 'code' }); },
+checkCode: (e) => { e.preventDefault(); if (s.code.length === 6) this.setState({ stage: 'name' }); else this.setState({ error: true }); },
+create: (e) => { e.preventDefault(); if (s.name.trim()) this.busy(); }
 };
 }
 }
