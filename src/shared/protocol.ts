@@ -1,6 +1,8 @@
 export type Seat = 0 | 1;
-export type GameId = 'oxo' | 'uno' | 'vier' | 'vlaggen';
-export const GAMES: Record<GameId, string> = { oxo: 'OXO', uno: 'Uno', vier: '4 op een rij', vlaggen: 'Vlaggen raden' };
+export type GameId = 'oxo' | 'uno' | 'vier' | 'vlaggen' | 'landen';
+export const GAMES: Record<GameId, string> = { oxo: 'OXO', uno: 'Uno', vier: '4 op een rij', vlaggen: 'Vlaggen raden', landen: 'Landen raden' };
+/** Games where you choose which part of the world the countries come from. */
+export const WITH_REGION: readonly GameId[] = ['vlaggen', 'landen'];
 
 export interface GridView {
   board: (Seat | null)[];
@@ -26,27 +28,38 @@ export interface UnoView {
   event: { seat: Seat; kind: 'draw' | 'skip'; n: number } | null;
 }
 
-export interface FlagsView {
+export interface QuizView<Pick> {
   phase: 'ask' | 'reveal' | 'done';
   number: number;
   total: number;
-  flag: string;
-  options: string[];
-  mine: number | null;
+  mine: Pick | null;
   /** Only filled while the answer is revealed. */
-  theirs: number | null;
-  answer: number | null;
+  theirs: Pick | null;
+  answer: Pick | null;
   answered: [boolean, boolean];
   log: [boolean[], boolean[]];
+}
+/** An answer is the place of the country in the options. */
+export interface FlagsView extends QuizView<number> {
+  flag: string;
+  options: string[];
+}
+/** An answer is a country code. */
+export interface MapView extends QuizView<string> {
+  /** The country to find. */
+  name: string;
+  /** What the countries in the answers are called; empty until they are revealed. */
+  names: Record<string, string>;
 }
 
 export interface Snapshot {
   me: { id: string; name: string };
   players: { id: string; name: string; status: 'online' | 'playing' | 'offline' }[];
-  invite: { dir: 'in' | 'out'; game: GameId; name: string } | null;
+  invite: { dir: 'in' | 'out'; game: GameId; region: string | null; name: string } | null;
   room: {
     id: string;
     game: GameId;
+    region: string | null;
     seat: Seat;
     /** Null when playing alone. */
     opponent: { name: string; away: boolean } | null;
@@ -61,8 +74,8 @@ export interface Snapshot {
 
 export type ToClient = ({ t: 'state' } & Snapshot) | { t: 'notice'; text: string } | { t: 'ping' };
 export type ToServer =
-  | { t: 'solo'; game: GameId }
-  | { t: 'invite'; game: GameId; to: string }
+  | { t: 'solo'; game: GameId; region?: string }
+  | { t: 'invite'; game: GameId; region?: string; to: string }
   | { t: 'cancel' }
   | { t: 'answer'; yes: boolean }
   | { t: 'move'; move: unknown }

@@ -4,7 +4,8 @@ import type { Seat } from '../../shared/protocol.ts';
 export type Result = Seat | 'draw' | 'done';
 
 export interface Game<S> {
-  start(first: Seat, solo: boolean): S;
+  /** The countries only matter to the games in WITH_REGION. */
+  start(first: Seat, solo: boolean, countries?: readonly string[]): S;
   /** Whose move it is; null when both may act or the game is over. */
   turn(s: S): Seat | null;
   /** Returns null for an illegal move. Moves come straight from the browser. */

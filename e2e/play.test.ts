@@ -3,13 +3,16 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { buildApp } from '../src/server/app.ts';
 import { openDb } from '../src/server/db.ts';
+import { countryName } from '../src/server/countries.ts';
 import { games } from '../src/server/games/index.ts';
 import { DECK } from '../src/server/games/uno.ts';
+import { CODES, REGIONS } from '../src/shared/regions.ts';
+import world from '../src/web/games/world.json' with { type: 'json' };
 
 /** Needs a build (`npm run build`) and an installed Chrome. */
 /** The phone is an iPhone with Safari's address bar in view. */
 const PHONE = { width: 390, height: 664 }, DESKTOP = { width: 1280, height: 800 };
-const NAMES = ['Noor', 'Sam', 'Lotte', 'Finn', 'Eva', 'Tom'];
+const NAMES = ['Noor', 'Sam', 'Lotte', 'Finn', 'Eva', 'Tom', 'Mila', 'Jef'];
 const EMAILS = [...NAMES, 'Gus'].map((n) => `${n.toLowerCase()}@example.com`);
 const codes = new Map<string, string>();
 const mailed = async (to: string) => (await vi.waitUntil(() => codes.get(to), 8000))!;
@@ -17,7 +20,7 @@ const problems: string[] = [];
 
 let app: Awaited<ReturnType<typeof buildApp>>, browser: Browser, url: string;
 interface Player { name: string; page: Page; context: BrowserContext }
-let noor: Player, sam: Player, lotte: Player, finn: Player, eva: Player, tom: Player;
+let noor: Player, sam: Player, lotte: Player, finn: Player, eva: Player, tom: Player, mila: Player, jef: Player;
 
 const shot = (page: Page, name: string) => page.screenshot({ path: `e2e/shots/${name}.png` });
 /** Everything of a game can be reached without scrolling. */
@@ -60,9 +63,11 @@ async function signUp(name: string, viewport = PHONE, reducedMotion?: 'reduce') 
   return player;
 }
 
-async function together(game: string, a: Player, b: Player) {
+async function together(game: string, a: Player, b: Player, region?: string) {
   await button(a.page, game).click();
+  if (region) await a.page.getByLabel('Welke landen?').selectOption(region);
   await button(a.page, `Samen met ${b.name}`).click();
+  if (region) await b.page.getByText(`daagt je uit voor ${game} (${region})`).waitFor();
   await button(b.page, 'Speel mee').click();
   for (const { page } of [a, b]) await page.getByRole('heading', { name: game }).waitFor();
 }
@@ -76,8 +81,8 @@ beforeAll(async () => {
   await app.listen({ port: 0 });
   url = `http://localhost:${(app.server.address() as AddressInfo).port}`;
   browser = await chromium.launch({ channel: 'chrome' });
-  // The last two asked their device for less motion.
-  [noor, sam, lotte, finn, eva, tom] = await Promise.all([signUp('Noor'), signUp('Sam', DESKTOP), signUp('Lotte'), signUp('Finn', DESKTOP), signUp('Eva', PHONE, 'reduce'), signUp('Tom', DESKTOP, 'reduce')]);
+  // Eva and Tom asked their device for less motion.
+  [noor, sam, lotte, finn, eva, tom, mila, jef] = await Promise.all([signUp('Noor'), signUp('Sam', DESKTOP), signUp('Lotte'), signUp('Finn', DESKTOP), signUp('Eva', PHONE, 'reduce'), signUp('Tom', DESKTOP, 'reduce'), signUp('Mila'), signUp('Jef', DESKTOP)]);
 }, 60_000);
 afterAll(async () => {
   await browser?.close();
@@ -262,16 +267,92 @@ describe.concurrent('at the same time', () => {
     await tom.page.getByRole('heading', { name: 'Wat spelen we?' }).waitFor();
   }, 90_000);
 
+  test('finding countries on the map', async ({ expect }) => {
+    // Three questions show everything there is to see.
+    const deal = games.landen.start(0, false, REGIONS.Europa);
+    const questions = ['be', 'mt', 'lu'].map((answer) => ({ answer }));
+    vi.spyOn(games.landen, 'start').mockReturnValueOnce({ ...deal, questions });
+    await together('Landen raden', jef, mila, 'Europa');
+    /** Taps where a player sees the country. */
+    const tap = async ({ page }: Player, code: string) => {
+      const at = await page.evaluate(({ code, box: [x0, y0, x1, y1] }) => {
+        const toScreen = document.querySelector<SVGGElement>('svg[role=application] > g')!.getScreenCTM()!;
+        for (let i = 10; i < 30; i++) for (let j = 10; j < 30; j++) {
+          // Starts in the middle of the country and wraps around.
+          const p = new DOMPoint(x0 + ((x1 - x0) * (i % 20)) / 20, y0 + ((y1 - y0) * (j % 20)) / 20).matrixTransform(toScreen);
+          if ((document.elementFromPoint(p.x, p.y) as SVGElement | null)?.dataset.code === code) return { x: p.x, y: p.y };
+        }
+        return null;
+      }, { code, box: (world.countries as unknown as Record<string, { box: number[] }>)[code].box });
+      expect(at, `${code} is on screen`).not.toBeNull();
+      await page.mouse.click(at!.x, at!.y);
+      await page.locator(`[data-code=${code}][data-chosen]`).first().waitFor();
+    };
+    const drawing = mila.page.locator('svg[role=application] > g');
+    await mila.page.waitForTimeout(1700);
+    await shot(mila.page, 'map-phone');
+    await fits(mila.page);
+    for (const [i, { answer }] of questions.entries()) {
+      for (const p of [mila, jef]) {
+        await p.page.getByRole('heading', { name: countryName(answer) }).waitFor();
+        await p.page.waitForTimeout(800);
+        if (i === 0 && p === mila) {
+          // Zooming, dragging and changing your mind before the answer counts.
+          const before = await drawing.getAttribute('transform');
+          await button(p.page, 'Inzoomen').click();
+          await p.page.waitForTimeout(400);
+          expect(await drawing.getAttribute('transform')).not.toBe(before);
+          await tap(p, 'nl');
+        }
+        // Jef always points at France.
+        await tap(p, p === mila ? answer : 'fr');
+        if (i === 0) await p.page.waitForTimeout(300);
+        if (i === 0) await shot(p.page, p === mila ? 'map-chosen-phone' : 'map-chosen-desktop');
+        await button(p.page, 'Dit is het').click();
+      }
+      await mila.page.getByText('Juist!').waitFor();
+      await mila.page.getByText('Jef koos Frankrijk').waitFor();
+      await jef.page.getByText('Jij koos Frankrijk').waitFor();
+      await jef.page.waitForTimeout(900);
+      if (i < 2) await shot(mila.page, `map-answer${i}-phone`).then(() => shot(jef.page, `map-answer${i}-desktop`));
+    }
+    await mila.page.getByText('Gewonnen!').waitFor();
+    await mila.page.getByText('Je had 3 van de 3 landen juist.').waitFor();
+    await button(jef.page, '← Lobby').click();
+
+    // Alone, the whole world, with only the keyboard.
+    await button(jef.page, 'Landen raden').click();
+    await jef.page.getByLabel('Welke landen?').selectOption('Hele wereld');
+    await button(jef.page, 'Alleen spelen').click();
+    const map = jef.page.getByRole('application');
+    await map.focus();
+    await jef.page.waitForTimeout(800);
+    await map.press('Enter');
+    await shot(jef.page, 'map-world-desktop');
+    const name = await jef.page.getByRole('heading', { level: 2 }).textContent();
+    expect(CODES.map(countryName)).toContain(name);
+    await button(jef.page, 'Dit is het').click();
+    await jef.page.getByText(/^(Juist!|Jij koos .+)$/).waitFor();
+  }, 90_000);
+
   test('a round of flags', async () => {
-    await together('Vlaggen raden', finn, lotte);
+    // Half a round; the full ten are played in the tests of the rules.
+    const deal = games.vlaggen.start(0, false, REGIONS['Zuid-Amerika']);
+    vi.spyOn(games.vlaggen, 'start').mockImplementationOnce((_first, _solo, codes) => {
+      expect(codes).toEqual(REGIONS['Zuid-Amerika']);
+      return { ...deal, questions: deal.questions.slice(0, 5) };
+    });
+    await together('Vlaggen raden', finn, lotte, 'Zuid-Amerika');
+    const south = REGIONS['Zuid-Amerika'].map(countryName);
     await lotte.page.waitForTimeout(1700);
     await shot(lotte.page, 'flags-phone');
     await fits(lotte.page);
-    for (let i = 1; i <= 10; i++) {
+    for (let i = 1; i <= 5; i++) {
       for (const p of [lotte, finn]) {
-        await p.page.getByRole('img', { name: `Vlag ${i} van 10` }).waitFor();
+        await p.page.getByRole('img', { name: `Vraag ${i} van 5` }).waitFor();
         await p.page.getByText('Welk land is dit?').waitFor();
         expect(await p.page.getByAltText('De vlag om te raden').evaluate((img: HTMLImageElement) => img.decode().then(() => img.naturalWidth))).toBeGreaterThan(0);
+        for (const name of await p.page.locator('button[aria-pressed]').allTextContents()) expect(south).toContain(name);
         const option = p.page.locator('button[aria-pressed]').nth(p === lotte ? 0 : 1);
         if (i === 2 && p === lotte) expect(await p.page.evaluate(() => document.activeElement?.hasAttribute('aria-pressed'))).toBe(true);
         if (i === 3 && p === lotte) {

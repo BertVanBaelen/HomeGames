@@ -51,6 +51,7 @@
 .game-uno { --g: #ffc831; --gd: #b98500; --gi: #1b1f3b; }
 .game-vier { --g: #2457d6; --gd: #163a96; --gi: #ffffff; }
 .game-vlaggen { --g: #0f7a50; --gd: #084d32; --gi: #ffffff; }
+.game-landen { --g: #6b3fc9; --gd: #45248c; --gi: #ffffff; }
 
 body {
   font-weight: 650;

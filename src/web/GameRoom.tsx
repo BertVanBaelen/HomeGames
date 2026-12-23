@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { useEffect, useState, type ComponentType } from 'react';
+import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
 import { GAMES, type GameId } from '../shared/protocol.ts';
 import { Flags } from './games/Flags.tsx';
 import { Oxo, Vier } from './games/Grid.tsx';
@@ -7,19 +7,27 @@ import { Uno } from './games/Uno.tsx';
 import type { Send } from './server.ts';
 import { Avatar, type BoardProps, type Room } from './ui.tsx';
 
-const BOARDS: Record<GameId, ComponentType<BoardProps<any> & { me: string }>> = { oxo: Oxo, uno: Uno, vier: Vier, vlaggen: Flags };
+// The world map is large, so it only comes along when someone plays with it.
+const Map = lazy(() => import('./games/Map.tsx'));
+
+const BOARDS: Record<GameId, ComponentType<BoardProps<any> & { me: string }>> = { oxo: Oxo, uno: Uno, vier: Vier, vlaggen: Flags, landen: Map };
 
 export function GameRoom({ room, me, send }: { room: Room; me: string; send: Send }) {
   const Board = BOARDS[room.game];
   return (
     <main className={`game-${room.game} ${room.game === 'uno' ? '' : 'on-dark'} min-h-dvh overflow-x-clip bg-(--g) text-(--gi)`}>
-      <div className="mx-auto flex min-h-dvh max-w-[30rem] flex-col gap-5 p-5 short:gap-3 short:p-3">
+      <div className={`mx-auto flex min-h-dvh ${room.game === 'landen' ? 'max-w-5xl' : 'max-w-[30rem]'} flex-col gap-5 p-5 short:gap-3 short:p-3`}>
         <header className="flex items-center justify-between">
           <button type="button" className="btn btn-ghost -ml-3 text-lg text-(--gi)! hover:bg-black/10" onClick={() => send({ t: 'leave' })}>← Lobby</button>
-          <h1 className="text-3xl font-bold">{GAMES[room.game]}</h1>
+          <div className="text-right">
+            <h1 className="text-3xl leading-tight font-bold">{GAMES[room.game]}</h1>
+            {room.region && <p>{room.region}</p>}
+          </div>
         </header>
         {room.opponent?.away && <p role="status" className="rounded-3xl bg-neutral px-4 py-3 text-center text-neutral-content">{room.opponent.name} is even weg. Het spel wacht een minuut.</p>}
-        <Board room={room} view={room.view} me={me} send={send} />
+        <Suspense fallback={<span className="loading loading-dots loading-xl m-auto" role="status" aria-label="Laden" />}>
+          <Board room={room} view={room.view} me={me} send={send} />
+        </Suspense>
       </div>
       {room.opponent && room.round === 1 && <Versus me={me} other={room.opponent.name} />}
     </main>

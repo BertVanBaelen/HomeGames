@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { FlagsView, GridView, Snapshot, ToClient } from '../shared/protocol.ts';
+import type { FlagsView, GridView, MapView, Snapshot, ToClient } from '../shared/protocol.ts';
+import { REGIONS } from '../shared/regions.ts';
+import { countryName } from './countries.ts';
 import { Lobby } from './lobby.ts';
 
 const PLAYERS = [{ id: 'n', name: 'Noor' }, { id: 's', name: 'Sam' }, { id: 'l', name: 'Lotte' }].map((p) => ({ ...p, email: `${p.name.toLowerCase()}@example.com` }));
@@ -26,7 +28,7 @@ const oxoWin = () => [['n', 0], ['s', 3], ['n', 1], ['s', 4], ['n', 2]].forEach(
 describe('inviting', () => {
   test('accepting starts the same game for both', () => {
     lobby.handle('n', { t: 'invite', game: 'vier', to: 's' });
-    expect([last('n').invite, last('s').invite]).toEqual([{ dir: 'out', game: 'vier', name: 'Sam' }, { dir: 'in', game: 'vier', name: 'Noor' }]);
+    expect([last('n').invite, last('s').invite]).toEqual([{ dir: 'out', game: 'vier', region: null, name: 'Sam' }, { dir: 'in', game: 'vier', region: null, name: 'Noor' }]);
     lobby.handle('s', { t: 'answer', yes: true });
     expect([room('n'), room('s')]).toMatchObject([{ game: 'vier', seat: 0, opponent: { name: 'Sam' } }, { game: 'vier', seat: 1, opponent: { name: 'Noor' } }]);
     expect(room('n')!.id).toBe(room('s')!.id);
@@ -59,7 +61,7 @@ describe('inviting', () => {
   test('two people inviting each other: the first one counts', () => {
     lobby.handle('n', { t: 'invite', game: 'oxo', to: 's' });
     lobby.handle('s', { t: 'invite', game: 'uno', to: 'n' });
-    expect(last('s').invite).toEqual({ dir: 'in', game: 'oxo', name: 'Noor' });
+    expect(last('s').invite).toEqual({ dir: 'in', game: 'oxo', region: null, name: 'Noor' });
     expect(notices('s')).toEqual(['Noor daagde jou net uit']);
   });
   test('someone who is invited has to answer before playing alone', () => {
@@ -161,6 +163,40 @@ describe('a lost connection', () => {
     expect(flags('n').phase).toBe('ask');
     vi.advanceTimersByTime(1);
     expect(flags('n').phase).toBe('reveal');
+  });
+});
+
+describe('choosing a region', () => {
+  test('it is shown in the invite and stays for the next round', () => {
+    lobby.handle('n', { t: 'invite', game: 'landen', region: 'Europa', to: 's' });
+    expect(last('s').invite).toEqual({ dir: 'in', game: 'landen', region: 'Europa', name: 'Noor' });
+    lobby.handle('s', { t: 'answer', yes: true });
+    expect(room('n')!.region).toBe('Europa');
+    lobby.handle('n', { t: 'leave' });
+
+    lobby.handle('n', { t: 'solo', game: 'landen', region: 'Zuid-Amerika' });
+    const seen = new Set<string>();
+    for (let round = 1; round <= 5; round++) {
+      while (!room('n')!.result) {
+        const v = room('n')!.view as MapView;
+        seen.add(v.name);
+        lobby.handle('n', { t: 'move', move: { at: v.number - 1, pick: 'be' } });
+        vi.advanceTimersByTime(5000);
+      }
+      lobby.handle('n', { t: 'again' });
+      expect(room('n')).toMatchObject({ region: 'Zuid-Amerika', round: round + 1 });
+    }
+    const south = REGIONS['Zuid-Amerika'].map(countryName);
+    for (const name of seen) expect(south).toContain(name);
+  });
+  test('without a valid one it is the whole world, and other games have none', () => {
+    for (const region of [undefined, 'Atlantis', 'toString', 5]) {
+      lobby.handle('n', { t: 'solo', game: 'vlaggen', region });
+      expect(room('n')!.region).toBe('Hele wereld');
+      lobby.handle('n', { t: 'leave' });
+    }
+    lobby.handle('n', { t: 'solo', game: 'oxo', region: 'Europa' });
+    expect(room('n')!.region).toBeNull();
   });
 });
 

@@ -1,7 +1,7 @@
 import confetti from 'canvas-confetti';
 import { motion } from 'motion/react';
 import { useEffect, type ReactNode } from 'react';
-import type { Seat, Snapshot } from '../shared/protocol.ts';
+import { WITH_REGION, type Seat, type Snapshot } from '../shared/protocol.ts';
 import type { Send } from './server.ts';
 
 /** The default one draws in a worker made from a blob, which our security rules block. */
@@ -43,7 +43,7 @@ export function Scores({ room, me, score = room.wins, turn = null, marks }: { ro
   return (
     <div className="flex gap-3">
       {card(room.seat, me)}
-      {(room.opponent || room.game !== 'vlaggen') && card(otherSeat(room.seat), room.opponent?.name ?? 'Computer')}
+      {(room.opponent || !WITH_REGION.includes(room.game)) && card(otherSeat(room.seat), room.opponent?.name ?? 'Computer')}
     </div>
   );
 }

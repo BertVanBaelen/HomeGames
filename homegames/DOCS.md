@@ -1,6 +1,6 @@
 # HomeGames
 
-Een website met spelletjes: OXO, Uno, 4 op een rij en Vlaggen raden. Je speelt alleen, of met twee op twee toestellen.
+Een website met spelletjes: OXO, Uno, 4 op een rij, Vlaggen raden en Landen raden. Je speelt alleen, of met twee op twee toestellen.
 
 ## Wat je nodig hebt
 

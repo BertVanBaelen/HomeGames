@@ -8,7 +8,7 @@ De goedgekeurde mockup (stijl, schermen en animaties) staat in `docs/mockup/` en
 
 ## Doelen
 
-- Vier spelletjes: OXO, Uno, 4 op een rij en Vlaggen raden.
+- Vijf spelletjes: OXO, Uno, 4 op een rij, Vlaggen raden en Landen raden.
 - Elk spel kan alleen en met twee ingelogde spelers tegelijk.
 - Speels en geanimeerd, op telefoon, tablet en pc.
 - In de instellingen staan alleen de poort, de e-mailadressen en de gegevens om mail te versturen.
@@ -131,15 +131,26 @@ Voor elk spel bepaalt de server alles: het begin, de geldige zetten, de uitslag,
 - Alleen: geen tijdslimiet; aan het eind zie je hoeveel je er juist had.
 - Samen: beiden krijgen dezelfde vlag en hebben 20 seconden, met een aflopende balk. De volgende vlag komt als beiden geantwoord hebben of de tijd om is. Wat de ander koos, zie je pas daarna. Wie er de meeste juist heeft, wint; gelijk is gelijkspel.
 - Valt een speler weg, dan stopt de klok. Komt die terug, dan begint de tijd voor deze vlag opnieuw.
+- Je kiest vooraf een gebied (zie hieronder). Ook de foute antwoorden komen dan uit dat gebied.
 - Het antwoord is niet in de pagina te vinden: het adres van de vlag bevat geen landcode, en de server vervangt de namen in het SVG-bestand waar de code in staat.
+
+**Landen raden.** Toegevoegd op 23 december 2026 op vraag van Bert. Per ronde 10 landen die je op een wereldkaart aanduidt.
+
+- Je tikt een land aan en bevestigt met "Dit is het". Tot dan kun je van gedacht veranderen, in- en uitzoomen en slepen.
+- Een land is juist of fout; in de buurt telt niet. Daarna kleurt het juiste land groen, zoomt de kaart ernaartoe en zie je welk land jij en de ander kozen.
+- Kleine landen hebben een stip die even groot blijft, tot je ver genoeg ingezoomd bent. Vlak naast een stip of eiland tikken telt ook.
+- Samen heb je 30 seconden per land; verder gelden de regels van Vlaggen raden.
+- De kaart komt uit Natural Earth (publiek domein), in de projectie van Google Maps. `scripts/world.ts` maakt er één klein bestand van. Gebieden die niet bij de 195 landen horen, zijn grijs en niet te kiezen.
+
+**Gebied kiezen.** Bij Vlaggen raden en Landen raden kies je de hele wereld, een van de zes continenten of een van de elf regio's. De uitnodiging en het spel tonen het gebied, en "Nog een keer" houdt het. Elk gebied heeft minstens 10 landen. Elk land hoort bij één continent: Rusland bij Europa, Turkije en de Kaukasus bij Azië, Cyprus bij Europa.
 
 ## Uiterlijk
 
-- De stijl van de mockup: per spel een eigen kleur (OXO rood, Uno geel, 4 op een rij blauw, Vlaggen groen), dikke knoppen, Fredoka voor titels en Nunito voor tekst.
+- De stijl van de mockup: per spel een eigen kleur (OXO rood, Uno geel, 4 op een rij blauw, Vlaggen groen, Landen paars), dikke knoppen, Fredoka voor titels en Nunito voor tekst.
 - **Telefoon:** zoals de mockup. **Tablet en pc:** dezelfde schermen gecentreerd; de lobby toont de vier spellen naast elkaar en het bord groeit tot ongeveer 480 pixels.
 - **Animaties:** vallende schijven, vliegende kaarten, opspringende tekens, een wiebelende winnende rij en confetti bij winst. Een zet verschijnt meteen; de animatie loopt daarna.
 - Staat "minder beweging" aan op het toestel, dan vallen de bewegingen en de confetti weg.
-- Alles is te bedienen met toetsenbord en schermlezer, tikvlakken zijn minstens 44 pixels, en kleur is nooit het enige verschil: Uno-kaarten tonen ook hun kleurnaam aan de schermlezer. Vlaggen raden is de uitzondering: een beschreven vlag geeft het antwoord weg.
+- Alles is te bedienen met toetsenbord en schermlezer, tikvlakken zijn minstens 44 pixels, en kleur is nooit het enige verschil: Uno-kaarten tonen ook hun kleurnaam aan de schermlezer. Vlaggen raden en Landen raden zijn de uitzondering voor de schermlezer: een beschreven vlag of kaart geeft het antwoord weg. De kaart is wel met het toetsenbord te bedienen.
 - **Fouten:** bij een verbroken verbinding toont de site "Verbinding kwijt, ik probeer opnieuw", zonder het spel te sluiten. Een ongeldige zet verandert niets.
 
 ## Testen

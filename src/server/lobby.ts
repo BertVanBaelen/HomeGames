@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { GameId, Seat, Snapshot, ToClient } from '../shared/protocol.ts';
+import { WITH_REGION, type GameId, type Seat, type Snapshot, type ToClient } from '../shared/protocol.ts';
+import { REGIONS, WORLD } from '../shared/regions.ts';
 import { games } from './games/index.ts';
 import { other } from './games/types.ts';
 import { flagCode } from './games/vlaggen.ts';
@@ -10,11 +11,14 @@ interface Invite {
   from: string;
   to: string;
   game: GameId;
+  region: string | null;
   timeout: NodeJS.Timeout;
 }
 interface Room {
   id: string;
   game: GameId;
+  /** Null for games that have nothing to do with countries. */
+  region: string | null;
   /** The second seat is null when the computer plays. */
   seats: [string, string | null];
   state: any;
@@ -66,15 +70,16 @@ export class Lobby {
     if (typeof msg !== 'object' || msg === null) return;
     const m = msg as Record<string, unknown>;
     const game = typeof m.game === 'string' && Object.hasOwn(games, m.game) ? (m.game as GameId) : null;
+    const region = !game || !WITH_REGION.includes(game) ? null : typeof m.region === 'string' && Object.hasOwn(REGIONS, m.region) ? m.region : WORLD;
     const room = this.#rooms.get(id), invite = this.#invites.get(id);
     switch (m.t) {
       case 'solo':
         if (!game || room) break;
-        if (!invite) this.#open(game, [id, null]);
+        if (!invite) this.#open(game, region, [id, null]);
         else if (invite.to === id) this.#invitedFirst(invite);
         break;
       case 'invite':
-        if (game && !room) this.#invite(id, m.to, game);
+        if (game && !room) this.#invite(id, m.to, game, region);
         break;
       case 'cancel':
         if (invite?.from === id) this.#endInvite(id);
@@ -82,7 +87,7 @@ export class Lobby {
       case 'answer':
         if (invite?.to !== id || typeof m.yes !== 'boolean') break;
         this.#endInvite(id);
-        if (m.yes) this.#open(invite.game, [invite.from, id]);
+        if (m.yes) this.#open(invite.game, invite.region, [invite.from, id]);
         else this.#notice(invite.from, `${this.#name(id)} wil nu niet spelen`);
         break;
       case 'move':
@@ -108,7 +113,7 @@ export class Lobby {
 
   #invitedFirst = (invite: Invite) => this.#notice(invite.to, `${this.#name(invite.from)} daagde jou net uit`);
 
-  #invite(from: string, to: unknown, game: GameId) {
+  #invite(from: string, to: unknown, game: GameId, region: string | null) {
     const pending = this.#invites.get(from);
     if (pending) return void (pending.to === from && this.#invitedFirst(pending));
     if (typeof to !== 'string' || to === from || !this.#players().some((p) => p.id === to)) return;
@@ -118,7 +123,7 @@ export class Lobby {
       this.#endInvite(from);
       this.#notice(from, `${this.#name(to)} heeft niet geantwoord`);
     }, INVITE_MS);
-    const invite = { from, to, game, timeout };
+    const invite = { from, to, game, region, timeout };
     this.#invites.set(from, invite).set(to, invite);
     this.#sync([from, to]);
   }
@@ -132,8 +137,10 @@ export class Lobby {
     this.#sync([invite.from, invite.to]);
   }
 
-  #open(game: GameId, seats: Room['seats']) {
-    const room: Room = { id: randomUUID(), game, seats, state: games[game].start(0, seats[1] === null), round: 1, wins: [0, 0], again: [false, false], clock: null, away: new Map() };
+  #start = (game: GameId, region: string | null, first: Seat, solo: boolean) => games[game].start(first, solo, region ? REGIONS[region] : undefined);
+
+  #open(game: GameId, region: string | null, seats: Room['seats']) {
+    const room: Room = { id: randomUUID(), game, region, seats, state: this.#start(game, region, 0, seats[1] === null), round: 1, wins: [0, 0], again: [false, false], clock: null, away: new Map() };
     for (const id of seats) if (id) this.#rooms.set(id, room);
     this.#wind(room);
     this.#syncAll();
@@ -165,7 +172,7 @@ export class Lobby {
     if (room.seats[1] === null || room.again[other(seat)]) {
       room.round++;
       room.again = [false, false];
-      room.state = games[room.game].start(room.round % 2 === 0 ? 1 : 0, room.seats[1] === null);
+      room.state = this.#start(room.game, room.region, room.round % 2 === 0 ? 1 : 0, room.seats[1] === null);
       this.#wind(room);
     }
     this.#sync(room.seats);
@@ -214,7 +221,7 @@ export class Lobby {
       players: players
         .filter((p) => p.id !== me.id)
         .map((p) => ({ id: p.id, name: p.name, status: !this.#online.has(p.id) ? 'offline' : this.#rooms.has(p.id) ? 'playing' : 'online' })),
-      invite: invite ? { dir: invite.to === me.id ? 'in' : 'out', game: invite.game, name: this.#name(invite.to === me.id ? invite.from : invite.to) } : null,
+      invite: invite ? { dir: invite.to === me.id ? 'in' : 'out', game: invite.game, region: invite.region, name: this.#name(invite.to === me.id ? invite.from : invite.to) } : null,
       room: room ? this.#roomFor(room, this.#seat(room, me.id)) : null,
     };
   }
@@ -224,6 +231,7 @@ export class Lobby {
     return {
       id: room.id,
       game: room.game,
+      region: room.region,
       seat,
       opponent: opponent ? { name: this.#name(opponent), away: room.away.has(opponent) } : null,
       wins: room.wins,

@@ -1,6 +1,6 @@
 # HomeGames
 
-Een Home Assistant-add-on met een speelse website vol spelletjes: OXO, Uno, 4 op een rij en Vlaggen raden. Alleen tegen de computer, of met twee op twee toestellen. Inloggen gaat met een passkey, en alleen voor de e-mailadressen die jij in de instellingen zet.
+Een Home Assistant-add-on met een speelse website vol spelletjes: OXO, Uno, 4 op een rij, Vlaggen raden en Landen raden. Alleen tegen de computer, of met twee op twee toestellen. Inloggen gaat met een passkey, en alleen voor de e-mailadressen die jij in de instellingen zet.
 
 ## Installeren
 
@@ -15,7 +15,7 @@ Je hebt Node 26 en Chrome nodig.
 npm ci
 npm run typecheck
 npm test                         # spelregels, inloggen en lobby
-npm run build && npm run e2e     # zes spelers in echte browsers
+npm run build && npm run e2e     # acht spelers in echte browsers
 ```
 
 De server staat in `src/server`, de website in `src/web` en de berichten ertussen in `src/shared/protocol.ts`. Het ontwerp staat in [docs/superpowers/specs](docs/superpowers/specs/2026-12-23-homegames-design.md).
@@ -24,4 +24,4 @@ Een nieuwe versie uitbrengen: verhoog `version` in `homegames/config.yaml`, besc
 
 ---
 
-Dit is een hobbyproject. Uno is een merk van Mattel, dat niets met dit project te maken heeft.
+De wereldkaart komt uit [Natural Earth](https://www.naturalearthdata.com). Dit is een hobbyproject. Uno is een merk van Mattel, dat niets met dit project te maken heeft.

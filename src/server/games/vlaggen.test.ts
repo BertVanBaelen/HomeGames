@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { FlagsView } from '../../shared/protocol.ts';
-import { CODES, countryName, flagSvg, LOOKALIKES } from '../countries.ts';
+import { CODES } from '../../shared/regions.ts';
+import { countryName, flagSvg, LOOKALIKES } from '../countries.ts';
 import { flagCode, vlaggen, type FlagsState } from './vlaggen.ts';
 
 const view = (s: FlagsState, seat: 0 | 1) => vlaggen.view(s, seat) as FlagsView;
