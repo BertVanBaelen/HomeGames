@@ -1,7 +1,8 @@
 import confetti from 'canvas-confetti';
-import { motion } from 'motion/react';
-import { useEffect, type ReactNode } from 'react';
-import { WITH_REGION, type Seat, type Snapshot } from '../shared/protocol.ts';
+import { AnimatePresence, motion } from 'motion/react';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { GAMES, WITH_REGION, type GameId, type Seat, type Snapshot } from '../shared/protocol.ts';
+import { WORLD } from '../shared/regions.ts';
 import type { Send } from './server.ts';
 
 /** The default one draws in a worker made from a blob, which our security rules block. */
@@ -13,6 +14,7 @@ export interface BoardProps<V> {
   view: V;
   send: Send;
 }
+export const STATUS = { online: 'Online', playing: 'Speelt', offline: 'Niet online' };
 export const pop = { type: 'spring', stiffness: 500, damping: 18 } as const;
 export const otherSeat = (seat: Seat): Seat => (seat === 0 ? 1 : 0);
 /** Who a mark or disc belongs to, for screen readers. */
@@ -26,6 +28,41 @@ export function Avatar({ name, size = 48 }: { name: string; size?: number }) {
     <span aria-hidden="true" className="font-display inline-flex shrink-0 items-center justify-center rounded-full font-bold text-base-content" style={{ width: size, height: size, fontSize: size / 2, background: AVATARS[n % AVATARS.length] }}>
       {[...name][0]?.toUpperCase()}
     </span>
+  );
+}
+
+export function Modal({ open, label, onClose, children }: { open: boolean; label: string; onClose: () => void; children: ReactNode }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (open) dialog.current?.showModal();
+    else dialog.current?.close();
+  }, [open]);
+  return (
+    <dialog ref={dialog} className="modal modal-bottom sm:modal-middle" aria-label={label} onCancel={(e) => { e.preventDefault(); onClose(); }}>
+      <div className="modal-box flex flex-col gap-3">{children}</div>
+      <button type="button" className="modal-backdrop" aria-label="Sluiten" onClick={onClose} />
+    </dialog>
+  );
+}
+
+const title = (game: GameId, region: string | null) => (region && region !== WORLD ? `${GAMES[game]} (${region})` : GAMES[game]);
+/** The question of someone who wants to play with you. */
+export function Invited({ invite, send }: { invite: Snapshot['invite']; send: Send }) {
+  return (
+    <AnimatePresence>
+      {invite?.dir === 'in' && (
+        <motion.section role="alert" initial={{ y: 120, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 120, opacity: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 20 }} className="sticky bottom-4 mx-auto mt-auto flex w-full max-w-md flex-col gap-4 rounded-box bg-base-100 p-5 shadow-xl">
+          <div className="flex items-center gap-3 text-lg">
+            <motion.span animate={{ rotate: [0, -12, 12, 0] }} transition={{ repeat: Infinity, duration: 1.2, repeatDelay: 0.8 }}><Avatar name={invite.name} /></motion.span>
+            {invite.name} daagt je uit voor {title(invite.game, invite.region)}
+          </div>
+          <div className="flex gap-3">
+            <button type="button" className="btn btn-secondary btn-lg flex-1" onClick={() => send({ t: 'answer', yes: true })}>Speel mee</button>
+            <button type="button" className="btn btn-lg flex-1 bg-base-100" onClick={() => send({ t: 'answer', yes: false })}>Nu niet</button>
+          </div>
+        </motion.section>
+      )}
+    </AnimatePresence>
   );
 }
 

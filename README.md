@@ -1,6 +1,6 @@
 # HomeGames
 
-Een Home Assistant-add-on met een speelse website vol spelletjes: OXO, Uno, 4 op een rij, Vlaggen raden en Landen raden. Alleen tegen de computer, of met twee op twee toestellen. Inloggen gaat met een passkey, en alleen voor de e-mailadressen die jij in de instellingen zet.
+Een Home Assistant-add-on met een speelse website vol spelletjes: OXO, Uno, 4 op een rij, Vlaggen raden en Landen raden. Alleen tegen de computer, of met twee op twee toestellen. Inloggen gaat met een passkey, en alleen voor de e-mailadressen die jij in de instellingen zet. Die spelers kunnen met een spelcode even een vriend laten meespelen.
 
 ## Installeren
 

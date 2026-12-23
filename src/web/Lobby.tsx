@@ -1,11 +1,11 @@
-import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { GAMES, WITH_REGION, type GameId, type Snapshot } from '../shared/protocol.ts';
+import { motion } from 'motion/react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { GAMES, WITH_REGION, type GameId, type Notice, type Snapshot } from '../shared/protocol.ts';
 import { CONTINENTS, WORLD } from '../shared/regions.ts';
+import { Share } from './Guests.tsx';
 import type { Send } from './server.ts';
-import { Avatar, pop } from './ui.tsx';
+import { Avatar, Invited, Modal, pop, STATUS } from './ui.tsx';
 
-const STATUS = { online: 'Online', playing: 'Speelt', offline: 'Niet online' };
 const ART: Record<GameId, ReactNode> = {
   oxo: <><path d="M14 22 L58 66 M58 22 L14 66" stroke="#fff" strokeWidth="17" strokeLinecap="round" /><circle cx="94" cy="66" r="25" fill="none" stroke="#ffc831" strokeWidth="17" /></>,
   uno: <g stroke="#fff" strokeWidth="5"><rect x="22" y="18" width="52" height="78" rx="9" fill="#2457d6" transform="rotate(-20 48 96)" /><rect x="40" y="12" width="52" height="78" rx="9" fill="#0f7a50" /><rect x="58" y="18" width="52" height="78" rx="9" fill="#d92f38" transform="rotate(20 84 96)" /></g>,
@@ -16,23 +16,22 @@ const ART: Record<GameId, ReactNode> = {
 
 /** Kept while you play, so the next game starts with the same choice. */
 let lastRegion = WORLD;
-const title = (game: GameId, region: string | null) => (region && region !== WORLD ? `${GAMES[game]} (${region})` : GAMES[game]);
 
-export function Lobby({ state, notice, send, onLogout }: { state: Snapshot; notice: object | null; send: Send; onLogout: () => void }) {
+export function Lobby({ state, notice, send, onLogout }: { state: Snapshot; notice: Notice | null; send: Send; onLogout: () => void }) {
   const { me, players, invite } = state;
   const [game, setGame] = useState<GameId | null>(null);
   const [region, setRegion] = useState(lastRegion);
   lastRegion = region;
-  const dialog = useRef<HTMLDialogElement>(null);
   const waiting = invite?.dir === 'out';
-  const open = waiting || game !== null;
-  useEffect(() => {
-    if (open) dialog.current?.showModal();
-    else dialog.current?.close();
-  }, [open]);
+  const close = () => (waiting ? send({ t: 'cancel' }) : setGame(null));
   // A new invite, or a notice why something is not possible, closes the choice.
   const invited = invite && `${invite.dir} ${invite.name}`;
-  useEffect(() => setGame(null), [invited, notice]);
+  useEffect(() => {
+    if (invited) setGame(null);
+  }, [invited]);
+  useEffect(() => {
+    if (notice && !notice.info) setGame(null);
+  }, [notice]);
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-5 p-5 pt-7">
@@ -41,6 +40,7 @@ export function Lobby({ state, notice, send, onLogout }: { state: Snapshot; noti
         <button type="button" className="btn btn-ghost" onClick={onLogout}>Uitloggen</button>
       </header>
       <h1 className="text-[2.7rem] leading-tight font-bold tracking-tight">Wat spelen we?</h1>
+      <Share state={state} send={send} />
       <div className="grid grid-cols-2 gap-x-4 gap-y-5 lg:grid-cols-5">
         {(Object.keys(GAMES) as GameId[]).map((id, i) => (
           <motion.button
@@ -60,63 +60,47 @@ export function Lobby({ state, notice, send, onLogout }: { state: Snapshot; noti
         ))}
       </div>
 
-      <AnimatePresence>
-        {invite?.dir === 'in' && (
-          <motion.section role="alert" initial={{ y: 120, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 120, opacity: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 20 }} className="sticky bottom-4 mx-auto mt-auto flex w-full max-w-md flex-col gap-4 rounded-box bg-base-100 p-5 shadow-xl">
-            <div className="flex items-center gap-3 text-lg">
-              <motion.span animate={{ rotate: [0, -12, 12, 0] }} transition={{ repeat: Infinity, duration: 1.2, repeatDelay: 0.8 }}><Avatar name={invite.name} /></motion.span>
-              {invite.name} daagt je uit voor {title(invite.game, invite.region)}
-            </div>
-            <div className="flex gap-3">
-              <button type="button" className="btn btn-secondary btn-lg flex-1" onClick={() => send({ t: 'answer', yes: true })}>Speel mee</button>
-              <button type="button" className="btn btn-lg flex-1 bg-base-100" onClick={() => send({ t: 'answer', yes: false })}>Nu niet</button>
-            </div>
-          </motion.section>
-        )}
-      </AnimatePresence>
+      <Invited invite={invite} send={send} />
 
-      <dialog ref={dialog} className="modal modal-bottom sm:modal-middle" aria-label="Kies met wie je speelt" onCancel={(e) => { e.preventDefault(); waiting ? send({ t: 'cancel' }) : setGame(null); }}>
-        <div className="modal-box flex flex-col gap-3">
-          {waiting ? (
-            <div role="status" className="flex flex-col items-center gap-5 py-4 text-center text-xl">
-              <motion.span animate={{ scale: [1, 1.12, 1] }} transition={{ repeat: Infinity, duration: 1.1 }}><Avatar name={invite.name} size={96} /></motion.span>
-              Wachten tot {invite.name} ja zegt
-              <button type="button" className="btn btn-lg bg-base-100" onClick={() => send({ t: 'cancel' })}>Annuleren</button>
-            </div>
-          ) : (
-            game && (
-              <>
-                <h2 className="mb-1 text-3xl font-semibold">{GAMES[game]}</h2>
-                {WITH_REGION.includes(game) && (
-                  <label className="mb-1 flex flex-col gap-2 font-extrabold">
-                    Welke landen?
-                    <select className="select h-14 w-full border-[#8791b3] text-lg font-bold" value={region} onChange={(e) => setRegion(e.target.value)}>
-                      <option>{WORLD}</option>
-                      {CONTINENTS.map((c) => (
-                        <optgroup key={c.name} label={c.name}>
-                          <option value={c.name}>{c.regions.length ? `Heel ${c.name}` : c.name}</option>
-                          {c.regions.map((r) => <option key={r}>{r}</option>)}
-                        </optgroup>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                <button type="button" className="btn btn-primary btn-xl justify-between border-0" onClick={() => send({ t: 'solo', game, region })}>
-                  {WITH_REGION.includes(game) ? 'Alleen spelen' : 'Tegen de computer'}<span aria-hidden="true">→</span>
+      <Modal open={waiting || game !== null} label="Kies met wie je speelt" onClose={close}>
+        {waiting ? (
+          <div role="status" className="flex flex-col items-center gap-5 py-4 text-center text-xl">
+            <motion.span animate={{ scale: [1, 1.12, 1] }} transition={{ repeat: Infinity, duration: 1.1 }}><Avatar name={invite.name} size={96} /></motion.span>
+            Wachten tot {invite.name} ja zegt
+            <button type="button" className="btn btn-lg bg-base-100" onClick={() => send({ t: 'cancel' })}>Annuleren</button>
+          </div>
+        ) : (
+          game && (
+            <>
+              <h2 className="mb-1 text-3xl font-semibold">{GAMES[game]}</h2>
+              {WITH_REGION.includes(game) && (
+                <label className="mb-1 flex flex-col gap-2 font-extrabold">
+                  Welke landen?
+                  <select className="select h-14 w-full border-[#8791b3] text-lg font-bold" value={region} onChange={(e) => setRegion(e.target.value)}>
+                    <option>{WORLD}</option>
+                    {CONTINENTS.map((c) => (
+                      <optgroup key={c.name} label={c.name}>
+                        <option value={c.name}>{c.regions.length ? `Heel ${c.name}` : c.name}</option>
+                        {c.regions.map((r) => <option key={r}>{r}</option>)}
+                      </optgroup>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <button type="button" className="btn btn-primary btn-xl justify-between border-0" onClick={() => send({ t: 'solo', game, region })}>
+                {WITH_REGION.includes(game) ? 'Alleen spelen' : 'Tegen de computer'}<span aria-hidden="true">→</span>
+              </button>
+              {players.map((p) => (
+                <button key={p.id} type="button" disabled={p.status !== 'online'} onClick={() => send({ t: 'invite', game, region, to: p.id })} className="btn btn-xl justify-between border-0 bg-base-200 disabled:bg-base-200/60 disabled:text-base-content/70">
+                  <span className="min-w-0 truncate">{p.status === 'online' ? `Samen met ${p.name}` : p.name}{p.guest && ' (gast)'}</span>
+                  <span className="text-base">{STATUS[p.status]}</span>
                 </button>
-                {players.map((p) => (
-                  <button key={p.id} type="button" disabled={p.status !== 'online'} onClick={() => send({ t: 'invite', game, region, to: p.id })} className="btn btn-xl justify-between border-0 bg-base-200 disabled:bg-base-200/60 disabled:text-base-content/70">
-                    <span className="min-w-0 truncate">{p.status === 'online' ? `Samen met ${p.name}` : p.name}</span>
-                    <span className="text-base">{STATUS[p.status]}</span>
-                  </button>
-                ))}
-                {players.length === 0 && <p className="py-2">Er zijn nog geen andere spelers. Zodra iemand zich aanmeldt, zie je die hier.</p>}
-              </>
-            )
-          )}
-        </div>
-        <button type="button" className="modal-backdrop" aria-label="Sluiten" onClick={() => (waiting ? send({ t: 'cancel' }) : setGame(null))} />
-      </dialog>
+              ))}
+              {players.length === 0 && <p className="py-2">Er zijn nog geen andere spelers. Zodra iemand zich aanmeldt, zie je die hier.</p>}
+            </>
+          )
+        )}
+      </Modal>
     </main>
   );
 }

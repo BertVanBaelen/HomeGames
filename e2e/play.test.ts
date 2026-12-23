@@ -13,7 +13,7 @@ import world from '../src/web/games/world.json' with { type: 'json' };
 /** The phone is an iPhone with Safari's address bar in view. */
 const PHONE = { width: 390, height: 664 }, DESKTOP = { width: 1280, height: 800 };
 const NAMES = ['Noor', 'Sam', 'Lotte', 'Finn', 'Eva', 'Tom', 'Mila', 'Jef'];
-const EMAILS = [...NAMES, 'Gus'].map((n) => `${n.toLowerCase()}@example.com`);
+const EMAILS = [...NAMES, 'Gus', 'Pia'].map((n) => `${n.toLowerCase()}@example.com`);
 const codes = new Map<string, string>();
 const mailed = async (to: string) => (await vi.waitUntil(() => codes.get(to), 8000))!;
 const problems: string[] = [];
@@ -70,6 +70,11 @@ async function together(game: string, a: Player, b: Player, region?: string) {
   if (region) await b.page.getByText(`daagt je uit voor ${game} (${region})`).waitFor();
   await button(b.page, 'Speel mee').click();
   for (const { page } of [a, b]) await page.getByRole('heading', { name: game }).waitFor();
+}
+/** Takes a square of OXO when it is this player's turn. */
+async function cell({ page }: Player, i: number) {
+  await page.getByText('Jij bent aan zet').waitFor();
+  await button(page, new RegExp(`^Vak ${i},`)).click();
 }
 const result = (p: Player) => p.page.getByText(/^(Gewonnen!|Gelijkspel|\w+ wint)$/);
 
@@ -147,11 +152,7 @@ describe.concurrent('at the same time', () => {
     await button(sam.page, 'Speel mee').click();
     await noor.page.waitForTimeout(700);
     await shot(noor.page, 'versus-phone');
-    const cell = (p: Player, i: number) => button(p.page, new RegExp(`^Vak ${i},`)).click();
-    for (const [p, i] of [[noor, 1], [sam, 5], [noor, 2], [sam, 9]] as const) {
-      await p.page.getByText('Jij bent aan zet').waitFor();
-      await cell(p, i);
-    }
+    for (const [p, i] of [[noor, 1], [sam, 5], [noor, 2], [sam, 9]] as const) await cell(p, i);
     await noor.page.getByText('Jij bent aan zet').waitFor();
     await noor.page.waitForTimeout(1000);
     await shot(noor.page, 'oxo-phone');
@@ -197,6 +198,85 @@ describe.concurrent('at the same time', () => {
     await shot(sam.page, 'vier-desktop');
     await button(sam.page, '← Lobby').click();
     await noor.page.getByText('Sam is gestopt met spelen').waitFor();
+  }, 60_000);
+
+  test('friends come in with a code and play one after the other', async ({ expect }) => {
+    const pia = await signUp('Pia');
+    await pia.page.evaluate(() => Object.defineProperty(navigator, 'share', { value: async ({ text }: ShareData) => void ((window as any).shared = text) }));
+    await button(pia.page, 'Delen met gasten').click();
+    await button(pia.page, 'Deel link en code').click();
+    const shared: string = await pia.page.evaluate(() => (window as any).shared);
+    expect(shared).toContain(url);
+    const code = shared.match(/spelcode (\d{6})/)![1], spaced = `${code.slice(0, 3)} ${code.slice(3)}`;
+    await pia.page.getByText(spaced, { exact: true }).waitFor();
+
+    const enter = async ({ name, page }: Player, code: string) => {
+      await page.getByLabel('Spelcode van 6 cijfers').fill(code);
+      await page.getByLabel('Je naam').fill(name);
+      await button(page, 'Speel mee').click();
+    };
+    const [tim, jan] = await Promise.all([visitor('Tim', PHONE), visitor('Jan', DESKTOP)]);
+    for (const { page } of [tim, jan]) await button(page, 'Ik heb een spelcode').click();
+    expect(await tim.page.getByLabel('Spelcode van 6 cijfers').evaluate((el) => el === document.activeElement)).toBe(true);
+    await enter(tim, code === '000000' ? '111111' : '000000');
+    await tim.page.getByText('Die code klopt niet').waitFor();
+    await tim.page.waitForTimeout(300);
+    await shot(tim.page, 'guest-code-phone');
+    await enter(tim, spaced);
+    await tim.page.getByText('Pia kiest een spel').waitFor();
+    await fits(tim.page);
+    await pia.page.getByRole('listitem').filter({ hasText: 'Tim' }).getByText('Online').waitFor();
+    await pia.page.waitForTimeout(400);
+    await shot(pia.page, 'share-phone');
+    await pia.page.keyboard.press('Escape');
+    await button(pia.page, `Gasten: 1 · code ${spaced}`).waitFor();
+    await pia.page.waitForTimeout(400);
+    await shot(pia.page, 'lobby-sharing-phone');
+
+    // Someone who comes in does not close the choice of a game.
+    await button(pia.page, 'OXO').click();
+    await enter(jan, code);
+    await button(pia.page, 'Samen met Jan (gast)').waitFor();
+    await pia.page.waitForTimeout(400);
+    await shot(pia.page, 'choose-guest-phone');
+    await button(pia.page, 'Samen met Tim (gast)').click();
+    await button(tim.page, 'Speel mee').waitFor();
+    await tim.page.waitForTimeout(500);
+    await shot(tim.page, 'guest-invite-phone');
+    await fits(tim.page);
+    await button(tim.page, 'Speel mee').click();
+    await jan.page.getByText('Pia is aan het spelen').waitFor();
+    await shot(jan.page, 'guest-wait-desktop');
+    for (const [p, i] of [[pia, 1], [tim, 4], [pia, 2], [tim, 5], [pia, 9], [tim, 6]] as const) await cell(p, i);
+    await tim.page.getByText('Gewonnen!').waitFor();
+    await pia.page.getByText('Tim wint').waitFor();
+    await button(tim.page, '← Terug').click();
+    await tim.page.getByText('Pia kiest een spel').waitFor();
+
+    // Nor does a message that disappears.
+    await pia.page.getByText('Tim is gestopt met spelen').waitFor();
+    await button(pia.page, '4 op een rij').click();
+    await pia.page.waitForTimeout(4500);
+    await button(pia.page, 'Samen met Tim (gast)').click();
+    await button(tim.page, 'Speel mee').click();
+    await tim.page.getByRole('heading', { name: '4 op een rij' }).waitFor();
+    await button(pia.page, '← Lobby').click();
+    // The other games are dealt by hand in the tests beside this one.
+    await together('OXO', pia, jan);
+    await button(jan.page, '← Terug').click();
+
+    await button(jan.page, 'Stoppen').click();
+    await jan.page.getByRole('heading', { name: 'Klaar om te spelen?' }).waitFor();
+    expect(await jan.page.getByText('Je bezoek is voorbij').count()).toBe(0);
+    await button(pia.page, /^Gasten: 1/).click();
+    await button(pia.page, 'Stoppen met delen').click();
+    await tim.page.getByText('Je bezoek is voorbij').waitFor();
+    await tim.page.waitForTimeout(400);
+    await shot(tim.page, 'guest-over-phone');
+    await tim.page.reload();
+    await tim.page.getByText('Je bezoek is voorbij').waitFor();
+    await button(pia.page, 'Delen met gasten').waitFor();
+    for (const { context } of [pia, tim, jan]) await context.close();
   }, 60_000);
 
   test('Uno to the end, and a passkey is enough the next time', async ({ expect }) => {

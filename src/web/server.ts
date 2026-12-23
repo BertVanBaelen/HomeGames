@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Snapshot, ToClient, ToServer } from '../shared/protocol.ts';
+import type { Notice, Snapshot, ToClient, ToServer } from '../shared/protocol.ts';
 
 const ERRORS: Record<string, string> = {
   code: 'Die code klopt niet of is niet meer geldig.',
@@ -26,6 +26,8 @@ export const post = (url: string, body: object = {}) =>
 export interface Session {
   player: { id: string; name: string } | null;
   signup: boolean;
+  /** True for a guest whose visit is over. */
+  ended: boolean;
 }
 export const getSession = (): Promise<Session> => request('/api/session');
 
@@ -38,7 +40,7 @@ const SILENT_MS = 12_000;
 export function useServer(onSignedOut: () => void) {
   const [state, setState] = useState<Snapshot | null>(null);
   const [connected, setConnected] = useState(true);
-  const [notice, setNotice] = useState<{ key: number; text: string } | null>(null);
+  const [notice, setNotice] = useState<(Notice & { key: number }) | null>(null);
   const socket = useRef<WebSocket | null>(null);
 
   useEffect(() => {
@@ -51,7 +53,8 @@ export function useServer(onSignedOut: () => void) {
         heard = Date.now();
         const msg: ToClient = JSON.parse(e.data);
         if (msg.t === 'ping') ws.send('{"t":"pong"}');
-        else if (msg.t === 'notice') setNotice({ key: heard, text: msg.text });
+        else if (msg.t === 'notice') setNotice({ ...msg, key: heard });
+        else if (msg.t === 'bye') onSignedOut();
         else {
           tries = 0;
           setState(msg);

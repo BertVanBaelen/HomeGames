@@ -23,12 +23,24 @@ Herstart de add-on na elke wijziging.
 
 Kies **Eerste keer op dit toestel?**, vul je e-mailadres in en daarna de code uit de mail. Dan maak je een passkey. Vanaf dan log je in met je vingerafdruk, gezicht of pincode. Je kunt op elk toestel een eigen passkey maken.
 
+## Spelen met gasten
+
+Vrienden die niet op de lijst staan, kunnen even meespelen met een spelcode.
+
+1. Tik in de lobby op **Delen met gasten** en stuur de link en de code door.
+2. Je vrienden openen de site, kiezen **Ik heb een spelcode** en vullen de code en hun naam in.
+3. Kies een spel en daarna **Samen met … (gast)**. Elk spel is voor twee; met meer gasten speel je om de beurt.
+
+De code werkt voor hoogstens 10 gasten, tot je op **Stoppen met delen** tikt, uitlogt of een uur niet met een gast gespeeld hebt. Dan zijn ook je gasten weg. Een gast speelt enkel met jou en ziet alleen jouw naam.
+
 ## Goed om te weten
+
+- **Elke speler op de lijst** kan gasten binnenlaten. Van een gast wordt niets bewaard.
 
 - **Een adres weghalen** wist bij de volgende start ook de naam en de passkeys van die speler. Zet je het adres terug, dan begint die speler opnieuw.
 - **Een andere domeinnaam** betekent dat iedereen een nieuwe passkey moet maken, met een nieuwe code. Een passkey hoort bij één domein.
 - **De e-mailadressen** gaan naar Resend om de code te versturen. Andere spelers zien alleen je naam.
-- **De add-on stopt even** tijdens een back-up van Home Assistant. Lopende spelletjes gaan dan verloren.
+- **De add-on stopt even** tijdens een back-up van Home Assistant. Lopende spelletjes gaan dan verloren, en gasten hebben een nieuwe code nodig.
 
 ## Als het niet lukt
 

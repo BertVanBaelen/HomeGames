@@ -5,6 +5,7 @@ import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { GameRoom } from './GameRoom.tsx';
+import { Visit } from './Guests.tsx';
 import { Lobby } from './Lobby.tsx';
 import { Login } from './Login.tsx';
 import { getSession, post, useServer, type Session } from './server.ts';
@@ -25,19 +26,27 @@ function App() {
       </Wait>
     );
   if (!session) return <Wait />;
-  if (!session.player) return <Login signup={session.signup} onDone={(player) => setSession({ ...session, player })} />;
-  return <Online onSignedOut={() => setSession({ ...session, player: null })} />;
+  if (!session.player) return <Login signup={session.signup} ended={session.ended} onDone={(player) => setSession({ ...session, player })} />;
+  // Asked again, because the server knows whether the visit of a guest ended.
+  return <Online onSignedOut={load} />;
 }
 
 function Online({ onSignedOut }: { onSignedOut: () => void }) {
   const { state, connected, notice, send } = useServer(onSignedOut);
   if (!state) return <Wait />;
   const screen = state.room?.id ?? 'lobby';
+  const logout = () => void post('/api/logout').then(onSignedOut, () => {});
   return (
     <>
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={screen} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
-          {state.room ? <GameRoom room={state.room} me={state.me.name} send={send} /> : <Lobby state={state} notice={notice} send={send} onLogout={() => post('/api/logout').then(onSignedOut, () => {})} />}
+          {state.room ? (
+            <GameRoom room={state.room} me={state.me.name} guest={state.host !== null} send={send} />
+          ) : state.host ? (
+            <Visit state={state} host={state.host} send={send} onStop={logout} />
+          ) : (
+            <Lobby state={state} notice={notice} send={send} onLogout={logout} />
+          )}
         </motion.div>
       </AnimatePresence>
       <div className="toast toast-top toast-center z-50 w-full max-w-md" role="status">

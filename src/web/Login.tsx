@@ -5,7 +5,7 @@ import { pop } from './ui.tsx';
 import { post, Problem, type Session } from './server.ts';
 
 type Player = NonNullable<Session['player']>;
-type Stage = 'start' | 'email' | 'code' | 'name' | 'busy' | 'done';
+type Stage = 'start' | 'guest' | 'email' | 'code' | 'name' | 'busy' | 'done';
 
 /** What went wrong while the device asked for a finger, face or PIN. */
 function explain(err: unknown): string {
@@ -16,7 +16,7 @@ function explain(err: unknown): string {
   return 'Dit toestel kan hier geen passkey gebruiken.';
 }
 
-export function Login({ signup, onDone }: { signup: boolean; onDone: (player: Player) => void }) {
+export function Login({ signup, ended, onDone }: { signup: boolean; ended: boolean; onDone: (player: Player) => void }) {
   const [stage, setStage] = useState<Stage>('start');
   const [error, setError] = useState('');
   const [email, setEmail] = useState('');
@@ -49,6 +49,7 @@ export function Login({ signup, onDone }: { signup: boolean; onDone: (player: Pl
     const optionsJSON = await post('/api/login/options');
     finish(await post('/api/login', { response: await startAuthentication({ optionsJSON }) }));
   });
+  const visit = step('guest', async () => finish(await post('/api/guest', { code, name })));
   const askCode = step('email', async () => {
     await post('/api/code', { email });
     setCode('');
@@ -90,14 +91,25 @@ export function Login({ signup, onDone }: { signup: boolean; onDone: (player: Pl
       <div className="min-h-[24rem] rounded-t-[2.2rem] bg-base-100 px-7 pt-8 pb-10 lg:w-[26rem] lg:rounded-[2.2rem]">
         {stage === 'start' && (
           <Panel title="Klaar om te spelen?">
+            {ended && <p role="status" className="rounded-3xl bg-base-200 px-5 py-4">Je bezoek is voorbij. Vraag een nieuwe code om verder te spelen.</p>}
             <p className="text-base-content/80">Log in met je vingerafdruk, je gezicht of je pincode.</p>
             <button type="button" className={main} onClick={login}>Inloggen met passkey</button>
             {problem}
+            <button type="button" className="btn btn-lg mt-2 bg-base-100" onClick={() => { setError(''); setCode(''); setStage('guest'); }}>Ik heb een spelcode</button>
             {signup ? (
-              <button type="button" className="btn btn-lg mt-2 bg-base-100" onClick={() => { setError(''); setStage('email'); }}>Eerste keer op dit toestel?</button>
+              <button type="button" className="btn btn-lg bg-base-100" onClick={() => { setError(''); setStage('email'); }}>Eerste keer op dit toestel?</button>
             ) : (
               <p className="mt-2 text-base-content/80">Een passkey maken kan nog niet. De beheerder moet eerst de mail instellen.</p>
             )}
+          </Panel>
+        )}
+        {stage === 'guest' && (
+          <Panel title="Speel mee als gast" onSubmit={visit}>
+            <CodeField label="Spelcode van 6 cijfers" autoComplete="off" value={code} onChange={setCode} />
+            <Field label="Je naam" autoFocus={false} autoComplete="given-name" maxLength={20} value={name} onChange={setName} />
+            {problem}
+            <button type="submit" className={main}>Speel mee</button>
+            <button type="button" className="btn btn-ghost btn-lg" onClick={() => { setError(''); setStage('start'); }}>Terug</button>
           </Panel>
         )}
         {stage === 'email' && (
@@ -111,7 +123,7 @@ export function Login({ signup, onDone }: { signup: boolean; onDone: (player: Pl
         {stage === 'code' && (
           <Panel title="Kijk in je mailbox" onSubmit={checkCode}>
             <p className="text-base-content/80">Staat dit adres op de lijst, dan krijg je een mail met een code. Niets gekregen? Kijk ook bij je spam.</p>
-            <Field label="Code van 6 cijfers" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(v) => setCode(v.replace(/\D/g, ''))} className="font-display h-16 text-3xl tracking-[0.4em]" />
+            <CodeField label="Code van 6 cijfers" autoComplete="one-time-code" value={code} onChange={setCode} />
             {problem}
             <button type="submit" className={main}>Verder</button>
             <div className="flex flex-wrap justify-center gap-x-2">
@@ -160,11 +172,16 @@ function Panel({ title, onSubmit, children }: { title: string; onSubmit?: (e: Re
   );
 }
 
+/** Also takes a pasted code with a space in it. */
+const CodeField = ({ onChange, ...input }: { label: string; autoComplete: string; value: string; onChange: (code: string) => void }) => (
+  <Field {...input} inputMode="numeric" pattern="[0-9]{6}" onChange={(v) => onChange(v.replace(/\D/g, '').slice(0, 6))} className="font-display h-16 text-3xl tracking-[0.4em]" />
+);
+
 function Field({ label, onChange, className = 'h-14 text-lg', ...input }: { label: string; onChange: (value: string) => void } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange'>) {
   return (
     <label className="flex flex-col gap-2 font-extrabold">
       {label}
-      <input {...input} required autoFocus onChange={(e) => onChange(e.target.value)} className={`input w-full border-[#8791b3] bg-[#f3f6fc] font-bold ${className}`} />
+      <input required autoFocus {...input} onChange={(e) => onChange(e.target.value)} className={`input w-full border-[#8791b3] bg-[#f3f6fc] font-bold ${className}`} />
     </label>
   );
 }
