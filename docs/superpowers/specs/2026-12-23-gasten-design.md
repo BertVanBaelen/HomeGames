@@ -84,7 +84,7 @@ Een gast kan ook zelf stoppen. Stopt het delen, dan stopt ook het spel met een g
 - Een foute code, een code die niet meer geldt en een vol bezoek geven hetzelfde antwoord.
 - Per internetadres kun je hoogstens 10 keer per minuut een code proberen: 600 pogingen per uur op een miljoen codes. Wie toch juist raadt, ziet alleen de naam van de gastheer en kan pas spelen als die hem uitnodigt.
 - De server beslist wat een gast mag: antwoorden op een uitnodiging, zetten doen, "Nog een keer" en stoppen. Al het andere wordt genegeerd, ook als iemand de berichten zelf maakt.
-- De server stuurt een gast alleen de naam van de gastheer. De spelerslijst gaat niet mee. Andere spelers en andere gasten krijgen de gast niet te zien, en kunnen hem niet uitnodigen.
+- De server stuurt een gast alleen de naam van de gastheer. De spelerslijst gaat niet mee. Andere spelers en andere gasten krijgen de gast niet te zien, en kunnen die niet uitnodigen.
 - De gast krijgt dezelfde soort sessiecookie als een speler. De server houdt alleen de hash bij, in het geheugen.
 - De naam is 1 tot 20 tekens, zoals bij spelers.
 
