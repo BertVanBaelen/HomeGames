@@ -12,6 +12,7 @@ const PHONE = { width: 390, height: 664 }, DESKTOP = { width: 1280, height: 800 
 const NAMES = ['Noor', 'Sam', 'Lotte', 'Finn', 'Eva', 'Tom'];
 const EMAILS = [...NAMES, 'Gus'].map((n) => `${n.toLowerCase()}@example.com`);
 const codes = new Map<string, string>();
+const mailed = async (to: string) => (await vi.waitUntil(() => codes.get(to), 8000))!;
 const problems: string[] = [];
 
 let app: Awaited<ReturnType<typeof buildApp>>, browser: Browser, url: string;
@@ -51,7 +52,7 @@ async function signUp(name: string, viewport = PHONE, reducedMotion?: 'reduce') 
   await button(page, 'Eerste keer op dit toestel?').click();
   await page.getByLabel('Je e-mailadres').fill(email);
   await button(page, 'Stuur mij een code').click();
-  await page.getByLabel('Code van 6 cijfers').fill(codes.get(email) ?? (await expect.poll(() => codes.get(email)).toBeTruthy(), codes.get(email)!));
+  await page.getByLabel('Code van 6 cijfers').fill(await mailed(email));
   await button(page, 'Verder').click();
   await page.getByLabel('Deze naam zien andere spelers').fill(name);
   await button(page, 'Maak mijn passkey').click();
@@ -111,8 +112,7 @@ describe.concurrent('at the same time', () => {
     await button(page, 'Eerste keer op dit toestel?').click();
     await page.getByLabel('Je e-mailadres').fill('gus@example.com');
     await button(page, 'Stuur mij een code').dblclick();
-    await expect.poll(() => codes.get('gus@example.com')).toBeTruthy();
-    await page.getByLabel('Code van 6 cijfers').fill(codes.get('gus@example.com')!);
+    await page.getByLabel('Code van 6 cijfers').fill(await mailed('gus@example.com'));
     await button(page, 'Verder').dblclick();
     await page.getByRole('heading', { name: 'Hoi Gus' }).waitFor();
     await page.waitForTimeout(600);
