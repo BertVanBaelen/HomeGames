@@ -1,0 +1,120 @@
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import cookies from '@fastify/cookie';
+import staticFiles from '@fastify/static';
+import websocket, { type WebSocket } from '@fastify/websocket';
+import fastify, { type FastifyRequest, type FastifyServerOptions } from 'fastify';
+import { auth, sessionPlayer } from './auth.ts';
+import { flagSvg } from './countries.ts';
+import type { Db } from './db.ts';
+import { Lobby } from './lobby.ts';
+import type { SendCode } from './mail.ts';
+
+export interface Site {
+  origin: string;
+  /** The domain a passkey belongs to. */
+  rpId: string;
+}
+declare module 'fastify' {
+  interface FastifyRequest {
+    site: Site;
+  }
+}
+
+/** Cloudflare drops silent connections, and a phone that goes to sleep does not say goodbye. */
+const PING_MS = 25_000, SILENT_MS = 60_000;
+
+const WEB = resolve(import.meta.dirname, '../../dist');
+const NOT_HERE = `<!doctype html><html lang="nl"><meta charset="utf-8"><title>HomeGames</title>
+<h1>Open HomeGames via je eigen https-adres</h1><p>Inloggen met een passkey werkt alleen via het adres van je tunnel, bijvoorbeeld https://games.voorbeeld.be.</p></html>`;
+
+/** The address the visitor used, or null when a passkey cannot work there. */
+function siteOf(req: FastifyRequest): Site | null {
+  const secure = String(req.headers['x-forwarded-proto'] ?? '').split(',')[0].trim() === 'https';
+  const url = URL.parse(`${secure ? 'https' : 'http'}://${req.headers.host}`);
+  return url && (secure || url.hostname === 'localhost') ? { origin: url.origin, rpId: url.hostname } : null;
+}
+
+export async function buildApp({ db, emails, sendCode, logger = false }: { db: Db; emails: string[]; sendCode: SendCode | null; logger?: FastifyServerOptions['logger'] }) {
+  const app = fastify({ logger, bodyLimit: 64 * 1024 });
+
+  // Before our own hook: this plugin hangs up on the connections that hook refuses.
+  await app.register(websocket, { options: { maxPayload: 4096 } });
+  app.addHook('onRequest', async (req, reply) => {
+    if (req.url === '/healthz') return;
+    const site = siteOf(req);
+    if (!site) return reply.code(403).type('text/html').send(NOT_HERE);
+    req.site = site;
+    const changes = req.method !== 'GET' && req.method !== 'HEAD';
+    if ((changes || req.headers.upgrade) && req.headers.origin !== site.origin) return reply.code(403).send({ error: 'origin' });
+    reply.headers({
+      'content-security-policy': `default-src 'self'; img-src 'self' data:; connect-src 'self' ${site.origin.replace(/^http/, 'ws')}; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`,
+      'strict-transport-security': 'max-age=31536000',
+      'x-content-type-options': 'nosniff',
+      'referrer-policy': 'no-referrer',
+      'cross-origin-opener-policy': 'same-origin',
+      'permissions-policy': 'camera=(), microphone=(), geolocation=()',
+    });
+    if (req.url.startsWith('/api/')) reply.header('cache-control', 'no-store');
+  });
+  app.setErrorHandler((err: { statusCode?: number }, _req, reply) => {
+    const status = err.statusCode ?? 500;
+    if (status >= 500) app.log.error(err);
+    return reply.code(status).send({ error: status === 429 ? 'busy' : status >= 500 ? 'server' : 'request' });
+  });
+
+  await app.register(cookies);
+  app.get('/healthz', async () => 'ok');
+  app.get('/api/session', async (req) => {
+    const player = sessionPlayer(db, req);
+    return { player: player ? { id: player.id, name: player.name } : null, signup: sendCode !== null };
+  });
+  await app.register(auth, { db, emails, sendCode });
+
+  const sockets = new Map<string, Map<WebSocket, number>>();
+  const lobby = new Lobby(db.players, (id, msg) => sockets.get(id)?.forEach((_, socket) => socket.send(JSON.stringify(msg))));
+  const ping = setInterval(() => {
+    for (const mine of sockets.values())
+      for (const [socket, heard] of mine) {
+        if (heard < Date.now() - SILENT_MS) socket.terminate();
+        else socket.send('{"t":"ping"}');
+      }
+  }, PING_MS);
+  app.addHook('onClose', async () => clearInterval(ping));
+
+  app.get('/api/ws', { websocket: true, preValidation: async (req, reply) => sessionPlayer(db, req) || reply.code(401).send({ error: 'session' }) }, (socket, req) => {
+    const { id } = sessionPlayer(db, req)!;
+    const mine = sockets.get(id) ?? new Map<WebSocket, number>();
+    sockets.set(id, mine.set(socket, Date.now()));
+    socket.on('message', (data) => {
+      mine.set(socket, Date.now());
+      let msg: unknown;
+      try {
+        msg = JSON.parse(String(data));
+      } catch {
+        return;
+      }
+      lobby.handle(id, msg);
+    });
+    socket.on('error', () => socket.terminate());
+    socket.on('close', () => {
+      mine.delete(socket);
+      if (mine.size) return;
+      sockets.delete(id);
+      lobby.disconnect(id);
+    });
+    lobby.connect(id);
+  });
+  app.get<{ Params: { id: string } }>('/api/flag/:id', async (req, reply) => {
+    const player = sessionPlayer(db, req);
+    const code = player && lobby.flag(player.id, req.params.id);
+    return code ? reply.type('image/svg+xml').send(flagSvg(code)) : reply.code(404).send({ error: 'flag' });
+  });
+
+  if (existsSync(WEB))
+    await app.register(staticFiles, {
+      root: WEB,
+      setHeaders: (res, path) => void res.header('cache-control', /[\\/]assets[\\/]/.test(path) ? 'public, max-age=31536000, immutable' : 'no-cache'),
+    });
+  return app;
+}

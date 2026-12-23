@@ -14,7 +14,8 @@ export interface Game<S> {
   result(s: S): Result | null;
   /** The computer's move, for seat 1. */
   bot?(s: S): unknown;
-  timer?(s: S): { ms: number; next: () => S } | null;
+  /** What happens by itself. The clock keeps running across changes for as long as the key stays the same. */
+  timer?(s: S): { key: string; ms: number; next: () => S } | null;
 }
 
 export const other = (seat: Seat): Seat => (seat === 0 ? 1 : 0);

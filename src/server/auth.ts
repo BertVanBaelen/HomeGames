@@ -1,0 +1,171 @@
+import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
+import rateLimit from '@fastify/rate-limit';
+import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse } from '@simplewebauthn/server';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { Db, Player } from './db.ts';
+import type { SendCode } from './mail.ts';
+import { normalise } from './options.ts';
+
+const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
+const CODE_TTL = 10 * MINUTE, CHALLENGE_TTL = 5 * MINUTE, SESSION_TTL = 30 * DAY, MAX_TRIES = 5;
+const SESSION = '__Host-hg_session', SIGNUP = '__Host-hg_signup', LOGIN = '__Host-hg_login';
+
+interface Signup {
+  email: string;
+  /** Null for an address that is not listed, and after the code has been used. */
+  hash: Buffer | null;
+  tries: number;
+  checked: boolean;
+  player?: Player;
+  challenge?: string;
+}
+
+/** Short-lived entries by random token. The size limit keeps strangers from filling the memory. */
+class Expiring<T> {
+  #map = new Map<string, { value: T; expires: number }>();
+  set(token: string, value: T, ttl: number) {
+    for (const [k, v] of this.#map) if (v.expires < Date.now() || this.#map.size >= 10_000) this.#map.delete(k);
+    this.#map.set(token, { value, expires: Date.now() + ttl });
+  }
+  get(token = ''): T | undefined {
+    const entry = this.#map.get(token);
+    return entry && entry.expires > Date.now() ? entry.value : undefined;
+  }
+  delete(token = '') {
+    this.#map.delete(token);
+  }
+}
+
+const sha256 = (text: string) => createHash('sha256').update(text).digest();
+const token = () => randomBytes(32).toString('base64url');
+const cookie = (ttl: number) => ({ path: '/', secure: true, httpOnly: true, sameSite: 'lax', maxAge: ttl / 1000 }) as const;
+const body = (properties: Record<string, object>) => ({ schema: { body: { type: 'object', required: Object.keys(properties), properties } } });
+const text = (maxLength: number) => ({ type: 'string', maxLength });
+
+export const sessionPlayer = (db: Db, req: FastifyRequest): Player | undefined => {
+  const value = req.cookies[SESSION];
+  return value ? db.sessionPlayer(sha256(value).toString('hex')) : undefined;
+};
+
+export async function auth(app: FastifyInstance, { db, emails, sendCode }: { db: Db; emails: string[]; sendCode: SendCode | null }) {
+  const signups = new Expiring<Signup>();
+  const logins = new Expiring<string>();
+  const sends = new Expiring<number[]>();
+
+  // A visitor on the home network can fake this header; codes have their own limit per address.
+  await app.register(rateLimit, { max: 20, timeWindow: MINUTE, keyGenerator: (req) => String(req.headers['cf-connecting-ip'] ?? req.ip) });
+
+  const refuse = (reply: FastifyReply, status: number, error: string) => reply.code(status).send({ error });
+  const signIn = (reply: FastifyReply, player: Player) => {
+    const value = token();
+    db.addSession(sha256(value).toString('hex'), player.id, Date.now() + SESSION_TTL);
+    reply.setCookie(SESSION, value, cookie(SESSION_TTL));
+    return { player: { id: player.id, name: player.name } };
+  };
+
+  app.post<{ Body: { email: string } }>('/api/code', body({ email: text(254) }), async (req, reply) => {
+    if (!sendCode) return refuse(reply, 503, 'mail');
+    const email = normalise(req.body.email);
+    const recent = (sends.get(email) ?? []).filter((t) => t > Date.now() - HOUR);
+    const limited = recent.length >= 5 || recent.some((t) => t > Date.now() - MINUTE);
+    const current = signups.get(req.cookies[SIGNUP]);
+    // Every step up to here is the same for an address that is not listed, so the answer gives nothing away.
+    if (!limited || current?.email !== email) {
+      const id = token(), code = String(randomInt(1_000_000)).padStart(6, '0');
+      const send = !limited && emails.includes(email);
+      signups.delete(req.cookies[SIGNUP]);
+      signups.set(id, { email, hash: send ? sha256(id + code) : null, tries: 0, checked: false }, CODE_TTL);
+      reply.setCookie(SIGNUP, id, cookie(2 * CODE_TTL));
+      if (!limited) sends.set(email, [...recent, Date.now()], HOUR);
+      // After the answer, so the time it takes gives nothing away either.
+      if (send) reply.raw.once('finish', () => void sendCode(email, code).catch((err: Error) => app.log.error(`The code for ${email[0]}***${email.slice(email.indexOf('@'))} was not sent: ${err.message}`)));
+    }
+    return reply.code(204).send();
+  });
+
+  app.post<{ Body: { code: string } }>('/api/code/check', body({ code: text(20) }), async (req, reply) => {
+    const id = req.cookies[SIGNUP], signup = signups.get(id);
+    if (!id || !signup || signup.checked || ++signup.tries > MAX_TRIES) return refuse(reply, 400, 'code');
+    if (!signup.hash || !timingSafeEqual(signup.hash, sha256(id + req.body.code))) return refuse(reply, 400, 'code');
+    signups.set(id, { ...signup, hash: null, checked: true }, CODE_TTL);
+    return { name: db.playerByEmail(signup.email)?.name ?? null };
+  });
+
+  app.post<{ Body: { name?: string } }>('/api/passkey/options', async (req, reply) => {
+    const signup = signups.get(req.cookies[SIGNUP]);
+    if (!signup?.checked) return refuse(reply, 403, 'expired');
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+    const known = db.playerByEmail(signup.email);
+    if (!known && (name.length < 1 || name.length > 20)) return refuse(reply, 400, 'name');
+    signup.player = known ?? { id: randomUUID(), email: signup.email, name };
+    const options = await generateRegistrationOptions({
+      rpName: 'HomeGames',
+      rpID: req.site.rpId,
+      userID: new Uint8Array(Buffer.from(signup.player.id)),
+      userName: signup.email,
+      userDisplayName: signup.player.name,
+      excludeCredentials: db.passkeysOf(signup.player.id).filter((k) => k.rpId === req.site.rpId),
+      authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+    });
+    signup.challenge = options.challenge;
+    return options;
+  });
+
+  app.post<{ Body: { response: any } }>('/api/passkey', body({ response: { type: 'object' } }), async (req, reply) => {
+    const id = req.cookies[SIGNUP], signup = signups.get(id);
+    if (!signup?.player || !signup.challenge) return refuse(reply, 403, 'expired');
+    const { player, challenge } = signup;
+    signup.challenge = undefined;
+    const check = await verifyRegistrationResponse({
+      response: req.body.response,
+      expectedChallenge: challenge,
+      expectedOrigin: req.site.origin,
+      expectedRPID: req.site.rpId,
+      requireUserVerification: true,
+    }).catch(() => null);
+    if (!check?.verified) return refuse(reply, 400, 'passkey');
+    signups.delete(id);
+    // Another browser may have finished for the same address in the meantime.
+    const known = db.playerByEmail(player.email);
+    if (!known) db.addPlayer(player);
+    const owner = known ?? player;
+    const { credential } = check.registrationInfo;
+    db.addPasskey({ id: credential.id, player: owner.id, rpId: req.site.rpId, publicKey: credential.publicKey, counter: credential.counter, transports: credential.transports ?? [] });
+    reply.clearCookie(SIGNUP, cookie(0));
+    return signIn(reply, owner);
+  });
+
+  app.post('/api/login/options', async (req, reply) => {
+    const options = await generateAuthenticationOptions({ rpID: req.site.rpId, userVerification: 'required' });
+    const id = token();
+    logins.set(id, options.challenge, CHALLENGE_TTL);
+    reply.setCookie(LOGIN, id, cookie(CHALLENGE_TTL));
+    return options;
+  });
+
+  app.post<{ Body: { response: any } }>('/api/login', body({ response: { type: 'object' } }), async (req, reply) => {
+    const id = req.cookies[LOGIN], challenge = logins.get(id);
+    logins.delete(id);
+    const key = typeof req.body.response.id === 'string' ? db.passkey(req.body.response.id) : undefined;
+    const player = key && db.players().find((p) => p.id === key.player);
+    if (!challenge || !key || !player) return refuse(reply, 400, 'passkey');
+    const check = await verifyAuthenticationResponse({
+      response: req.body.response,
+      expectedChallenge: challenge,
+      expectedOrigin: req.site.origin,
+      expectedRPID: key.rpId,
+      requireUserVerification: true,
+      credential: key,
+    }).catch(() => null);
+    if (!check?.verified) return refuse(reply, 400, 'passkey');
+    db.setCounter(key.id, check.authenticationInfo.newCounter);
+    return signIn(reply, player);
+  });
+
+  app.post('/api/logout', async (req, reply) => {
+    const value = req.cookies[SESSION];
+    if (value) db.dropSession(sha256(value).toString('hex'));
+    reply.clearCookie(SESSION, cookie(0));
+    return reply.code(204).send();
+  });
+}

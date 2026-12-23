@@ -23,7 +23,8 @@
     "@fastify/websocket": "^11.3.8",
     "@simplewebauthn/server": "^14.2.1",
     "fastify": "^5.12.10",
-    "flag-icons": "^7.9.0"
+    "flag-icons": "^7.9.0",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@fontsource-variable/fredoka": "^5.3.1",

@@ -1,0 +1,182 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { FlagsView, GridView, Snapshot, ToClient } from '../shared/protocol.ts';
+import { Lobby } from './lobby.ts';
+
+const PLAYERS = [{ id: 'n', name: 'Noor' }, { id: 's', name: 'Sam' }, { id: 'l', name: 'Lotte' }].map((p) => ({ ...p, email: `${p.name.toLowerCase()}@example.com` }));
+let lobby: Lobby, inbox: Record<string, ToClient[]>;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  inbox = { n: [], s: [], l: [] };
+  lobby = new Lobby(() => PLAYERS, (id, msg) => void inbox[id].push(msg));
+  lobby.connect('n');
+  lobby.connect('s');
+});
+afterEach(() => vi.useRealTimers());
+
+const last = (id: string) => inbox[id].filter((m) => m.t === 'state').at(-1) as Snapshot;
+const room = (id: string) => last(id).room;
+const board = (id: string) => (room(id)!.view as GridView).board;
+const flags = (id: string) => room(id)!.view as FlagsView;
+const notices = (id: string) => inbox[id].flatMap((m) => (m.t === 'notice' ? [m.text] : []));
+const status = (id: string, of: string) => last(id).players.find((p) => p.id === of)!.status;
+const duo = (game = 'oxo') => { lobby.handle('n', { t: 'invite', game, to: 's' }); lobby.handle('s', { t: 'answer', yes: true }); };
+const oxoWin = () => [['n', 0], ['s', 3], ['n', 1], ['s', 4], ['n', 2]].forEach(([id, move]) => lobby.handle(id as string, { t: 'move', move }));
+
+describe('inviting', () => {
+  test('accepting starts the same game for both', () => {
+    lobby.handle('n', { t: 'invite', game: 'vier', to: 's' });
+    expect([last('n').invite, last('s').invite]).toEqual([{ dir: 'out', game: 'vier', name: 'Sam' }, { dir: 'in', game: 'vier', name: 'Noor' }]);
+    lobby.handle('s', { t: 'answer', yes: true });
+    expect([room('n'), room('s')]).toMatchObject([{ game: 'vier', seat: 0, opponent: { name: 'Sam' } }, { game: 'vier', seat: 1, opponent: { name: 'Noor' } }]);
+    expect(room('n')!.id).toBe(room('s')!.id);
+    expect(last('n').invite).toBeNull();
+    expect(status('n', 's')).toBe('playing');
+  });
+  test('declining, cancelling and 60 seconds of silence free both', () => {
+    lobby.handle('n', { t: 'invite', game: 'oxo', to: 's' });
+    lobby.handle('s', { t: 'answer', yes: false });
+    expect(notices('n')).toEqual(['Sam wil nu niet spelen']);
+    lobby.handle('n', { t: 'invite', game: 'oxo', to: 's' });
+    lobby.handle('n', { t: 'cancel' });
+    lobby.handle('n', { t: 'invite', game: 'oxo', to: 's' });
+    vi.advanceTimersByTime(60_000);
+    expect(notices('n').at(-1)).toBe('Sam heeft niet geantwoord');
+    expect([last('n').invite, last('s').invite, room('n')]).toEqual([null, null, null]);
+    vi.advanceTimersByTime(60_000);
+    expect(notices('n')).toHaveLength(2);
+  });
+  test('only free players who are online can be invited', () => {
+    lobby.handle('n', { t: 'invite', game: 'oxo', to: 'l' });
+    lobby.handle('n', { t: 'invite', game: 'oxo', to: 'n' });
+    lobby.handle('n', { t: 'invite', game: 'oxo', to: 'nobody' });
+    expect(last('n').invite).toBeNull();
+    lobby.connect('l');
+    duo();
+    lobby.handle('l', { t: 'invite', game: 'oxo', to: 's' });
+    expect(notices('l')).toEqual(['Sam is net bezet']);
+  });
+  test('two people inviting each other: the first one counts', () => {
+    lobby.handle('n', { t: 'invite', game: 'oxo', to: 's' });
+    lobby.handle('s', { t: 'invite', game: 'uno', to: 'n' });
+    expect(last('s').invite).toEqual({ dir: 'in', game: 'oxo', name: 'Noor' });
+    expect(notices('s')).toEqual(['Noor daagde jou net uit']);
+  });
+  test('an invite ends when one of them leaves', () => {
+    lobby.handle('n', { t: 'invite', game: 'oxo', to: 's' });
+    lobby.disconnect('n');
+    expect(last('s').invite).toBeNull();
+    lobby.handle('s', { t: 'answer', yes: true });
+    expect(room('s')).toBeNull();
+  });
+});
+
+describe('playing', () => {
+  test('a win counts, "again" needs both and the other player starts', () => {
+    duo();
+    oxoWin();
+    expect([room('n')!.result, room('s')!.result, room('s')!.wins]).toEqual(['win', 'lose', [1, 0]]);
+    lobby.handle('n', { t: 'again' });
+    expect([room('s')!.result, room('s')!.again]).toEqual(['lose', [true, false]]);
+    lobby.handle('s', { t: 'again' });
+    expect(room('n')).toMatchObject({ result: null, again: [false, false], wins: [1, 0], round: 2, view: { turn: 1 } });
+  });
+  test('alone the computer answers after a second', () => {
+    lobby.handle('n', { t: 'solo', game: 'oxo' });
+    expect(room('n')!.opponent).toBeNull();
+    lobby.handle('n', { t: 'move', move: 4 });
+    expect(board('n').filter((c) => c !== null)).toHaveLength(1);
+    vi.advanceTimersByTime(1000);
+    expect(board('n').filter((c) => c !== null)).toHaveLength(2);
+  });
+  test('every game can be played to the end alone', () => {
+    for (const game of ['oxo', 'vier', 'uno', 'vlaggen']) {
+      lobby.handle('n', { t: 'solo', game });
+      for (let i = 0; i < 3000 && !room('n')!.result; i++) {
+        const v = room('n')!.view as any;
+        const move = game === 'uno' ? (v.hand.find((c: any) => c.ok) ? { play: v.hand.find((c: any) => c.ok).id, colour: 'geel' } : v.drawn ? { pass: true } : { draw: true }) : game === 'vlaggen' ? { flag: v.flag, pick: 0 } : i % 9;
+        lobby.handle('n', { t: 'move', move });
+        vi.advanceTimersByTime(2000);
+      }
+      expect(room('n')!.result).not.toBeNull();
+      lobby.handle('n', { t: 'leave' });
+      expect(room('n')).toBeNull();
+    }
+  });
+  test('outsiders and junk change nothing', () => {
+    lobby.connect('l');
+    duo();
+    const before = JSON.stringify(room('n'));
+    lobby.handle('l', { t: 'move', move: 0 });
+    for (const junk of [null, 1, 'x', [], {}, { t: 'x' }, { t: 'solo', game: 'toString' }, { t: 'solo' }, { t: 'invite', game: 'oxo' }, { t: 'answer' }, { t: 'again' }, { t: 'move' }]) for (const id of ['n', 's', 'l']) lobby.handle(id, junk);
+    lobby.connect('n');
+    expect(JSON.stringify(room('n'))).toBe(before);
+    expect(room('l')).toBeNull();
+  });
+  test('leaving tells the other player', () => {
+    duo();
+    lobby.handle('n', { t: 'leave' });
+    expect([room('n'), room('s'), notices('s')]).toEqual([null, null, ['Noor is gestopt met spelen']]);
+  });
+});
+
+describe('a lost connection', () => {
+  test('together the game waits 60 seconds and then stops without a winner', () => {
+    duo();
+    lobby.disconnect('s');
+    expect(room('n')!.opponent!.away).toBe(true);
+    vi.advanceTimersByTime(59_000);
+    lobby.connect('s');
+    vi.advanceTimersByTime(59_000);
+    expect(room('n')!.opponent!.away).toBe(false);
+    lobby.disconnect('s');
+    vi.advanceTimersByTime(60_000);
+    expect([room('n'), notices('n')]).toEqual([null, ['Sam is weg, het spel is gestopt']]);
+  });
+  test('alone the game stays for 30 minutes', () => {
+    lobby.handle('n', { t: 'solo', game: 'oxo' });
+    lobby.disconnect('n');
+    vi.advanceTimersByTime(29 * 60_000);
+    lobby.connect('n');
+    expect(room('n')).not.toBeNull();
+    lobby.disconnect('n');
+    vi.advanceTimersByTime(30 * 60_000);
+    lobby.connect('n');
+    expect(room('n')).toBeNull();
+  });
+  test('the flag clock stops and starts again from the beginning', () => {
+    duo('vlaggen');
+    vi.advanceTimersByTime(15_000);
+    lobby.disconnect('s');
+    vi.advanceTimersByTime(30_000);
+    expect([flags('n').phase, room('n')!.timer]).toEqual(['ask', null]);
+    lobby.connect('s');
+    expect(room('n')!.timer).toEqual({ left: 20_000, total: 20_000 });
+    vi.advanceTimersByTime(19_999);
+    expect(flags('n').phase).toBe('ask');
+    vi.advanceTimersByTime(1);
+    expect(flags('n').phase).toBe('reveal');
+  });
+});
+
+test('one answer does not give the other player more time, and still counts when the time is up', () => {
+  duo('vlaggen');
+  vi.advanceTimersByTime(15_000);
+  lobby.handle('n', { t: 'move', move: { flag: flags('n').flag, pick: 2 } });
+  expect(room('s')!.timer!.left).toBe(5_000);
+  vi.advanceTimersByTime(5_000);
+  expect(flags('s')).toMatchObject({ phase: 'reveal', theirs: 2, mine: null });
+});
+
+test('a flag can only be looked up by its players while it is on screen', () => {
+  lobby.connect('l');
+  duo('vlaggen');
+  const { flag } = flags('n');
+  expect(lobby.flag('n', flag)).toMatch(/^[a-z]{2}$/);
+  expect([lobby.flag('l', flag), lobby.flag('n', 'x')]).toEqual([null, null]);
+});
+
+test('nothing sent to a browser holds an email address', () => {
+  duo('uno');
+  expect(JSON.stringify(inbox)).not.toContain('@');
+});

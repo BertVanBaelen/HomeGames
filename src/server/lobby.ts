@@ -1,0 +1,233 @@
+import { randomUUID } from 'node:crypto';
+import type { GameId, Seat, Snapshot, ToClient } from '../shared/protocol.ts';
+import { games } from './games/index.ts';
+import { other } from './games/types.ts';
+import { flagCode } from './games/vlaggen.ts';
+
+const INVITE_MS = 60_000, AWAY_MS = 60_000, AWAY_SOLO_MS = 30 * 60_000, BOT_MS = 1_000;
+
+interface Invite {
+  from: string;
+  to: string;
+  game: GameId;
+  timeout: NodeJS.Timeout;
+}
+interface Room {
+  id: string;
+  game: GameId;
+  /** The second seat is null when the computer plays. */
+  seats: [string, string | null];
+  state: any;
+  round: number;
+  wins: [number, number];
+  again: [boolean, boolean];
+  clock: { key: string; due: number; ms: number; timeout: NodeJS.Timeout } | null;
+  away: Map<string, NodeJS.Timeout>;
+}
+
+/** Who is here, who invites whom and which games are running. Knows nothing about sockets. */
+export class Lobby {
+  #players: () => { id: string; name: string }[];
+  #send: (id: string, msg: ToClient) => void;
+  #online = new Set<string>();
+  /** Both players of an invite or a room point to the same object. */
+  #invites = new Map<string, Invite>();
+  #rooms = new Map<string, Room>();
+
+  constructor(players: () => { id: string; name: string }[], send: (id: string, msg: ToClient) => void) {
+    this.#players = players;
+    this.#send = send;
+  }
+
+  connect(id: string) {
+    this.#online.add(id);
+    const room = this.#rooms.get(id);
+    if (room) {
+      clearTimeout(room.away.get(id));
+      room.away.delete(id);
+      this.#wind(room);
+    }
+    this.#syncAll();
+  }
+
+  disconnect(id: string) {
+    this.#online.delete(id);
+    this.#endInvite(id);
+    const room = this.#rooms.get(id);
+    if (room) {
+      room.away.set(id, setTimeout(() => this.#close(room, id, 'is weg, het spel is gestopt'), room.seats[1] === null ? AWAY_SOLO_MS : AWAY_MS));
+      this.#wind(room);
+    }
+    this.#syncAll();
+  }
+
+  /** Messages come straight from the browser, so anything unexpected is ignored. */
+  handle(id: string, msg: unknown) {
+    if (typeof msg !== 'object' || msg === null) return;
+    const m = msg as Record<string, unknown>;
+    const game = typeof m.game === 'string' && Object.hasOwn(games, m.game) ? (m.game as GameId) : null;
+    const room = this.#rooms.get(id), invite = this.#invites.get(id);
+    switch (m.t) {
+      case 'solo':
+        if (game && !room && !invite) this.#open(game, [id, null]);
+        break;
+      case 'invite':
+        if (game && !room) this.#invite(id, m.to, game);
+        break;
+      case 'cancel':
+        if (invite?.from === id) this.#endInvite(id);
+        break;
+      case 'answer':
+        if (invite?.to !== id || typeof m.yes !== 'boolean') break;
+        this.#endInvite(id);
+        if (m.yes) this.#open(invite.game, [invite.from, id]);
+        else this.#notice(invite.from, `${this.#name(id)} wil nu niet spelen`);
+        break;
+      case 'move':
+        if (room) this.#update(room, games[room.game].move(room.state, this.#seat(room, id), m.move));
+        break;
+      case 'again':
+        if (room) this.#again(room, this.#seat(room, id));
+        break;
+      case 'leave':
+        if (room) this.#close(room, id, 'is gestopt met spelen');
+    }
+  }
+
+  /** The country behind a flag this player is looking at. */
+  flag(id: string, flag: string): string | null {
+    const room = this.#rooms.get(id);
+    return room?.game === 'vlaggen' ? flagCode(room.state, flag) : null;
+  }
+
+  #name = (id: string) => this.#players().find((p) => p.id === id)?.name ?? 'Iemand';
+  #seat = (room: Room, id: string): Seat => (room.seats[0] === id ? 0 : 1);
+  #notice = (id: string, text: string) => this.#online.has(id) && this.#send(id, { t: 'notice', text });
+
+  #invite(from: string, to: unknown, game: GameId) {
+    const pending = this.#invites.get(from);
+    if (pending) return void (pending.to === from && this.#notice(from, `${this.#name(pending.from)} daagde jou net uit`));
+    if (typeof to !== 'string' || to === from || !this.#players().some((p) => p.id === to)) return;
+    if (!this.#online.has(to)) return void this.#notice(from, `${this.#name(to)} is niet meer online`);
+    if (this.#rooms.has(to) || this.#invites.has(to)) return void this.#notice(from, `${this.#name(to)} is net bezet`);
+    const timeout = setTimeout(() => {
+      this.#endInvite(from);
+      this.#notice(from, `${this.#name(to)} heeft niet geantwoord`);
+    }, INVITE_MS);
+    const invite = { from, to, game, timeout };
+    this.#invites.set(from, invite).set(to, invite);
+    this.#sync([from, to]);
+  }
+
+  #endInvite(id: string) {
+    const invite = this.#invites.get(id);
+    if (!invite) return;
+    clearTimeout(invite.timeout);
+    this.#invites.delete(invite.from);
+    this.#invites.delete(invite.to);
+    this.#sync([invite.from, invite.to]);
+  }
+
+  #open(game: GameId, seats: Room['seats']) {
+    const room: Room = { id: randomUUID(), game, seats, state: games[game].start(0, seats[1] === null), round: 1, wins: [0, 0], again: [false, false], clock: null, away: new Map() };
+    for (const id of seats) if (id) this.#rooms.set(id, room);
+    this.#wind(room);
+    this.#syncAll();
+  }
+
+  #close(room: Room, by: string, why: string) {
+    clearTimeout(room.clock?.timeout);
+    for (const timeout of room.away.values()) clearTimeout(timeout);
+    for (const id of room.seats) {
+      if (!id) continue;
+      this.#rooms.delete(id);
+      if (id !== by) this.#notice(id, `${this.#name(by)} ${why}`);
+    }
+    this.#syncAll();
+  }
+
+  #update(room: Room, state: any) {
+    if (state === null) return;
+    room.state = state;
+    const result = games[room.game].result(state);
+    if (result === 0 || result === 1) room.wins[result]++;
+    this.#wind(room);
+    this.#sync(room.seats);
+  }
+
+  #again(room: Room, seat: Seat) {
+    if (games[room.game].result(room.state) === null) return;
+    room.again[seat] = true;
+    if (room.seats[1] === null || room.again[other(seat)]) {
+      room.round++;
+      room.again = [false, false];
+      room.state = games[room.game].start(room.round % 2 === 0 ? 1 : 0, room.seats[1] === null);
+      this.#wind(room);
+    }
+    this.#sync(room.seats);
+  }
+
+  /** What the game does next by itself: its own clock, or the computer's move. */
+  #next(room: Room) {
+    const game = games[room.game], { state } = room;
+    if (room.away.size) return null;
+    if (game.timer) return game.timer(state);
+    if (room.seats[1] !== null || game.turn(state) !== 1) return null;
+    return { key: 'bot', ms: BOT_MS, next: () => game.move(state, 1, game.bot!(state)) };
+  }
+
+  /** Sets the clock for what comes next, or leaves it running when that has not changed. */
+  #wind(room: Room) {
+    const next = this.#next(room);
+    if (next && next.key === room.clock?.key) return;
+    clearTimeout(room.clock?.timeout);
+    room.clock = next && {
+      key: next.key,
+      ms: next.ms,
+      due: Date.now() + next.ms,
+      timeout: setTimeout(() => {
+        room.clock = null;
+        // Asked again, because the state may have changed while the clock was running.
+        this.#update(room, this.#next(room)!.next());
+      }, next.ms),
+    };
+  }
+
+  #syncAll = () => this.#sync(this.#online);
+
+  #sync(ids: Iterable<string | null>) {
+    const players = this.#players();
+    for (const id of ids) {
+      const me = players.find((p) => p.id === id);
+      if (me && this.#online.has(me.id)) this.#send(me.id, { t: 'state', ...this.#snapshot(me, players) });
+    }
+  }
+
+  #snapshot(me: { id: string; name: string }, players: { id: string; name: string }[]): Snapshot {
+    const invite = this.#invites.get(me.id), room = this.#rooms.get(me.id);
+    return {
+      me: { id: me.id, name: me.name },
+      players: players
+        .filter((p) => p.id !== me.id)
+        .map((p) => ({ id: p.id, name: p.name, status: !this.#online.has(p.id) ? 'offline' : this.#rooms.has(p.id) ? 'playing' : 'online' })),
+      invite: invite ? { dir: invite.to === me.id ? 'in' : 'out', game: invite.game, name: this.#name(invite.to === me.id ? invite.from : invite.to) } : null,
+      room: room ? this.#roomFor(room, this.#seat(room, me.id)) : null,
+    };
+  }
+
+  #roomFor(room: Room, seat: Seat): Snapshot['room'] {
+    const game = games[room.game], result = game.result(room.state), opponent = room.seats[other(seat)];
+    return {
+      id: room.id,
+      game: room.game,
+      seat,
+      opponent: opponent ? { name: this.#name(opponent), away: room.away.has(opponent) } : null,
+      wins: room.wins,
+      round: room.round,
+      result: result === null || typeof result === 'string' ? result : result === seat ? 'win' : 'lose',
+      again: room.again,
+      timer: room.clock && { left: Math.max(0, room.clock.due - Date.now()), total: room.clock.ms },
+      view: game.view(room.state, seat),
+    };
+  }
+}

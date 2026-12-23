@@ -80,7 +80,8 @@ export const vlaggen: Game<FlagsState> = {
   },
   timer(s) {
     if (s.phase === 'done' || (s.phase === 'ask' && s.solo)) return null;
-    return s.phase === 'ask' ? { ms: ASK_MS, next: () => reveal(s) } : { ms: REVEAL_MS, next: () => advance(s) };
+    const key = `${s.at} ${s.phase}`;
+    return s.phase === 'ask' ? { key, ms: ASK_MS, next: () => reveal(s) } : { key, ms: REVEAL_MS, next: () => advance(s) };
   },
 };
 
