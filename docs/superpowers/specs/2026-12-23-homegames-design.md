@@ -100,6 +100,7 @@ De add-on krijgt een `watchdog` op `/healthz` en ondersteunt `amd64` en `aarch64
 - De ander krijgt een uitnodiging met "Speel mee" en "Nu niet". Bij "Speel mee" start het spel vanzelf, na een korte animatie met beide spelers. Een uitnodiging vervalt na 60 seconden of als een van beiden weggaat.
 - Een speler heeft hoogstens één uitnodiging (verstuurd of ontvangen) en één spel tegelijk. Wie bezet is, kan niet uitgenodigd worden.
 - Dezelfde speler op twee toestellen ziet op beide hetzelfde spel.
+- Iemand zonder account kan als gast meespelen met een spelcode: zie [het ontwerp voor gasten](2026-12-23-gasten-design.md).
 - Valt de verbinding weg, dan verbindt de site vanzelf opnieuw en gaat het spel verder. Een spel met twee wacht 60 seconden op de speler die weg is en stopt dan met een melding; niemand wint. Een spel alleen blijft 30 minuten klaarstaan.
 - De server en de site sturen elkaar elke 5 seconden een teken. Blijft een toestel 12 seconden stil, dan geldt het als weg en wacht het spel.
 - Wie op "Lobby" tikt tijdens een spel, stopt het spel. De tegenstander ziet dat.
