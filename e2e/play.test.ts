@@ -5,7 +5,8 @@ import { buildApp } from '../src/server/app.ts';
 import { openDb } from '../src/server/db.ts';
 
 /** Needs a build (`npm run build`) and an installed Chrome. */
-const PHONE = { width: 390, height: 844 }, DESKTOP = { width: 1280, height: 800 };
+/** The phone is an iPhone with Safari's address bar in view. */
+const PHONE = { width: 390, height: 664 }, DESKTOP = { width: 1280, height: 800 };
 const NAMES = ['Noor', 'Sam', 'Lotte', 'Finn', 'Eva', 'Tom'];
 const EMAILS = NAMES.map((n) => `${n.toLowerCase()}@example.com`);
 const codes = new Map<string, string>();
@@ -16,6 +17,8 @@ interface Player { name: string; page: Page; context: BrowserContext }
 let noor: Player, sam: Player, lotte: Player, finn: Player, eva: Player, tom: Player;
 
 const shot = (page: Page, name: string) => page.screenshot({ path: `e2e/shots/${name}.png` });
+/** Everything of a game can be reached without scrolling. */
+const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
 
 async function visitor(name: string, viewport: { width: number; height: number }, reducedMotion?: 'reduce'): Promise<Player> {
@@ -112,6 +115,7 @@ describe.concurrent('at the same time', () => {
     await noor.page.getByText('Jij bent aan zet').waitFor();
     await noor.page.waitForTimeout(1000);
     await shot(noor.page, 'oxo-phone');
+    await fits(noor.page);
 
     await sam.context.setOffline(true);
     await sam.page.evaluate(() => (window as any).line.close());
@@ -126,6 +130,7 @@ describe.concurrent('at the same time', () => {
     await sam.page.getByText('Noor wint').waitFor();
     await noor.page.waitForTimeout(300);
     await shot(noor.page, 'win-phone');
+    await fits(noor.page);
     await shot(sam.page, 'lose-desktop');
     await button(noor.page, 'Nog een keer').click();
     await sam.page.getByText('Noor wil nog een keer').waitFor();
@@ -140,6 +145,7 @@ describe.concurrent('at the same time', () => {
     for (const [p, col] of [[noor, 1], [sam, 2], [noor, 1], [sam, 2], [noor, 3], [sam, 4]] as const) await drop(p, col);
     await noor.page.waitForTimeout(700);
     await shot(noor.page, 'vier-phone');
+    await fits(noor.page);
     for (const [p, col] of [[noor, 1], [sam, 2], [noor, 1]] as const) await drop(p, col);
     await noor.page.getByText('Gewonnen!').waitFor();
     await sam.page.waitForTimeout(700);
@@ -152,6 +158,7 @@ describe.concurrent('at the same time', () => {
     await together('Uno', tom, eva);
     await eva.page.waitForTimeout(1700);
     await shot(eva.page, 'uno-phone');
+    await fits(eva.page);
     await shot(tom.page, 'uno-desktop');
     let wild = false;
     for (let turns = 0; turns < 400 && !(await result(eva).count()); turns++) {
@@ -190,6 +197,7 @@ describe.concurrent('at the same time', () => {
     await together('Vlaggen raden', finn, lotte);
     await lotte.page.waitForTimeout(1700);
     await shot(lotte.page, 'flags-phone');
+    await fits(lotte.page);
     for (let i = 1; i <= 10; i++) {
       for (const p of [lotte, finn]) {
         await p.page.getByRole('img', { name: `Vlag ${i} van 10` }).waitFor();

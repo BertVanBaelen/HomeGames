@@ -22,7 +22,7 @@ export function Flags({ room, view, me, send }: BoardProps<FlagsView> & { me: st
         </div>
       ) : (
         <>
-          <motion.div key={view.flag} initial={{ x: 420, rotate: 12 }} animate={{ x: 0, rotate: 0 }} transition={{ type: 'spring', stiffness: 170, damping: 19 }} className="mx-auto w-full max-w-[min(24rem,45dvh)] overflow-hidden rounded-3xl border-8 border-white bg-white shadow-[0_8px_0_var(--gd)]">
+          <motion.div key={view.flag} initial={{ x: 420, rotate: 12 }} animate={{ x: 0, rotate: 0 }} transition={{ type: 'spring', stiffness: 170, damping: 19 }} className="mx-auto w-full max-w-[min(24rem,45dvh)] short:max-w-[38dvh] overflow-hidden rounded-3xl border-8 border-white bg-white shadow-[0_8px_0_var(--gd)]">
             <img src={`/api/flag/${view.flag}`} alt="De vlag om te raden" className="block aspect-[4/3] w-full" />
           </motion.div>
           <div className="mt-1 h-3 overflow-hidden rounded-full" role="presentation">
@@ -31,7 +31,7 @@ export function Flags({ room, view, me, send }: BoardProps<FlagsView> & { me: st
             )}
           </div>
           <Status room={room} send={send}>{text}</Status>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-4 short:gap-3">
             {view.options.map((name, i) => {
               const good = view.answer === i, bad = view.answer !== null && !good && view.mine === i;
               const chosen = view.answer === null && view.mine === i;
@@ -45,7 +45,7 @@ export function Flags({ room, view, me, send }: BoardProps<FlagsView> & { me: st
                   animate={good ? { scale: [1, 1.08, 1] } : bad ? { x: [0, -9, 9, -5, 0] } : {}}
                   transition={{ duration: 0.4 }}
                   whileTap={{ scale: 0.95 }}
-                  className={`relative min-h-20 cursor-pointer rounded-3xl p-2 text-xl font-extrabold break-words hyphens-auto shadow-[0_6px_0_var(--gd)] transition-colors ${good ? 'bg-primary text-base-content' : bad ? 'bg-error text-white' : chosen ? 'bg-[#cfe0ff] text-base-content' : 'bg-white text-base-content'}`}
+                  className={`relative min-h-20 cursor-pointer short:min-h-16 rounded-3xl p-2 text-xl font-extrabold break-words hyphens-auto shadow-[0_6px_0_var(--gd)] transition-colors ${good ? 'bg-primary text-base-content' : bad ? 'bg-error text-white' : chosen ? 'bg-[#cfe0ff] text-base-content' : 'bg-white text-base-content'}`}
                 >
                   {good ? '✓ ' : bad ? '✕ ' : ''}{name}
                   {view.phase === 'reveal' && room.opponent && (

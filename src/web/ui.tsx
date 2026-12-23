@@ -30,9 +30,9 @@ export function Avatar({ name, size = 48 }: { name: string; size?: number }) {
 /** The two players on top of a game; the one whose turn it is lights up. */
 export function Scores({ room, me, score = room.wins, turn = null, marks }: { room: Room; me: string; score?: [number, number]; turn?: Seat | null; marks?: [ReactNode, ReactNode] }) {
   const card = (seat: Seat, name: string) => (
-    <div className={`flex min-w-0 flex-1 items-center gap-3 rounded-3xl px-4 py-3 transition-colors duration-300 ${turn === null || turn === seat ? 'bg-base-100 text-base-content' : 'bg-(--gd) text-white'}`}>
+    <div className={`flex min-w-0 flex-1 items-center gap-3 rounded-3xl px-4 py-3 max-sm:gap-2 max-sm:px-3 short:py-2 transition-colors duration-300 ${turn === null || turn === seat ? 'bg-base-100 text-base-content' : 'bg-(--gd) text-white'}`}>
       {marks?.[seat]}
-      <span className="min-w-0 flex-1 truncate text-lg font-extrabold">{name}</span>
+      <span className="min-w-0 flex-1 truncate text-lg font-extrabold max-sm:text-base">{name}</span>
       <motion.span key={score[seat]} initial={{ scale: 1.8 }} animate={{ scale: 1 }} className="font-display text-3xl font-bold">
         {score[seat]}
       </motion.span>

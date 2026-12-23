@@ -23,7 +23,7 @@ export function Oxo({ room, view, me, send }: Props) {
   const mine = view.turn === room.seat;
   return (
     <>
-      <Scores room={room} me={me} turn={view.turn} marks={[<Mark key="x" seat={0} size={30} />, <Mark key="o" seat={1} size={30} />]} />
+      <Scores room={room} me={me} turn={view.turn} marks={[<Mark key="x" seat={0} size={26} />, <Mark key="o" seat={1} size={26} />]} />
       <div className="mx-auto grid w-full max-w-[min(30rem,60dvh)] grid-cols-3 gap-3 rounded-[2.2rem] bg-(--gd) p-3">
         <AnimatePresence initial={false}>
           {view.board.map((cell, i) => (
@@ -48,7 +48,7 @@ const Disc = ({ seat }: { seat: Seat }) => (
 
 export function Vier({ room, view, me, send }: Props) {
   const mine = view.turn === room.seat;
-  const mark = (seat: Seat) => <span key={seat} className="h-8 w-8 shrink-0"><Disc seat={seat} /></span>;
+  const mark = (seat: Seat) => <span key={seat} className="h-7 w-7 shrink-0"><Disc seat={seat} /></span>;
   return (
     <>
       <Scores room={room} me={me} turn={view.turn} marks={[mark(0), mark(1)]} />

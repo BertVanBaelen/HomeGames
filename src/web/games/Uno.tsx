@@ -47,21 +47,21 @@ export function Uno({ room, view, me, send }: BoardProps<UnoView> & { me: string
   return (
     <>
       <Scores room={room} me={me} turn={view.turn} />
-      <div className="flex h-20 items-center justify-between">
+      <div className="flex h-20 items-center justify-between short:h-13">
         <span className="text-lg">{view.others === 1 ? <UnoBadge /> : `${view.others} kaarten`}</span>
-        <div role="img" aria-label={`${opponentName(room)} heeft nog ${view.others} ${view.others === 1 ? 'kaart' : 'kaarten'}`} className="flex pl-8">
+        <div role="img" aria-label={`${opponentName(room)} heeft nog ${view.others} ${view.others === 1 ? 'kaart' : 'kaarten'}`} className="flex pl-8 short:pl-5">
           <AnimatePresence initial={false}>
             {Array.from({ length: Math.min(view.others, 10) }, (_, i) => (
-              <motion.span key={i} initial={{ y: 60, scale: 0.4 }} animate={{ y: 0, scale: 1 }} exit={{ y: 60, opacity: 0 }} transition={pop} className="-ml-8 block h-19 w-13 rounded-xl border-4 border-white bg-neutral shadow-[0_3px_0_rgb(27_31_59/0.25)]" />
+              <motion.span key={i} initial={{ y: 60, scale: 0.4 }} animate={{ y: 0, scale: 1 }} exit={{ y: 60, opacity: 0 }} transition={pop} className="-ml-8 block h-19 w-13 rounded-xl border-4 short:-ml-5 short:h-12 short:w-9 short:rounded-lg border-white bg-neutral shadow-[0_3px_0_rgb(27_31_59/0.25)]" />
             ))}
           </AnimatePresence>
         </div>
       </div>
-      <div className="flex items-center justify-center gap-7 rounded-[2.4rem] bg-[#f0b411] py-7">
-        <motion.button type="button" whileTap={{ scale: 0.93 }} aria-disabled={!mine || view.drawn} onClick={() => send({ t: 'move', move: { draw: true } })} className="font-display h-38 w-26 cursor-pointer rounded-[1.4rem] border-[7px] border-white bg-neutral text-2xl font-semibold text-white shadow-[0_5px_0_#fff,0_11px_0_rgb(27_31_59/0.3)]">
+      <div className="flex items-center justify-center gap-7 rounded-[2.4rem] bg-[#f0b411] py-7 short:py-3 short:pb-5">
+        <motion.button type="button" whileTap={{ scale: 0.93 }} aria-disabled={!mine || view.drawn} onClick={() => send({ t: 'move', move: { draw: true } })} className="font-display h-38 w-26 cursor-pointer short:h-28 short:w-20 rounded-[1.4rem] border-[7px] border-white bg-neutral text-2xl font-semibold text-white shadow-[0_5px_0_#fff,0_11px_0_rgb(27_31_59/0.3)]">
           Pak
         </motion.button>
-        <div className="relative h-38 w-26">
+        <div className="relative h-38 w-26 short:h-28 short:w-20">
           <motion.div
             key={`${room.round} ${view.top.id}`}
             layoutId={`${room.round} ${view.top.id}`}
@@ -73,7 +73,7 @@ export function Uno({ room, view, me, send }: BoardProps<UnoView> & { me: string
             className="absolute inset-0 flex items-center justify-center rounded-[1.4rem] border-[7px] border-white shadow-[0_6px_0_rgb(27_31_59/0.3)]"
             style={{ background: face(view.top, view.colour) }}
           >
-            <span className="font-display flex h-[4.6rem] w-[4.6rem] items-center justify-center rounded-full bg-white text-[2.7rem] font-bold text-base-content"><Symbol value={view.top.value} /></span>
+            <span className="font-display flex h-[4.6rem] w-[4.6rem] items-center justify-center rounded-full bg-white text-[2.7rem] short:h-13 short:w-13 short:text-3xl font-bold text-base-content"><Symbol value={view.top.value} /></span>
           </motion.div>
         </div>
       </div>
@@ -90,7 +90,7 @@ export function Uno({ room, view, me, send }: BoardProps<UnoView> & { me: string
       >
         {view.drawn ? 'Die past! Leggen?' : mine ? `Speel ${view.colour}${top}` : room.opponent ? `${opponentName(room)} is aan zet` : 'De computer denkt na'}
       </Status>
-      <div className="relative mt-auto flex flex-col pt-10 pb-2">
+      <div className="relative mt-auto flex flex-col pt-10 pb-2 short:pt-7">
         {view.hand.length === 1 && !room.result && <span className="absolute top-8 right-0 z-10"><UnoBadge /></span>}
         {rows.map((row, r) => (
           <ul key={r} className="flex justify-center pr-12" style={{ marginTop: r ? '-3.6rem' : 0 }} aria-label={r ? undefined : 'Jouw kaarten'}>
@@ -137,5 +137,5 @@ export function Uno({ room, view, me, send }: BoardProps<UnoView> & { me: string
 }
 
 const UnoBadge = () => (
-  <motion.span initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: -8 }} transition={pop} className="font-display inline-block rounded-full bg-[#d92f38] px-5 py-3 text-3xl font-bold text-white">Uno!</motion.span>
+  <motion.span initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: -8 }} transition={pop} className="font-display inline-block rounded-full bg-[#d92f38] px-5 py-3 text-3xl font-bold text-white short:py-1.5 short:text-2xl">Uno!</motion.span>
 );

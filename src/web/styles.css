@@ -43,6 +43,9 @@
   --color-coral: #ff6b5e;
 }
 
+/* Phones: the address bar leaves only about 660 px on an iPhone. */
+@custom-variant short (@media (max-height: 760px));
+
 /* Each game has its own colour, the darker shade of it, and the text colour on top. */
 .game-oxo { --g: #d92f38; --gd: #9c1820; --gi: #ffffff; }
 .game-uno { --g: #ffc831; --gd: #b98500; --gi: #1b1f3b; }
