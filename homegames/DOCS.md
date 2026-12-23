@@ -31,7 +31,7 @@ Vrienden die niet op de lijst staan, kunnen even meespelen met een spelcode.
 2. Je vrienden openen de site, kiezen **Ik heb een spelcode** en vullen de code en hun naam in.
 3. Kies een spel en daarna **Samen met … (gast)**. Elk spel is voor twee; met meer gasten speel je om de beurt.
 
-De code werkt voor hoogstens 10 gasten, tot je op **Stoppen met delen** tikt, uitlogt of een uur niet met een gast gespeeld hebt. Dan zijn ook je gasten weg. Een gast speelt enkel met jou en ziet alleen jouw naam.
+De code werkt voor hoogstens 10 gasten tegelijk, tot je op **Stoppen met delen** tikt of uitlogt. Ze stopt ook als er een uur geen spel met een gast was en niemand bijkwam. Dan zijn ook je gasten weg. Een gast speelt enkel met jou en ziet alleen jouw naam.
 
 ## Goed om te weten
 

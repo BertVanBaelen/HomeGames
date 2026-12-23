@@ -73,16 +73,16 @@ Elke ingelogde speler kan gastheer zijn, met een knop in de lobby.
 
 Het delen stopt, met de code en voor alle gasten tegelijk, als
 - de gastheer op "Stoppen met delen" tikt of uitlogt;
-- de gastheer een uur niet met een gast gespeeld heeft;
+- er een uur geen spel met een gast was en er ook niemand bijkwam. De gastheer krijgt dan een melding;
 - de add-on herstart.
 
 Een gast kan ook zelf stoppen. Stopt het delen, dan stopt ook het spel met een gast. De gasten komen op het beginscherm, met "Je bezoek is voorbij. Vraag een nieuwe code om verder te spelen."
 
 ## Veiligheid
 
-- Een spelcode is 6 willekeurige cijfers en geldt zolang het delen loopt. Een gastheer heeft één code tegelijk en hoogstens 10 gasten.
+- Een spelcode is 6 willekeurige cijfers en geldt zolang het delen loopt. Een gastheer heeft één code tegelijk en hoogstens 10 gasten. Is het vol, dan maakt een gast die weg is plaats voor een nieuwe.
 - Een foute code, een code die niet meer geldt en een vol bezoek geven hetzelfde antwoord.
-- Per internetadres kun je hoogstens 10 keer per minuut een code proberen: 600 pogingen per uur op een miljoen codes. Wie toch juist raadt, ziet alleen de naam van de gastheer en kan pas spelen als die hem uitnodigt.
+- Per internetadres kun je hoogstens 10 keer per minuut een code proberen: 600 pogingen per uur op een miljoen codes. Bij IPv6 telt een hele aansluiting (/64) als één adres. Wie toch juist raadt, ziet alleen de naam van de gastheer en kan pas spelen als die hem uitnodigt.
 - De server beslist wat een gast mag: antwoorden op een uitnodiging, zetten doen, "Nog een keer" en stoppen. Al het andere wordt genegeerd, ook als iemand de berichten zelf maakt.
 - De server stuurt een gast alleen de naam van de gastheer. De spelerslijst gaat niet mee. Andere spelers en andere gasten krijgen de gast niet te zien, en kunnen die niet uitnodigen.
 - De gast krijgt dezelfde soort sessiecookie als een speler. De server houdt alleen de hash bij, in het geheugen.

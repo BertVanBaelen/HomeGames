@@ -90,12 +90,14 @@ export function Lobby({ state, notice, send, onLogout }: { state: Snapshot; noti
               <button type="button" className="btn btn-primary btn-xl justify-between border-0" onClick={() => send({ t: 'solo', game, region })}>
                 {WITH_REGION.includes(game) ? 'Alleen spelen' : 'Tegen de computer'}<span aria-hidden="true">→</span>
               </button>
-              {players.map((p) => (
-                <button key={p.id} type="button" disabled={p.status !== 'online'} onClick={() => send({ t: 'invite', game, region, to: p.id })} className="btn btn-xl justify-between border-0 bg-base-200 disabled:bg-base-200/60 disabled:text-base-content/70">
-                  <span className="min-w-0 truncate">{p.status === 'online' ? `Samen met ${p.name}` : p.name}{p.guest && ' (gast)'}</span>
-                  <span className="text-base">{STATUS[p.status]}</span>
-                </button>
-              ))}
+              <div aria-live="polite" className="flex flex-col gap-3 empty:hidden">
+                {players.map((p) => (
+                  <button key={p.id} type="button" disabled={p.status !== 'online'} onClick={() => send({ t: 'invite', game, region, to: p.id })} className="btn btn-xl justify-between border-0 bg-base-200 disabled:bg-base-200/60 disabled:text-base-content/70">
+                    <span className="min-w-0 truncate">{p.status === 'online' ? `Samen met ${p.name}` : p.name}{p.guest && ' (gast)'}</span>
+                    <span className="text-base">{STATUS[p.status]}</span>
+                  </button>
+                ))}
+              </div>
               {players.length === 0 && <p className="py-2">Er zijn nog geen andere spelers. Zodra iemand zich aanmeldt, zie je die hier.</p>}
             </>
           )

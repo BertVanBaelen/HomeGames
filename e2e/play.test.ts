@@ -202,7 +202,7 @@ describe.concurrent('at the same time', () => {
 
   test('friends come in with a code and play one after the other', async ({ expect }) => {
     const pia = await signUp('Pia');
-    await pia.page.evaluate(() => Object.defineProperty(navigator, 'share', { value: async ({ text }: ShareData) => void ((window as any).shared = text) }));
+    await pia.page.evaluate(() => Object.defineProperty(navigator, 'share', { configurable: true, value: async ({ text }: ShareData) => void ((window as any).shared = text) }));
     await button(pia.page, 'Delen met gasten').click();
     await button(pia.page, 'Deel link en code').click();
     const shared: string = await pia.page.evaluate(() => (window as any).shared);
@@ -222,8 +222,16 @@ describe.concurrent('at the same time', () => {
     await tim.page.getByText('Die code klopt niet').waitFor();
     await tim.page.waitForTimeout(300);
     await shot(tim.page, 'guest-code-phone');
+    // A device that refuses to share copies the text instead.
+    await pia.page.evaluate(() => {
+      Object.defineProperty(navigator, 'share', { value: () => Promise.reject(new DOMException('', 'NotAllowedError')) });
+      Object.defineProperty(navigator.clipboard, 'writeText', { value: async (text: string) => void ((window as any).copied = text) });
+    });
+    await button(pia.page, 'Deel link en code').click();
+    await pia.page.getByText('Gekopieerd.').waitFor();
+    expect(await pia.page.evaluate(() => (window as any).copied)).toBe(shared);
     await enter(tim, spaced);
-    await tim.page.getByText('Pia kiest een spel').waitFor();
+    await tim.page.getByRole('heading', { name: 'Pia kiest een spel' }).waitFor();
     await fits(tim.page);
     await pia.page.getByRole('listitem').filter({ hasText: 'Tim' }).getByText('Online').waitFor();
     await pia.page.waitForTimeout(400);

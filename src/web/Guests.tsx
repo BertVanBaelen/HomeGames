@@ -9,22 +9,27 @@ const spaced = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`;
 /** The button in the lobby to let friends in, and the code with everyone who used it. */
 export function Share({ state: { code, players, invite }, send }: { state: Snapshot; send: Send }) {
   const [open, setOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
+  /** How sharing went, when the device has no screen for it. */
+  const [outcome, setOutcome] = useState('');
   const guests = players.filter((p) => p.guest);
   const invited = invite !== null;
   useEffect(() => {
-    if (invited) setOpen(false);
-  }, [invited]);
+    if (invited || code === null) setOpen(false);
+  }, [invited, code]);
   const show = () => {
-    setCopied(false);
+    setOutcome('');
     setOpen(true);
     send({ t: 'share' });
   };
   const pass = async () => {
     const text = `Speel je mee? Ga naar ${location.origin} en vul spelcode ${code} in.`;
-    // Closing the share screen of the device is no problem.
-    if (navigator.share) await navigator.share({ text }).catch(() => {});
-    else await navigator.clipboard.writeText(text).then(() => setCopied(true), () => {});
+    try {
+      if (navigator.share) return await navigator.share({ text });
+    } catch (err) {
+      // The player closed the share screen.
+      if ((err as Error).name === 'AbortError') return;
+    }
+    setOutcome(await navigator.clipboard.writeText(text).then(() => 'Gekopieerd. Plak het in een bericht.', () => 'Delen lukt hier niet. Stuur het adres en de code zelf door.'));
   };
   return (
     <>
@@ -38,7 +43,7 @@ export function Share({ state: { code, players, invite }, send }: { state: Snaps
             <p>Laat ze naar <strong className="break-all">{location.host}</strong> gaan en deze spelcode invullen:</p>
             <p className="font-display rounded-3xl bg-base-200 py-4 text-center text-5xl font-bold">{spaced(code)}</p>
             <button type="button" className="btn btn-primary push btn-xl border-0" onClick={pass}>Deel link en code</button>
-            <p role="status" className="text-center empty:hidden">{copied && 'Gekopieerd. Plak het in een bericht.'}</p>
+            <p role="status" className="text-center empty:hidden">{outcome}</p>
             <ul aria-live="polite" className="flex flex-col gap-2 py-2">
               {guests.map((g) => (
                 <motion.li key={g.id} initial={{ x: -30, opacity: 0 }} animate={{ x: 0, opacity: 1 }} className="flex items-center gap-3 text-lg">
@@ -49,7 +54,7 @@ export function Share({ state: { code, players, invite }, send }: { state: Snaps
               ))}
               {guests.length === 0 && <li>Er is nog niemand. Je mag deze site gerust even verlaten om de code door te sturen.</li>}
             </ul>
-            <button type="button" className="btn btn-lg bg-base-100" onClick={() => { send({ t: 'unshare' }); setOpen(false); }}>Stoppen met delen</button>
+            <button type="button" className="btn btn-lg bg-base-100" onClick={() => send({ t: 'unshare' })}>Stoppen met delen</button>
           </>
         )}
       </Modal>
@@ -69,7 +74,7 @@ export function Visit({ state, host, send, onStop }: { state: Snapshot; host: No
       </header>
       <div className="m-auto flex flex-col items-center gap-6 text-center">
         <motion.span animate={{ scale: [1, 1.12, 1] }} transition={{ repeat: Infinity, duration: 1.1 }}><Avatar name={host.name} size={120} /></motion.span>
-        <h1 role="status" className="text-4xl font-semibold">{host.name} {WAIT[host.status]}</h1>
+        <div role="status"><h1 className="text-4xl font-semibold">{host.name} {WAIT[host.status]}</h1></div>
       </div>
       <Invited invite={state.invite} send={send} />
     </main>

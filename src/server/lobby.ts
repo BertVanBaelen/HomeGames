@@ -82,12 +82,19 @@ export class Lobby {
     this.#syncAll();
   }
 
-  /** Lets a guest in, or returns null when nobody shares this code or the host has enough guests. */
+  /** Lets a guest in, or returns null when nobody shares this code or the host has enough guests. Someone who is away makes room. */
   join(code: string, name: string, session: string): Person | null {
     const host = [...this.#visits].find(([, visit]) => visit.code === code)?.[0];
-    if (!host || this.#guestsOf(host).length >= MAX_GUESTS) return null;
+    if (!host) return null;
+    const guests = this.#guestsOf(host);
+    if (guests.length >= MAX_GUESTS) {
+      const away = guests.find((g) => !this.#online.has(g.id) && !this.#rooms.has(g.id));
+      if (!away) return null;
+      this.#remove(away.id);
+    }
     const guest = { id: randomUUID(), name, host, session };
     this.#guests.set(guest.id, guest);
+    if (!this.#guestIn(this.#rooms.get(host))) this.#rest(host);
     this.#notice(host, `${name} is er`, true);
     this.#sync([host]);
     return guest;
@@ -156,6 +163,8 @@ export class Lobby {
   #person = (id: string): Person | undefined => this.#guests.get(id) ?? this.#players().find((p) => p.id === id);
   #name = (id: string) => this.#person(id)?.name ?? 'Iemand';
   #guestsOf = (host: string) => [...this.#guests.values()].filter((g) => g.host === host);
+  /** A guest never starts a game, so always has the second seat. */
+  #guestIn = (room?: Room) => this.#guests.get(room?.seats[1] ?? '');
   /** Everyone this person can see and invite. */
   #around = (id: string): Person[] => (this.#guests.has(id) ? [] : [...this.#guestsOf(id), ...this.#players().filter((p) => p.id !== id)]);
   #status = (id: string): Presence => (!this.#online.has(id) ? 'offline' : this.#rooms.has(id) ? 'playing' : 'online');
@@ -178,7 +187,12 @@ export class Lobby {
   /** Starts the time a visit lasts without a game with a guest. */
   #rest(host: string) {
     const visit = this.#visits.get(host);
-    if (visit) visit.timeout = setTimeout(() => this.#endVisit(host), VISIT_MS);
+    if (!visit) return;
+    clearTimeout(visit.timeout);
+    visit.timeout = setTimeout(() => {
+      this.#endVisit(host);
+      this.#notice(host, 'Het delen met gasten is gestopt', true);
+    }, VISIT_MS);
   }
 
   #endVisit(host: string) {
@@ -229,7 +243,7 @@ export class Lobby {
   #open(game: GameId, region: string | null, seats: Room['seats']) {
     const room: Room = { id: randomUUID(), game, region, seats, state: this.#start(game, region, 0, seats[1] === null), round: 1, wins: [0, 0], again: [false, false], clock: null, away: new Map() };
     for (const id of seats) if (id) this.#rooms.set(id, room);
-    const guest = this.#guests.get(seats[1] ?? '');
+    const guest = this.#guestIn(room);
     if (guest) clearTimeout(this.#visits.get(guest.host)?.timeout);
     this.#wind(room);
     this.#syncAll();
@@ -238,7 +252,7 @@ export class Lobby {
   #close(room: Room, by: string, why: string) {
     clearTimeout(room.clock?.timeout);
     for (const timeout of room.away.values()) clearTimeout(timeout);
-    const guest = this.#guests.get(room.seats[1] ?? '');
+    const guest = this.#guestIn(room);
     if (guest) this.#rest(guest.host);
     for (const id of room.seats) {
       if (!id) continue;

@@ -238,6 +238,12 @@ describe('guests', () => {
     expect(notices('n')).toEqual(['Tim is er', 'Jan is er']);
     expect(last('n').players).toMatchObject([{ id: tim, name: 'Tim', status: 'online', guest: true }, { id: jan, guest: true }, { id: 's', guest: false }, { id: 'l', guest: false }]);
     expect(lobby.guest('hash-Tim')).toMatchObject({ id: tim, name: 'Tim' });
+    // Another round needs both, as always.
+    play(tim);
+    [['n', 0], [tim, 3], ['n', 1], [tim, 4], ['n', 2]].forEach(([id, move]) => lobby.handle(id as string, { t: 'move', move }));
+    for (const id of [tim, 'n']) lobby.handle(id, { t: 'again' });
+    expect(room(tim)).toMatchObject({ round: 2, result: null });
+    lobby.handle('n', { t: 'leave' });
     for (const [guest, name, game, leaver] of [[tim, 'Tim', 'oxo', 'n'], [tim, 'Tim', 'vier', tim], [jan, 'Jan', 'vlaggen', jan]]) {
       play(guest, game);
       expect([room('n'), room(guest)]).toMatchObject([{ game, opponent: { name } }, { game, opponent: { name: 'Noor' } }]);
@@ -268,11 +274,16 @@ describe('guests', () => {
     for (const id of ['n', 's', tim, jan]) expect(last(id).invite).toBeNull();
     expect(notices(tim)).toEqual([]);
   });
-  test('a wrong or stopped code and an eleventh guest get no further', () => {
+  test('a wrong or stopped code and an eleventh guest get no further, unless someone is away', () => {
     const code = share();
     expect([lobby.join(code === '000000' ? '111111' : '000000', 'Tim', 'x'), lobby.join('', 'Tim', 'x')]).toEqual([null, null]);
-    for (let i = 0; i < 10; i++) expect(lobby.join(code, `Gast ${i}`, `${i}`)).not.toBeNull();
-    expect(lobby.join(code, 'Gast 11', '11')).toBeNull();
+    const ten = Array.from({ length: 10 }, (_, i) => join(`Gast ${i}`));
+    expect(lobby.join(code, 'Tim', 'x')).toBeNull();
+    // Someone who came in twice, or left without a word, makes room.
+    lobby.disconnect(ten[3]);
+    join('Tim');
+    expect(last('n').players.filter((p) => p.guest).map((p) => p.name)).toEqual([0, 1, 2, 4, 5, 6, 7, 8, 9].map((i) => `Gast ${i}`).concat('Tim'));
+    expect(lobby.guest('hash-Gast 3')).toBeUndefined();
     lobby.handle('n', { t: 'unshare' });
     expect([last('n').code, last('n').players.some((p) => p.guest), lobby.join(code, 'Tim', 'x')]).toEqual([null, false, null]);
   });
@@ -291,8 +302,33 @@ describe('guests', () => {
     vi.advanceTimersByTime(HOUR / 2 - 1);
     expect(last('n').code).not.toBeNull();
     vi.advanceTimersByTime(1);
-    expect(last('n').code).toBeNull();
+    expect([last('n').code, notices('n').at(-1)]).toEqual([null, 'Het delen met gasten is gestopt']);
     gone(tim, 'Tim');
+  });
+  test('the hour starts again when someone comes in, and when sharing starts again', () => {
+    share();
+    vi.advanceTimersByTime(HOUR - 1);
+    join('Tim');
+    vi.advanceTimersByTime(HOUR - 1);
+    expect(last('n').code).not.toBeNull();
+    lobby.handle('n', { t: 'unshare' });
+    share();
+    vi.advanceTimersByTime(HOUR - 1);
+    expect(last('n').code).not.toBeNull();
+    // Coming in during a game does not start it.
+    play(join('Jan'));
+    join('Eva');
+    vi.advanceTimersByTime(2 * HOUR);
+    expect(last('n').code).not.toBeNull();
+  });
+  test('an invite that is still open ends with the visit', () => {
+    share();
+    const tim = join('Tim');
+    lobby.handle('n', { t: 'invite', game: 'oxo', to: tim });
+    lobby.handle('n', { t: 'unshare' });
+    expect(last('n').invite).toBeNull();
+    vi.advanceTimersByTime(60_000);
+    expect(notices('n')).toEqual(['Tim is er']);
   });
   test.each([['stops sharing', () => lobby.handle('n', { t: 'unshare' })], ['logs out', () => lobby.signOut('n')]])('everything ends when the host %s, also in the middle of a game', (_, stop) => {
     share();
@@ -303,7 +339,7 @@ describe('guests', () => {
     gone(tim, 'Tim');
     gone(jan, 'Jan');
     // Their connection is still open for a moment.
-    for (const msg of [{ t: 'solo', game: 'oxo' }, { t: 'share' }, { t: 'invite', game: 'oxo', to: 's' }]) lobby.handle(tim, msg);
+    for (const msg of [{ t: 'invite', game: 'oxo', to: 's' }, { t: 'share' }, { t: 'solo', game: 'oxo' }]) lobby.handle(tim, msg);
     lobby.disconnect(tim);
     expect([inbox[tim].at(-1), last('s').invite]).toEqual([{ t: 'bye' }, null]);
   });

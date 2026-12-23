@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
-import rateLimit from '@fastify/rate-limit';
+import rateLimit, { normalizeIP } from '@fastify/rate-limit';
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse } from '@simplewebauthn/server';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Db, Player } from './db.ts';
@@ -59,7 +59,8 @@ export async function auth(app: FastifyInstance, { db, emails, sendCode, lobby }
   const sends = new Expiring<number[]>();
 
   // A whole family shares one address, so this only stops floods. Codes have their own, stricter limits.
-  await app.register(rateLimit, { max: 60, timeWindow: MINUTE, keyGenerator: (req) => String(req.headers['cf-connecting-ip'] ?? req.ip) });
+  // One IPv6 connection has countless addresses; `normalizeIP` keeps only the part they share.
+  await app.register(rateLimit, { max: 60, timeWindow: MINUTE, keyGenerator: (req) => normalizeIP(String(req.headers['cf-connecting-ip'] ?? req.ip)) });
 
   const refuse = (reply: FastifyReply, status: number, error: string) => reply.code(status).send({ error });
   const signIn = (reply: FastifyReply, player: Player) => {

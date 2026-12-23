@@ -11,7 +11,7 @@ beforeAll(async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
   const db = openDb(':memory:', ['sam@example.com']);
   db.addPlayer({ id: 's', email: 'sam@example.com', name: 'Sam' });
-  db.addSession(createHash('sha256').update('secret').digest('hex'), 's', Date.now() + 1e6);
+  for (const value of ['secret', 'host']) db.addSession(createHash('sha256').update(value).digest('hex'), 's', Date.now() + 1e6);
   app = await buildApp({ db, emails: ['sam@example.com'], sendCode: null });
   await app.listen({ port: 0 });
   origin = `http://localhost:${(app.server.address() as AddressInfo).port}`;
@@ -70,7 +70,7 @@ test('a guest comes in with a code, only ten tries a minute, and hears why it is
   const enter = (code: string, name: string, ip: string) => fetch(`${origin}/api/guest`, { method: 'POST', headers: { origin, 'content-type': 'application/json', 'cf-connecting-ip': ip }, body: JSON.stringify({ code, name }) });
   const session = async (cookie: string) => (await fetch(`${origin}/api/session`, { headers: { cookie } })).json();
   const listen = (ws: WebSocket) => { const seen: any[] = []; ws.on('message', (d) => seen.push(JSON.parse(String(d)))); return seen; };
-  const host = open({ origin, cookie }), seen = listen(host);
+  const mine = '__Host-hg_session=host', host = open({ origin, cookie: mine }), seen = listen(host);
   await new Promise((r) => host.on('open', r));
   host.send('{"t":"share"}');
   const code: string = await until(() => seen.findLast((m) => m.t === 'state')?.code);
@@ -80,6 +80,10 @@ test('a guest comes in with a code, only ten tries a minute, and hears why it is
   for (const name of ['', '  ', 'x'.repeat(21)]) expect(await (await enter(code, name, '203.0.113.1')).json()).toEqual({ error: 'name' });
   for (let i = 0; i < 6; i++) expect((await enter('x', 'Tim', '203.0.113.1')).status).toBe(400);
   expect((await enter(code, 'Tim', '203.0.113.1')).status).toBe(429);
+  // One IPv6 connection has countless addresses that start the same.
+  const tries = await Promise.all(Array.from({ length: 11 }, (_, i) => enter('x', 'Tim', i % 2 ? `2001:db8::${i}` : `2001:0DB8:0:0:${i}::1`)));
+  expect(tries.map((r) => r.status).sort()).toEqual([...Array(10).fill(400), 429]);
+  expect((await enter('x', 'Tim', '2001:db8:0:1::1')).status).toBe(400);
 
   const come = async (name: string) => {
     const res = await enter(code, name, '203.0.113.2'), set = res.headers.get('set-cookie')!;
@@ -94,7 +98,7 @@ test('a guest comes in with a code, only ten tries a minute, and hears why it is
 
   expect((await fetch(`${origin}/api/logout`, { method: 'POST', headers: { origin, cookie: jan, 'content-type': 'application/json' }, body: '{}' })).headers.get('set-cookie')).toMatch(/^__Host-hg_session=;/);
   await until(() => !JSON.stringify(seen.findLast((m) => m.t === 'state').players).includes('Jan'));
-  host.send('{"t":"unshare"}');
+  expect((await fetch(`${origin}/api/logout`, { method: 'POST', headers: { origin, cookie: mine, 'content-type': 'application/json' }, body: '{}' })).status).toBe(204);
   await until(() => heard.at(-1).t === 'bye');
   expect(await session(tim)).toMatchObject({ player: null, ended: true });
   expect(await refused(open({ origin, cookie: tim }))).toBe(401);
