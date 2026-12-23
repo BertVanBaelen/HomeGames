@@ -16,13 +16,17 @@ export default function Map({ room, view, me, send }: BoardProps<MapView> & { me
     <Quiz room={room} view={view} me={me} send={send} what="landen">
       <div className="font-display text-center">
         <p className="text-lg">{answer ? result : 'Waar ligt dit land?'}</p>
-        <h2 className="text-3xl leading-tight font-semibold">{view.name}</h2>
+        <h2 className="text-3xl leading-tight font-semibold short:text-2xl">{view.name}</h2>
       </div>
       <TimeBar room={room} view={view} />
       <WorldMap codes={room.region ? REGIONS[room.region] : CODES} turn={`${room.round} ${view.number}`} chosen={mine ?? chosen} answer={answer} theirs={theirs} onChoose={asking ? setChosen : null} />
       <div className="flex min-h-16 flex-col items-center justify-center">
         {asking ? (
-          <button type="button" disabled={!chosen} className="btn btn-primary push btn-xl w-full max-w-sm border-0 disabled:bg-(--gd) disabled:text-white disabled:[--shade:transparent]" onClick={() => send({ t: 'move', move: { at: view.number - 1, pick: chosen } })}>
+          <button type="button" disabled={!chosen} className="btn btn-primary push btn-xl w-full max-w-sm border-0 disabled:bg-(--gd) disabled:text-white disabled:[--shade:transparent]" onClick={(e) => {
+            send({ t: 'move', move: { at: view.number - 1, pick: chosen } });
+            // This button goes away, so someone with a keyboard (detail 0) continues on the map.
+            if (e.detail === 0) document.querySelector<SVGSVGElement>('svg[role=application]')!.focus();
+          }}>
             {chosen ? 'Dit is het' : 'Tik op de kaart'}
           </button>
         ) : (

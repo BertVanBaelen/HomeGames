@@ -19,7 +19,9 @@ const middle = ([x0, y0, x1, y1]: Box) => [(x0 + x1) / 2, (y0 + y1) / 2] as cons
 const size = ([x0, y0, x1, y1]: Box) => Math.max(x1 - x0, y1 - y0);
 /** Countries that are hard to see or hit also get a dot, until you have zoomed in far enough. */
 const SMALL = CODES.filter((code) => size(COUNTRIES[code].box) < 60).map((code) => ({ code, size: size(COUNTRIES[code].box), at: middle(COUNTRIES[code].box) }));
-const dotRadius = (k: number) => Math.min(6, 2 + k * 30);
+/** Small until you zoom in, or they would cover Belgium and Switzerland. */
+const dotRadius = (k: number) => Math.min(6, 2 + k * 6);
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function WorldMap({ codes, turn, chosen, answer, theirs, onChoose }: {
   codes: readonly string[];
@@ -45,7 +47,7 @@ export function WorldMap({ codes, turn, chosen, answer, theirs, onChoose }: {
         el.setAttribute('r', String((el.dataset.ring ? Math.max(16, wide / 2 + 8) : wide > 16 ? 0 : dotRadius(k)) / k));
       }
     };
-    return zoom<SVGSVGElement, unknown>().extent(() => [[0, 0], [svg.current!.clientWidth, svg.current!.clientHeight]]).translateExtent(EXTENT).clickDistance(6).on('zoom', draw);
+    return zoom<SVGSVGElement, unknown>().extent(function () { return [[0, 0], [this.clientWidth, this.clientHeight]]; }).translateExtent(EXTENT).clickDistance(6).on('zoom', draw);
   }, []);
 
   /** Shows a part of the map, as large as it fits. */
@@ -53,8 +55,7 @@ export function WorldMap({ codes, turn, chosen, answer, theirs, onChoose }: {
     const { clientWidth: w, clientHeight: h } = svg.current!;
     const k = Math.min(closest, (0.88 * w) / Math.max(1, box[2] - box[0]), (0.88 * h) / Math.max(1, box[3] - box[1]));
     const [x, y] = middle(box), to = zoomIdentity.translate(w / 2, h / 2).scale(k).translate(-x, -y);
-    const calm = !animate || matchMedia('(prefers-reduced-motion: reduce)').matches;
-    select(svg.current!).transition().duration(calm ? 0 : 700).call(zoomer.transform, to);
+    select(svg.current!).transition().duration(animate && !calm() ? 700 : 0).call(zoomer.transform, to);
   };
   const region = useMemo(() => around(codes.map((c) => (c === 'ru' && codes.length < CODES.length ? RUSSIA_IN_EUROPE : COUNTRIES[c].box))), [codes]);
 
@@ -63,33 +64,40 @@ export function WorldMap({ codes, turn, chosen, answer, theirs, onChoose }: {
     const fit = () => zoomer.scaleExtent([Math.min(el.clientWidth / 10_000, el.clientHeight / 6250), DEEPEST]);
     fit();
     select(el).call(zoomer);
-    const resized = new ResizeObserver(fit);
+    let width = el.clientWidth;
+    const resized = new ResizeObserver(() => {
+      fit();
+      // Only when the phone is turned: not when its address bar comes or goes, or when the map leaves the page (0 wide).
+      if (!el.clientWidth || el.clientWidth === width) return;
+      width = el.clientWidth;
+      show(region, DEEPEST, false);
+    });
     resized.observe(el);
     return () => {
       resized.disconnect();
-      select(el).on('.zoom', null);
+      select(el).interrupt().on('.zoom', null);
     };
-  }, [zoomer]);
+  }, [zoomer, region]);
   const first = useRef(true);
   useEffect(() => {
     show(region, DEEPEST, !first.current);
     first.current = false;
   }, [turn, region]);
   useEffect(() => {
-    if (answer) show(around([answer, chosen ?? answer].map((c) => COUNTRIES[c].box)), 0.3, true);
+    if (answer) show(around([answer, chosen ?? answer, theirs ?? answer].map((c) => COUNTRIES[c].box)), 0.3, true);
   }, [answer]);
 
-  /** The country at a point on screen. Dots and islands are small, so close to one counts too. */
+  /** The country at a point on screen. Dots and islands are small, so a tap in the sea close to one counts too. */
   const choose = (x: number, y: number) => {
     const t = zoomTransform(svg.current!), corner = svg.current!.getBoundingClientRect();
     const near = dots.filter((c) => c.size * t.k <= 16)
       .map((c) => ({ code: c.code, far: Math.hypot(t.applyX(c.at[0]) - x, t.applyY(c.at[1]) - y) }))
       .sort((a, b) => a.far - b.far)[0];
     const under = (document.elementFromPoint(corner.left + x, corner.top + y) as SVGElement | null)?.dataset.code;
-    const code = near?.far <= dotRadius(t.k) + 5 ? near.code : under && inPlay.has(under) ? under : near?.far <= 24 ? near.code : null;
+    const code = near?.far <= dotRadius(t.k) ? near.code : under && inPlay.has(under) ? under : near?.far <= 24 ? near.code : null;
     if (code) onChoose?.(code);
   };
-  const by = (factor: number) => select(svg.current!).transition().duration(200).call(zoomer.scaleBy, factor);
+  const by = (factor: number) => select(svg.current!).transition().duration(calm() ? 0 : 200).call(zoomer.scaleBy, factor);
   const keys = (e: KeyboardEvent) => {
     const step = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] }[e.key];
     const el = svg.current!, { k } = zoomTransform(el);
@@ -104,7 +112,7 @@ export function WorldMap({ codes, turn, chosen, answer, theirs, onChoose }: {
   const fill = (code: string) =>
     code === answer ? 'fill-[#0f7a50]' : answer && code === chosen ? 'fill-[#d92f38]' : answer && code === theirs ? 'fill-[#ff9a90]' : code === chosen ? 'fill-(--g)' : inPlay.has(code) ? 'fill-[#fff6dc]' : 'fill-[#d3dbec]';
   return (
-    <div className="relative min-h-64 flex-1 overflow-hidden rounded-[1.8rem] border-4 border-white bg-[#a9d3f5]">
+    <div className="relative min-h-64 flex-1 short:min-h-40 overflow-hidden rounded-[1.8rem] border-4 border-white bg-[#a9d3f5]">
       <svg
         ref={svg}
         tabIndex={0}
@@ -120,7 +128,7 @@ export function WorldMap({ codes, turn, chosen, answer, theirs, onChoose }: {
         <g ref={drawing} className="stroke-[#59648c] [&_*]:[vector-effect:non-scaling-stroke]" strokeWidth="0.7" strokeLinejoin="round">
           <path d={world.rest} className="fill-[#d3dbec]" />
           {CODES.map((code) => <path key={code} data-code={code} data-chosen={code === chosen || undefined} d={COUNTRIES[code].d} className={`${fill(code)} transition-colors`} />)}
-          {dots.map(({ code, size, at }) => <circle key={code} data-code={code} data-chosen={code === chosen || undefined} data-size={size} cx={at[0]} cy={at[1]} r="0" className={fill(code)} strokeWidth="1.5" />)}
+          {dots.map(({ code, size, at }) => <circle key={code} data-code={code} data-chosen={code === chosen || undefined} data-size={size} cx={at[0]} cy={at[1]} r="0" className={`${fill(code)} ${code === chosen && !answer ? 'stroke-(--g)' : ''}`} strokeWidth={code === chosen && !answer ? 6 : 1.5} />)}
           {answer && <circle key={`${turn} ring`} data-ring="1" data-size={size(COUNTRIES[answer].box)} cx={middle(COUNTRIES[answer].box)[0]} cy={middle(COUNTRIES[answer].box)[1]} r="0" className="pointer-events-none fill-none stroke-[#0f7a50] motion-safe:animate-pulse" strokeWidth="5" />}
         </g>
       </svg>

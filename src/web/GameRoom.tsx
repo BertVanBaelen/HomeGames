@@ -8,7 +8,15 @@ import type { Send } from './server.ts';
 import { Avatar, type BoardProps, type Room } from './ui.tsx';
 
 // The world map is large, so it only comes along when someone plays with it.
-const Map = lazy(() => import('./games/Map.tsx'));
+const Map = lazy<ComponentType<any>>(() => import('./games/Map.tsx').catch(() => ({ default: NoMap })));
+
+/** No connection for a moment, or the add-on was updated while this page was open and the file is gone. */
+const NoMap = () => (
+  <div role="alert" className="m-auto text-center text-xl">
+    <p className="mb-4">De kaart kon niet laden.</p>
+    <button type="button" className="btn btn-primary push btn-xl border-0" onClick={() => location.reload()}>Opnieuw proberen</button>
+  </div>
+);
 
 const BOARDS: Record<GameId, ComponentType<BoardProps<any> & { me: string }>> = { oxo: Oxo, uno: Uno, vier: Vier, vlaggen: Flags, landen: Map };
 

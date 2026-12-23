@@ -273,17 +273,20 @@ describe.concurrent('at the same time', () => {
     const questions = ['be', 'mt', 'lu'].map((answer) => ({ answer }));
     vi.spyOn(games.landen, 'start').mockReturnValueOnce({ ...deal, questions });
     await together('Landen raden', jef, mila, 'Europa');
-    /** Taps where a player sees the country. */
-    const tap = async ({ page }: Player, code: string) => {
-      const at = await page.evaluate(({ code, box: [x0, y0, x1, y1] }) => {
+    /** Taps where a player sees the country, if asked right beside another one. */
+    const tap = async ({ page }: Player, code: string, beside?: string) => {
+      const at = await page.evaluate(({ code, beside, box: [x0, y0, x1, y1] }) => {
+        const dot = beside && document.querySelector(`circle[data-code=${beside}]`)!.getBoundingClientRect();
+        const far = (p: { x: number; y: number }) => (dot ? Math.hypot(p.x - dot.x - dot.width / 2, p.y - dot.y - dot.height / 2) : 0);
+        const seen: { x: number; y: number }[] = [];
         const toScreen = document.querySelector<SVGGElement>('svg[role=application] > g')!.getScreenCTM()!;
         for (let i = 10; i < 30; i++) for (let j = 10; j < 30; j++) {
           // Starts in the middle of the country and wraps around.
           const p = new DOMPoint(x0 + ((x1 - x0) * (i % 20)) / 20, y0 + ((y1 - y0) * (j % 20)) / 20).matrixTransform(toScreen);
-          if ((document.elementFromPoint(p.x, p.y) as SVGElement | null)?.dataset.code === code) return { x: p.x, y: p.y };
+          if ((document.elementFromPoint(p.x, p.y) as SVGElement | null)?.dataset.code === code) seen.push({ x: p.x, y: p.y });
         }
-        return null;
-      }, { code, box: (world.countries as unknown as Record<string, { box: number[] }>)[code].box });
+        return seen.sort((a, b) => far(a) - far(b))[0] ?? null;
+      }, { code, beside, box: (world.countries as unknown as Record<string, { box: number[] }>)[code].box });
       expect(at, `${code} is on screen`).not.toBeNull();
       await page.mouse.click(at!.x, at!.y);
       await page.locator(`[data-code=${code}][data-chosen]`).first().waitFor();
@@ -292,6 +295,15 @@ describe.concurrent('at the same time', () => {
     await mila.page.waitForTimeout(1700);
     await shot(mila.page, 'map-phone');
     await fits(mila.page);
+    // Turning the phone keeps Europe in the middle, and a small phone shows everything too.
+    const centre = () => drawing.evaluate((g: SVGGElement) => new DOMPoint(g.ownerSVGElement!.clientWidth / 2, g.ownerSVGElement!.clientHeight / 2).matrixTransform(g.getCTM()!.inverse()).x);
+    const middle = await centre();
+    for (const [width, height] of [[664, 390], [375, 553], [390, 664]]) {
+      await mila.page.setViewportSize({ width, height });
+      await mila.page.waitForTimeout(300);
+      expect(Math.abs((await centre()) - middle)).toBeLessThan(5);
+      if (width < height) await fits(mila.page);
+    }
     for (const [i, { answer }] of questions.entries()) {
       for (const p of [mila, jef]) {
         await p.page.getByRole('heading', { name: countryName(answer) }).waitFor();
@@ -305,7 +317,7 @@ describe.concurrent('at the same time', () => {
           await tap(p, 'nl');
         }
         // Jef always points at France.
-        await tap(p, p === mila ? answer : 'fr');
+        await tap(p, p === mila ? answer : 'fr', p === mila && answer === 'be' ? 'lu' : undefined);
         if (i === 0) await p.page.waitForTimeout(300);
         if (i === 0) await shot(p.page, p === mila ? 'map-chosen-phone' : 'map-chosen-desktop');
         await button(p.page, 'Dit is het').click();
@@ -331,8 +343,17 @@ describe.concurrent('at the same time', () => {
     await shot(jef.page, 'map-world-desktop');
     const name = await jef.page.getByRole('heading', { level: 2 }).textContent();
     expect(CODES.map(countryName)).toContain(name);
-    await button(jef.page, 'Dit is het').click();
+    await button(jef.page, 'Dit is het').press('Enter');
     await jef.page.getByText(/^(Juist!|Jij koos .+)$/).waitFor();
+    expect(await map.evaluate((el) => el === document.activeElement)).toBe(true);
+
+    // The file with the map does not arrive.
+    await jef.page.route('**/Map-*.js', (r) => r.fulfill({ contentType: 'text/javascript', body: 'throw 1' }));
+    await jef.page.reload();
+    await jef.page.getByText('De kaart kon niet laden.').waitFor();
+    await jef.page.unroute('**/Map-*.js');
+    await button(jef.page, 'Opnieuw proberen').click();
+    await map.waitFor();
   }, 90_000);
 
   test('a round of flags', async () => {

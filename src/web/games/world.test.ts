@@ -20,3 +20,10 @@ test('every country is on the map, at a sensible place', () => {
   expect(countries.fr.box[2] - countries.fr.box[0]).toBeLessThan(500);
   expect(countries.us.box[2] - countries.us.box[0]).toBeLessThan(1800);
 });
+
+test('borders are those of the United Nations, not of who is in control', () => {
+  const y = (north: number) => (-10_000 / (2 * Math.PI)) * Math.log(Math.tan(Math.PI / 4 + (north * Math.PI) / 360));
+  // Crimea is in Ukraine, and Morocco ends where Western Sahara begins.
+  expect(countries.ua.box[3]).toBeGreaterThan(y(44.6));
+  expect(countries.ma.box[3]).toBeLessThan(y(27.6));
+});

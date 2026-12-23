@@ -16,8 +16,8 @@ const TABLE: Record<string, Record<string, string>> = {
   },
   Afrika: {
     'Noord- en West-Afrika': 'bf bj ci cv dz eg gh gm gn gw lr ly ma ml mr ne ng sd sl sn tg tn',
-    'Midden- en Zuidelijk Afrika': 'ao bw cd cf cg cm ga gq ls na st sz td za',
-    'Oost-Afrika': 'bi dj er et ke km mg mu mw mz rw sc so ss tz ug zm zw',
+    'Midden- en Zuidelijk Afrika': 'ao bw cd cf cg cm ga gq ls mw mz na st sz td za zm zw',
+    'Oost-Afrika': 'bi dj er et ke km mg mu rw sc so ss tz ug',
   },
   'Noord-Amerika': {
     '': 'ca us',

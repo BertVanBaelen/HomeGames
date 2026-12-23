@@ -96,7 +96,7 @@ De add-on krijgt een `watchdog` op `/healthz` en ondersteunt `amd64` en `aarch64
 
 ## Lobby en samen spelen
 
-- De lobby toont de vier spellen. Tik op een spel en kies: alleen spelen, of samen met iemand die online is. De lijst toont alle andere spelers met een passkey: *Online*, *Speelt* of *Niet online*.
+- De lobby toont de vijf spellen. Tik op een spel en kies: alleen spelen, of samen met iemand die online is. De lijst toont alle andere spelers met een passkey: *Online*, *Speelt* of *Niet online*.
 - De ander krijgt een uitnodiging met "Speel mee" en "Nu niet". Bij "Speel mee" start het spel vanzelf, na een korte animatie met beide spelers. Een uitnodiging vervalt na 60 seconden of als een van beiden weggaat.
 - Een speler heeft hoogstens één uitnodiging (verstuurd of ontvangen) en één spel tegelijk. Wie bezet is, kan niet uitgenodigd worden.
 - Dezelfde speler op twee toestellen ziet op beide hetzelfde spel.
@@ -138,16 +138,17 @@ Voor elk spel bepaalt de server alles: het begin, de geldige zetten, de uitslag,
 
 - Je tikt een land aan en bevestigt met "Dit is het". Tot dan kun je van gedacht veranderen, in- en uitzoomen en slepen.
 - Een land is juist of fout; in de buurt telt niet. Daarna kleurt het juiste land groen, zoomt de kaart ernaartoe en zie je welk land jij en de ander kozen.
-- Kleine landen hebben een stip die even groot blijft, tot je ver genoeg ingezoomd bent. Vlak naast een stip of eiland tikken telt ook.
+- Kleine landen hebben een stip die even groot blijft, tot je ver genoeg ingezoomd bent. In zee vlak naast een stip of eiland tikken telt ook.
 - Samen heb je 30 seconden per land; verder gelden de regels van Vlaggen raden.
-- De kaart komt uit Natural Earth (publiek domein), in de projectie van Google Maps. `scripts/world.ts` maakt er één klein bestand van. Gebieden die niet bij de 195 landen horen, zijn grijs en niet te kiezen.
+- De kaart komt uit Natural Earth (publiek domein), in de projectie van Google Maps. `scripts/world.ts` maakt er één klein bestand van. Gebieden die niet bij de 195 landen horen, zijn grijs en niet te kiezen. De grenzen volgen de Verenigde Naties: de Krim hoort bij Oekraïne en de Westelijke Sahara niet bij Marokko.
+- Komt het bestand met de kaart niet aan, dan zegt het spel dat en kun je opnieuw proberen.
 
 **Gebied kiezen.** Bij Vlaggen raden en Landen raden kies je de hele wereld, een van de zes continenten of een van de elf regio's. De uitnodiging en het spel tonen het gebied, en "Nog een keer" houdt het. Elk gebied heeft minstens 10 landen. Elk land hoort bij één continent: Rusland bij Europa, Turkije en de Kaukasus bij Azië, Cyprus bij Europa.
 
 ## Uiterlijk
 
 - De stijl van de mockup: per spel een eigen kleur (OXO rood, Uno geel, 4 op een rij blauw, Vlaggen groen, Landen paars), dikke knoppen, Fredoka voor titels en Nunito voor tekst.
-- **Telefoon:** zoals de mockup. **Tablet en pc:** dezelfde schermen gecentreerd; de lobby toont de vier spellen naast elkaar en het bord groeit tot ongeveer 480 pixels.
+- **Telefoon:** zoals de mockup. **Tablet en pc:** dezelfde schermen gecentreerd; de lobby toont de vijf spellen naast elkaar en het bord groeit tot ongeveer 480 pixels. De wereldkaart wordt ongeveer 1000 pixels breed.
 - **Animaties:** vallende schijven, vliegende kaarten, opspringende tekens, een wiebelende winnende rij en confetti bij winst. Een zet verschijnt meteen; de animatie loopt daarna.
 - Staat "minder beweging" aan op het toestel, dan vallen de bewegingen en de confetti weg.
 - Alles is te bedienen met toetsenbord en schermlezer, tikvlakken zijn minstens 44 pixels, en kleur is nooit het enige verschil: Uno-kaarten tonen ook hun kleurnaam aan de schermlezer. Vlaggen raden en Landen raden zijn de uitzondering voor de schermlezer: een beschreven vlag of kaart geeft het antwoord weg. De kaart is wel met het toetsenbord te bedienen.
