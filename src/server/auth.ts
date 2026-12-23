@@ -3,12 +3,15 @@ import rateLimit from '@fastify/rate-limit';
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse } from '@simplewebauthn/server';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Db, Player } from './db.ts';
+import type { Lobby } from './lobby.ts';
 import type { SendCode } from './mail.ts';
 import { normalise } from './options.ts';
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 const CODE_TTL = 10 * MINUTE, CHALLENGE_TTL = 5 * MINUTE, SESSION_TTL = 30 * DAY, MAX_TRIES = 5;
 const SESSION = '__Host-hg_session', SIGNUP = '__Host-hg_signup', LOGIN = '__Host-hg_login';
+/** What the session of a guest starts with, so we can tell why it no longer works. */
+const GUEST = 'guest.';
 
 interface Signup {
   email: string;
@@ -38,16 +41,19 @@ class Expiring<T> {
 
 const sha256 = (text: string) => createHash('sha256').update(text).digest();
 const token = () => randomBytes(32).toString('base64url');
+const hash = (value: string) => sha256(value).toString('hex');
 const cookie = (ttl: number) => ({ path: '/', secure: true, httpOnly: true, sameSite: 'lax', maxAge: ttl / 1000 }) as const;
 const body = (properties: Record<string, object>) => ({ schema: { body: { type: 'object', required: Object.keys(properties), properties } } });
 const text = (maxLength: number) => ({ type: 'string', maxLength });
 
-export const sessionPlayer = (db: Db, req: FastifyRequest): Player | undefined => {
+/** The player or guest who is asking. */
+export const sessionPlayer = (db: Db, lobby: Lobby, req: FastifyRequest): Pick<Player, 'id' | 'name'> | undefined => {
   const value = req.cookies[SESSION];
-  return value ? db.sessionPlayer(sha256(value).toString('hex')) : undefined;
+  return value ? (db.sessionPlayer(hash(value)) ?? lobby.guest(hash(value))) : undefined;
 };
+export const wasGuest = (req: FastifyRequest) => req.cookies[SESSION]?.startsWith(GUEST) ?? false;
 
-export async function auth(app: FastifyInstance, { db, emails, sendCode }: { db: Db; emails: string[]; sendCode: SendCode | null }) {
+export async function auth(app: FastifyInstance, { db, emails, sendCode, lobby }: { db: Db; emails: string[]; sendCode: SendCode | null; lobby: Lobby }) {
   const signups = new Expiring<Signup>();
   const logins = new Expiring<string>();
   const sends = new Expiring<number[]>();
@@ -58,7 +64,7 @@ export async function auth(app: FastifyInstance, { db, emails, sendCode }: { db:
   const refuse = (reply: FastifyReply, status: number, error: string) => reply.code(status).send({ error });
   const signIn = (reply: FastifyReply, player: Player) => {
     const value = token();
-    db.addSession(sha256(value).toString('hex'), player.id, Date.now() + SESSION_TTL);
+    db.addSession(hash(value), player.id, Date.now() + SESSION_TTL);
     reply.setCookie(SESSION, value, cookie(SESSION_TTL));
     return { player: { id: player.id, name: player.name } };
   };
@@ -162,9 +168,21 @@ export async function auth(app: FastifyInstance, { db, emails, sendCode }: { db:
     return signIn(reply, player);
   });
 
+  // The code is short, so guessing is slow; whoever guesses right still has to be invited.
+  app.post<{ Body: { code: string; name: string } }>('/api/guest', { ...body({ code: text(20), name: text(100) }), config: { rateLimit: { max: 10 } } }, async (req, reply) => {
+    const name = req.body.name.trim();
+    if (name.length < 1 || name.length > 20) return refuse(reply, 400, 'name');
+    const value = GUEST + token();
+    const guest = lobby.join(req.body.code, name, hash(value));
+    if (!guest) return refuse(reply, 400, 'code');
+    reply.setCookie(SESSION, value, cookie(DAY));
+    return { player: { id: guest.id, name } };
+  });
+
   app.post('/api/logout', async (req, reply) => {
-    const value = req.cookies[SESSION];
-    if (value) db.dropSession(sha256(value).toString('hex'));
+    const value = req.cookies[SESSION], player = sessionPlayer(db, lobby, req);
+    if (value) db.dropSession(hash(value));
+    if (player) lobby.signOut(player.id);
     reply.clearCookie(SESSION, cookie(0));
     return reply.code(204).send();
   });

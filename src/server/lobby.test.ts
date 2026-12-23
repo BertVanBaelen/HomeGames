@@ -10,7 +10,7 @@ let lobby: Lobby, inbox: Record<string, ToClient[]>;
 beforeEach(() => {
   vi.useFakeTimers();
   inbox = { n: [], s: [], l: [] };
-  lobby = new Lobby(() => PLAYERS, (id, msg) => void inbox[id].push(msg));
+  lobby = new Lobby(() => PLAYERS, (id, msg) => void (inbox[id] ??= []).push(msg));
   lobby.connect('n');
   lobby.connect('s');
 });
@@ -220,4 +220,109 @@ test('a flag can only be looked up by its players while it is on screen', () => 
 test('nothing sent to a browser holds an email address', () => {
   duo('uno');
   expect(JSON.stringify(inbox)).not.toContain('@');
+});
+
+describe('guests', () => {
+  const HOUR = 60 * 60_000;
+  const share = () => { lobby.handle('n', { t: 'share' }); return last('n').code!; };
+  /** Comes in with Noor's code and opens the page. */
+  const join = (name: string) => { const { id } = lobby.join(last('n').code!, name, `hash-${name}`)!; lobby.connect(id); return id; };
+  const play = (guest: string, game = 'oxo') => { lobby.handle('n', { t: 'invite', game, to: guest }); lobby.handle(guest, { t: 'answer', yes: true }); };
+  const gone = (guest: string, name: string) => expect([inbox[guest].at(-1), lobby.guest(`hash-${name}`)]).toEqual([{ t: 'bye' }, undefined]);
+
+  test('one code lets in several friends, who play one after the other', () => {
+    const code = share();
+    expect(code).toMatch(/^\d{6}$/);
+    expect(share()).toBe(code);
+    const tim = join('Tim'), jan = join('Jan');
+    expect(notices('n')).toEqual(['Tim is er', 'Jan is er']);
+    expect(last('n').players).toMatchObject([{ id: tim, name: 'Tim', status: 'online', guest: true }, { id: jan, guest: true }, { id: 's', guest: false }, { id: 'l', guest: false }]);
+    expect(lobby.guest('hash-Tim')).toMatchObject({ id: tim, name: 'Tim' });
+    for (const [guest, name, game, leaver] of [[tim, 'Tim', 'oxo', 'n'], [tim, 'Tim', 'vier', tim], [jan, 'Jan', 'vlaggen', jan]]) {
+      play(guest, game);
+      expect([room('n'), room(guest)]).toMatchObject([{ game, opponent: { name } }, { game, opponent: { name: 'Noor' } }]);
+      lobby.handle(leaver, { t: 'leave' });
+      expect([room('n'), room(guest)]).toEqual([null, null]);
+    }
+  });
+  test('a guest sees only the host, and only the host sees the guest', () => {
+    lobby.connect('l');
+    const code = share(), tim = join('Tim'), jan = join('Jan');
+    expect(last(tim)).toMatchObject({ players: [], code: null, host: { name: 'Noor', status: 'online' } });
+    play(jan);
+    lobby.handle('s', { t: 'invite', game: 'oxo', to: 'l' });
+    lobby.handle('l', { t: 'answer', yes: true });
+    expect(last(tim).host).toEqual({ name: 'Noor', status: 'playing' });
+    for (const secret of ['Sam', 'Lotte', 'Jan', jan, code]) expect(JSON.stringify(inbox[tim])).not.toContain(secret);
+    for (const secret of ['Tim', 'Jan', tim, jan, code]) expect(JSON.stringify([inbox.s, inbox.l])).not.toContain(secret);
+    expect(JSON.stringify(inbox)).not.toContain('hash-');
+    lobby.disconnect('n');
+    expect(last(tim).host!.status).toBe('offline');
+  });
+  test('a guest can only answer, play and stop, and only the host can invite', () => {
+    share();
+    const tim = join('Tim'), jan = join('Jan');
+    for (const msg of [{ t: 'solo', game: 'oxo' }, { t: 'share' }, { t: 'unshare' }, ...['n', 's', jan].map((to) => ({ t: 'invite', game: 'oxo', to }))]) lobby.handle(tim, msg);
+    lobby.handle('s', { t: 'invite', game: 'oxo', to: tim });
+    expect([room(tim), last(tim).code]).toEqual([null, null]);
+    for (const id of ['n', 's', tim, jan]) expect(last(id).invite).toBeNull();
+    expect(notices(tim)).toEqual([]);
+  });
+  test('a wrong or stopped code and an eleventh guest get no further', () => {
+    const code = share();
+    expect([lobby.join(code === '000000' ? '111111' : '000000', 'Tim', 'x'), lobby.join('', 'Tim', 'x')]).toEqual([null, null]);
+    for (let i = 0; i < 10; i++) expect(lobby.join(code, `Gast ${i}`, `${i}`)).not.toBeNull();
+    expect(lobby.join(code, 'Gast 11', '11')).toBeNull();
+    lobby.handle('n', { t: 'unshare' });
+    expect([last('n').code, last('n').players.some((p) => p.guest), lobby.join(code, 'Tim', 'x')]).toEqual([null, false, null]);
+  });
+  test('an hour without a guest to play with ends the visit, but never a game', () => {
+    share();
+    const tim = join('Tim');
+    vi.advanceTimersByTime(HOUR - 1);
+    play(tim);
+    vi.advanceTimersByTime(3 * HOUR);
+    expect(room(tim)).not.toBeNull();
+    lobby.handle('n', { t: 'leave' });
+    vi.advanceTimersByTime(HOUR / 2);
+    // Playing without a guest does not count.
+    lobby.handle('n', { t: 'solo', game: 'oxo' });
+    lobby.handle('n', { t: 'leave' });
+    vi.advanceTimersByTime(HOUR / 2 - 1);
+    expect(last('n').code).not.toBeNull();
+    vi.advanceTimersByTime(1);
+    expect(last('n').code).toBeNull();
+    gone(tim, 'Tim');
+  });
+  test.each([['stops sharing', () => lobby.handle('n', { t: 'unshare' })], ['logs out', () => lobby.signOut('n')]])('everything ends when the host %s, also in the middle of a game', (_, stop) => {
+    share();
+    const tim = join('Tim'), jan = join('Jan');
+    play(tim);
+    stop();
+    expect(room('n')).toBeNull();
+    gone(tim, 'Tim');
+    gone(jan, 'Jan');
+    // Their connection is still open for a moment.
+    for (const msg of [{ t: 'solo', game: 'oxo' }, { t: 'share' }, { t: 'invite', game: 'oxo', to: 's' }]) lobby.handle(tim, msg);
+    lobby.disconnect(tim);
+    expect([inbox[tim].at(-1), last('s').invite]).toEqual([{ t: 'bye' }, null]);
+  });
+  test('a guest who stops is gone, and the others stay', () => {
+    const code = share(), tim = join('Tim'), jan = join('Jan');
+    play(tim);
+    lobby.signOut(tim);
+    expect([room('n'), notices('n').at(-1), last('n').code]).toEqual([null, 'Tim is gestopt met spelen', code]);
+    expect(last('n').players.filter((p) => p.guest).map((p) => p.id)).toEqual([jan]);
+    expect(lobby.guest('hash-Tim')).toBeUndefined();
+  });
+  test('a guest whose phone went to sleep can come back', () => {
+    share();
+    const tim = join('Tim');
+    play(tim);
+    lobby.disconnect(tim);
+    vi.advanceTimersByTime(60_000);
+    expect([room('n'), last('n').players[0]]).toMatchObject([null, { id: tim, status: 'offline' }]);
+    lobby.connect(tim);
+    expect([last(tim).host!.name, status('n', tim)]).toEqual(['Noor', 'online']);
+  });
 });

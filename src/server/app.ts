@@ -4,7 +4,7 @@ import cookies from '@fastify/cookie';
 import staticFiles from '@fastify/static';
 import websocket, { type WebSocket } from '@fastify/websocket';
 import fastify, { type FastifyRequest, type FastifyServerOptions } from 'fastify';
-import { auth, sessionPlayer } from './auth.ts';
+import { auth, sessionPlayer, wasGuest } from './auth.ts';
 import { flagSvg } from './countries.ts';
 import type { Db } from './db.ts';
 import { Lobby } from './lobby.ts';
@@ -63,14 +63,6 @@ export async function buildApp({ db, emails, sendCode, logger = false }: { db: D
     return reply.code(status).send({ error: status === 429 ? 'busy' : status >= 500 ? 'server' : 'request' });
   });
 
-  await app.register(cookies);
-  app.get('/healthz', async () => 'ok');
-  app.get('/api/session', async (req) => {
-    const player = sessionPlayer(db, req);
-    return { player: player ? { id: player.id, name: player.name } : null, signup: sendCode !== null };
-  });
-  await app.register(auth, { db, emails, sendCode });
-
   interface Line {
     heard: number;
     /** False once the player logged out, also in another tab, or the session expired. */
@@ -78,6 +70,16 @@ export async function buildApp({ db, emails, sendCode, logger = false }: { db: D
   }
   const sockets = new Map<string, Map<WebSocket, Line>>();
   const lobby = new Lobby(db.players, (id, msg) => sockets.get(id)?.forEach((_, socket) => socket.send(JSON.stringify(msg))));
+  const visitor = (req: FastifyRequest) => sessionPlayer(db, lobby, req);
+
+  await app.register(cookies);
+  app.get('/healthz', async () => 'ok');
+  app.get('/api/session', async (req) => {
+    const player = visitor(req);
+    return { player: player ? { id: player.id, name: player.name } : null, signup: sendCode !== null, ended: !player && wasGuest(req) };
+  });
+  await app.register(auth, { db, emails, sendCode, lobby });
+
   const ping = setInterval(() => {
     for (const mine of sockets.values())
       for (const [socket, line] of mine) {
@@ -87,10 +89,10 @@ export async function buildApp({ db, emails, sendCode, logger = false }: { db: D
   }, PING_MS);
   app.addHook('onClose', async () => clearInterval(ping));
 
-  app.get('/api/ws', { websocket: true, preValidation: async (req, reply) => sessionPlayer(db, req) || reply.code(401).send({ error: 'session' }) }, (socket, req) => {
-    const { id } = sessionPlayer(db, req)!;
+  app.get('/api/ws', { websocket: true, preValidation: async (req, reply) => visitor(req) || reply.code(401).send({ error: 'session' }) }, (socket, req) => {
+    const { id } = visitor(req)!;
     const mine = sockets.get(id) ?? new Map<WebSocket, Line>();
-    const line = { heard: Date.now(), signedIn: () => sessionPlayer(db, req) !== undefined };
+    const line = { heard: Date.now(), signedIn: () => visitor(req) !== undefined };
     sockets.set(id, mine.set(socket, line));
     socket.on('message', (data) => {
       line.heard = Date.now();
@@ -112,7 +114,7 @@ export async function buildApp({ db, emails, sendCode, logger = false }: { db: D
     lobby.connect(id);
   });
   app.get<{ Params: { id: string } }>('/api/flag/:id', async (req, reply) => {
-    const player = sessionPlayer(db, req);
+    const player = visitor(req);
     const code = player && lobby.flag(player.id, req.params.id);
     return code ? reply.type('image/svg+xml').send(flagSvg(code)) : reply.code(404).send({ error: 'flag' });
   });

@@ -1,12 +1,25 @@
-import { randomUUID } from 'node:crypto';
-import { WITH_REGION, type GameId, type Seat, type Snapshot, type ToClient } from '../shared/protocol.ts';
+import { randomInt, randomUUID } from 'node:crypto';
+import { WITH_REGION, type GameId, type Presence, type Seat, type Snapshot, type ToClient } from '../shared/protocol.ts';
 import { REGIONS, WORLD } from '../shared/regions.ts';
 import { games } from './games/index.ts';
 import { other } from './games/types.ts';
 import { flagCode } from './games/vlaggen.ts';
 
 const INVITE_MS = 60_000, AWAY_MS = 60_000, AWAY_SOLO_MS = 30 * 60_000, BOT_MS = 1_000;
+const VISIT_MS = 60 * 60_000, MAX_GUESTS = 10;
+/** All a guest may ask for. Stopping goes through `signOut`. */
+const GUEST_MAY: unknown[] = ['answer', 'move', 'again', 'leave'];
 
+interface Person {
+  id: string;
+  name: string;
+}
+/** Someone without an account, who only plays with the host. */
+interface Guest extends Person {
+  host: string;
+  /** The hash of the cookie. */
+  session: string;
+}
 interface Invite {
   from: string;
   to: string;
@@ -31,14 +44,18 @@ interface Room {
 
 /** Who is here, who invites whom and which games are running. Knows nothing about sockets. */
 export class Lobby {
-  #players: () => { id: string; name: string }[];
+  #players: () => Person[];
   #send: (id: string, msg: ToClient) => void;
   #online = new Set<string>();
   /** Both players of an invite or a room point to the same object. */
   #invites = new Map<string, Invite>();
   #rooms = new Map<string, Room>();
+  /** The code each host shares. It ends by itself when nobody plays with a guest. */
+  #visits = new Map<string, { code: string; timeout?: NodeJS.Timeout }>();
+  /** Only in memory, so nothing about a guest is kept. */
+  #guests = new Map<string, Guest>();
 
-  constructor(players: () => { id: string; name: string }[], send: (id: string, msg: ToClient) => void) {
+  constructor(players: () => Person[], send: (id: string, msg: ToClient) => void) {
     this.#players = players;
     this.#send = send;
   }
@@ -65,10 +82,33 @@ export class Lobby {
     this.#syncAll();
   }
 
+  /** Lets a guest in, or returns null when nobody shares this code or the host has enough guests. */
+  join(code: string, name: string, session: string): Person | null {
+    const host = [...this.#visits].find(([, visit]) => visit.code === code)?.[0];
+    if (!host || this.#guestsOf(host).length >= MAX_GUESTS) return null;
+    const guest = { id: randomUUID(), name, host, session };
+    this.#guests.set(guest.id, guest);
+    this.#notice(host, `${name} is er`, true);
+    this.#sync([host]);
+    return guest;
+  }
+
+  guest = (session: string): Person | undefined => [...this.#guests.values()].find((g) => g.session === session);
+
+  /** A guest who logs out is gone, and a host takes the guests along. */
+  signOut(id: string) {
+    const guest = this.#guests.get(id);
+    if (!guest) return this.#endVisit(id);
+    this.#remove(id);
+    this.#sync([guest.host]);
+  }
+
   /** Messages come straight from the browser, so anything unexpected is ignored. */
   handle(id: string, msg: unknown) {
     if (typeof msg !== 'object' || msg === null) return;
     const m = msg as Record<string, unknown>;
+    // The connection of a guest stays open for a moment after the visit.
+    if (!this.#person(id) || (this.#guests.has(id) && !GUEST_MAY.includes(m.t))) return;
     const game = typeof m.game === 'string' && Object.hasOwn(games, m.game) ? (m.game as GameId) : null;
     const region = !game || !WITH_REGION.includes(game) ? null : typeof m.region === 'string' && Object.hasOwn(REGIONS, m.region) ? m.region : WORLD;
     const room = this.#rooms.get(id), invite = this.#invites.get(id);
@@ -83,6 +123,12 @@ export class Lobby {
         break;
       case 'cancel':
         if (invite?.from === id) this.#endInvite(id);
+        break;
+      case 'share':
+        this.#share(id);
+        break;
+      case 'unshare':
+        this.#endVisit(id);
         break;
       case 'answer':
         if (invite?.to !== id || typeof m.yes !== 'boolean') break;
@@ -107,16 +153,57 @@ export class Lobby {
     return room?.game === 'vlaggen' ? flagCode(room.state, flag) : null;
   }
 
-  #name = (id: string) => this.#players().find((p) => p.id === id)?.name ?? 'Iemand';
+  #person = (id: string): Person | undefined => this.#guests.get(id) ?? this.#players().find((p) => p.id === id);
+  #name = (id: string) => this.#person(id)?.name ?? 'Iemand';
+  #guestsOf = (host: string) => [...this.#guests.values()].filter((g) => g.host === host);
+  /** Everyone this person can see and invite. */
+  #around = (id: string): Person[] => (this.#guests.has(id) ? [] : [...this.#guestsOf(id), ...this.#players().filter((p) => p.id !== id)]);
+  #status = (id: string): Presence => (!this.#online.has(id) ? 'offline' : this.#rooms.has(id) ? 'playing' : 'online');
   #seat = (room: Room, id: string): Seat => (room.seats[0] === id ? 0 : 1);
-  #notice = (id: string, text: string) => this.#online.has(id) && this.#send(id, { t: 'notice', text });
+  #notice = (id: string, text: string, info?: true) => this.#online.has(id) && this.#send(id, { t: 'notice', text, info });
 
   #invitedFirst = (invite: Invite) => this.#notice(invite.to, `${this.#name(invite.from)} daagde jou net uit`);
+
+  #share(host: string) {
+    if (this.#visits.has(host)) return;
+    const taken = [...this.#visits.values()].map((visit) => visit.code);
+    let code: string;
+    do code = String(randomInt(1_000_000)).padStart(6, '0');
+    while (taken.includes(code));
+    this.#visits.set(host, { code });
+    this.#rest(host);
+    this.#sync([host]);
+  }
+
+  /** Starts the time a visit lasts without a game with a guest. */
+  #rest(host: string) {
+    const visit = this.#visits.get(host);
+    if (visit) visit.timeout = setTimeout(() => this.#endVisit(host), VISIT_MS);
+  }
+
+  #endVisit(host: string) {
+    const visit = this.#visits.get(host);
+    if (!visit) return;
+    clearTimeout(visit.timeout);
+    this.#visits.delete(host);
+    for (const { id } of this.#guestsOf(host)) {
+      this.#remove(id);
+      this.#send(id, { t: 'bye' });
+    }
+    this.#sync([host]);
+  }
+
+  #remove(guest: string) {
+    this.#endInvite(guest);
+    const room = this.#rooms.get(guest);
+    if (room) this.#close(room, guest, 'is gestopt met spelen');
+    this.#guests.delete(guest);
+  }
 
   #invite(from: string, to: unknown, game: GameId, region: string | null) {
     const pending = this.#invites.get(from);
     if (pending) return void (pending.to === from && this.#invitedFirst(pending));
-    if (typeof to !== 'string' || to === from || !this.#players().some((p) => p.id === to)) return;
+    if (typeof to !== 'string' || !this.#around(from).some((p) => p.id === to)) return;
     if (!this.#online.has(to)) return void this.#notice(from, `${this.#name(to)} is niet meer online`);
     if (this.#rooms.has(to) || this.#invites.has(to)) return void this.#notice(from, `${this.#name(to)} is net bezet`);
     const timeout = setTimeout(() => {
@@ -142,6 +229,8 @@ export class Lobby {
   #open(game: GameId, region: string | null, seats: Room['seats']) {
     const room: Room = { id: randomUUID(), game, region, seats, state: this.#start(game, region, 0, seats[1] === null), round: 1, wins: [0, 0], again: [false, false], clock: null, away: new Map() };
     for (const id of seats) if (id) this.#rooms.set(id, room);
+    const guest = this.#guests.get(seats[1] ?? '');
+    if (guest) clearTimeout(this.#visits.get(guest.host)?.timeout);
     this.#wind(room);
     this.#syncAll();
   }
@@ -149,6 +238,8 @@ export class Lobby {
   #close(room: Room, by: string, why: string) {
     clearTimeout(room.clock?.timeout);
     for (const timeout of room.away.values()) clearTimeout(timeout);
+    const guest = this.#guests.get(room.seats[1] ?? '');
+    if (guest) this.#rest(guest.host);
     for (const id of room.seats) {
       if (!id) continue;
       this.#rooms.delete(id);
@@ -207,20 +298,19 @@ export class Lobby {
   #syncAll = () => this.#sync(this.#online);
 
   #sync(ids: Iterable<string | null>) {
-    const players = this.#players();
     for (const id of ids) {
-      const me = players.find((p) => p.id === id);
-      if (me && this.#online.has(me.id)) this.#send(me.id, { t: 'state', ...this.#snapshot(me, players) });
+      const me = id && this.#online.has(id) && this.#person(id);
+      if (me) this.#send(me.id, { t: 'state', ...this.#snapshot(me) });
     }
   }
 
-  #snapshot(me: { id: string; name: string }, players: { id: string; name: string }[]): Snapshot {
-    const invite = this.#invites.get(me.id), room = this.#rooms.get(me.id);
+  #snapshot(me: Person): Snapshot {
+    const invite = this.#invites.get(me.id), room = this.#rooms.get(me.id), host = this.#guests.get(me.id)?.host;
     return {
       me: { id: me.id, name: me.name },
-      players: players
-        .filter((p) => p.id !== me.id)
-        .map((p) => ({ id: p.id, name: p.name, status: !this.#online.has(p.id) ? 'offline' : this.#rooms.has(p.id) ? 'playing' : 'online' })),
+      players: this.#around(me.id).map(({ id, name }) => ({ id, name, status: this.#status(id), guest: this.#guests.has(id) })),
+      code: this.#visits.get(me.id)?.code ?? null,
+      host: host ? { name: this.#name(host), status: this.#status(host) } : null,
       invite: invite ? { dir: invite.to === me.id ? 'in' : 'out', game: invite.game, region: invite.region, name: this.#name(invite.to === me.id ? invite.from : invite.to) } : null,
       room: room ? this.#roomFor(room, this.#seat(room, me.id)) : null,
     };

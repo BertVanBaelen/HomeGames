@@ -52,9 +52,15 @@ export interface MapView extends QuizView<string> {
   names: Record<string, string>;
 }
 
+export type Presence = 'online' | 'playing' | 'offline';
 export interface Snapshot {
   me: { id: string; name: string };
-  players: { id: string; name: string; status: 'online' | 'playing' | 'offline' }[];
+  /** Everyone you can invite. Empty for a guest. */
+  players: { id: string; name: string; status: Presence; guest: boolean }[];
+  /** The code you share with guests. */
+  code: string | null;
+  /** Only for a guest: the player who shared the code. */
+  host: { name: string; status: Presence } | null;
   invite: { dir: 'in' | 'out'; game: GameId; region: string | null; name: string } | null;
   room: {
     id: string;
@@ -72,11 +78,20 @@ export interface Snapshot {
   } | null;
 }
 
-export type ToClient = ({ t: 'state' } & Snapshot) | { t: 'notice'; text: string } | { t: 'ping' };
+export interface Notice {
+  t: 'notice';
+  text: string;
+  /** Good to know, but nothing you were doing has to stop for it. */
+  info?: true;
+}
+/** After `bye` a guest is no longer welcome. */
+export type ToClient = ({ t: 'state' } & Snapshot) | Notice | { t: 'bye' } | { t: 'ping' };
 export type ToServer =
   | { t: 'solo'; game: GameId; region?: string }
   | { t: 'invite'; game: GameId; region?: string; to: string }
   | { t: 'cancel' }
+  | { t: 'share' }
+  | { t: 'unshare' }
   | { t: 'answer'; yes: boolean }
   | { t: 'move'; move: unknown }
   | { t: 'again' }

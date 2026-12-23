@@ -129,7 +129,7 @@ describe('the emailed code', () => {
   test('without mail settings it says so', async () => {
     const bare = await buildApp({ db: openDb(':memory:', [SAM]), emails: [SAM], sendCode: null });
     const headers = { host: 'games.example.com', origin: 'https://games.example.com', 'x-forwarded-proto': 'https' };
-    expect((await bare.inject({ url: '/api/session', headers })).json()).toEqual({ player: null, signup: false });
+    expect((await bare.inject({ url: '/api/session', headers })).json()).toEqual({ player: null, signup: false, ended: false });
     expect((await bare.inject({ method: 'POST', url: '/api/code', payload: { email: SAM }, headers })).statusCode).toBe(503);
     await bare.close();
   });
@@ -186,6 +186,6 @@ describe('where requests come from', () => {
   });
   test('a made-up session is nobody', async () => {
     const res = await app.inject({ url: '/api/session', headers: { host: 'games.example.com', 'x-forwarded-proto': 'https' }, cookies: { '__Host-hg_session': 'x' } });
-    expect(res.json()).toEqual({ player: null, signup: true });
+    expect(res.json()).toEqual({ player: null, signup: true, ended: false });
   });
 });

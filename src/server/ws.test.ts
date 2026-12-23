@@ -65,6 +65,43 @@ test('a phone that falls silent is noticed within 15 seconds, one that answers s
   alive.terminate();
 });
 
+test('a guest comes in with a code, only ten tries a minute, and hears why it is over', async () => {
+  const until = async <T>(get: () => T) => { for (let i = 0; i < 100 && !get(); i++) await new Promise((r) => setTimeout(r, 20)); expect(get()).toBeTruthy(); return get()!; };
+  const enter = (code: string, name: string, ip: string) => fetch(`${origin}/api/guest`, { method: 'POST', headers: { origin, 'content-type': 'application/json', 'cf-connecting-ip': ip }, body: JSON.stringify({ code, name }) });
+  const session = async (cookie: string) => (await fetch(`${origin}/api/session`, { headers: { cookie } })).json();
+  const listen = (ws: WebSocket) => { const seen: any[] = []; ws.on('message', (d) => seen.push(JSON.parse(String(d)))); return seen; };
+  const host = open({ origin, cookie }), seen = listen(host);
+  await new Promise((r) => host.on('open', r));
+  host.send('{"t":"share"}');
+  const code: string = await until(() => seen.findLast((m) => m.t === 'state')?.code);
+
+  const wrong = await enter(code === '000000' ? '111111' : '000000', 'Tim', '203.0.113.1');
+  expect([wrong.status, await wrong.json(), wrong.headers.get('set-cookie')]).toEqual([400, { error: 'code' }, null]);
+  for (const name of ['', '  ', 'x'.repeat(21)]) expect(await (await enter(code, name, '203.0.113.1')).json()).toEqual({ error: 'name' });
+  for (let i = 0; i < 6; i++) expect((await enter('x', 'Tim', '203.0.113.1')).status).toBe(400);
+  expect((await enter(code, 'Tim', '203.0.113.1')).status).toBe(429);
+
+  const come = async (name: string) => {
+    const res = await enter(code, name, '203.0.113.2'), set = res.headers.get('set-cookie')!;
+    expect(await res.json()).toEqual({ player: { id: expect.any(String), name: name.trim() } });
+    expect(set).toMatch(/HttpOnly; Secure; SameSite=Lax/);
+    return set.split(';')[0];
+  };
+  const tim = await come(' Tim '), jan = await come('Jan');
+  expect(await session(tim)).toMatchObject({ player: { name: 'Tim' }, ended: false });
+  const guest = open({ origin, cookie: tim }), heard = listen(guest);
+  await until(() => heard.find((m) => m.t === 'state')?.host?.name === 'Sam');
+
+  expect((await fetch(`${origin}/api/logout`, { method: 'POST', headers: { origin, cookie: jan, 'content-type': 'application/json' }, body: '{}' })).headers.get('set-cookie')).toMatch(/^__Host-hg_session=;/);
+  await until(() => !JSON.stringify(seen.findLast((m) => m.t === 'state').players).includes('Jan'));
+  host.send('{"t":"unshare"}');
+  await until(() => heard.at(-1).t === 'bye');
+  expect(await session(tim)).toMatchObject({ player: null, ended: true });
+  expect(await refused(open({ origin, cookie: tim }))).toBe(401);
+  expect(await session('__Host-hg_session=unknown')).toMatchObject({ player: null, ended: false });
+  for (const ws of [host, guest]) ws.terminate();
+});
+
 test('logging out also ends the game in other tabs', async () => {
   const ws = open({ origin, cookie }), log = states(ws);
   ws.on('message', (d) => JSON.parse(String(d)).t === 'ping' && ws.send('{"t":"pong"}'));
