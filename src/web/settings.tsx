@@ -15,7 +15,7 @@ export interface Settings extends Switches {
 }
 type Options = Partial<Record<keyof Switches, { name: string; on: boolean }>>;
 const DECIDE = { name: 'Vakken die het spel kunnen beslissen lichten op', on: false };
-const AREA = { name: 'Tip: in welk deel van de wereld het land ligt', on: false };
+const AREA = { name: 'Tip: in welk werelddeel of welke regio het land ligt', on: false };
 /** The switches of every game, and how they are until someone changes them. */
 const OPTIONS: Record<GameId, Options> = {
   oxo: { tips: DECIDE },
@@ -55,9 +55,17 @@ export function SettingsModal({ game, playing, open, settings, onChange, onClose
   return (
     <Modal open={open} label={`Instellingen van ${GAMES[game]}`} onClose={onClose}>
       <h2 className="text-3xl font-semibold">{GAMES[game]}</h2>
-      {playing ? (
-        <p className="rounded-3xl bg-base-200 px-4 py-3"><strong>{now.name}.</strong> {now.about}</p>
-      ) : (
+      {playing && <p className="rounded-3xl bg-base-200 px-4 py-3"><strong>{now.name}.</strong> {now.about}</p>}
+      <fieldset className="flex flex-col gap-1">
+        <legend className="mb-1 font-extrabold">Enkel voor jou</legend>
+        {(Object.entries(OPTIONS[game]) as [keyof Switches, { name: string }][]).map(([key, { name }]) => (
+          <label key={key} className="flex min-h-12 cursor-pointer items-center justify-between gap-4">
+            {name}
+            <input type="checkbox" role="switch" className="toggle toggle-lg shrink-0 border-[#5b6488] checked:border-[#0f7a50] checked:bg-[#0f7a50] checked:text-white" checked={settings[key]} onChange={(e) => onChange({ [key]: e.target.checked })} />
+          </label>
+        ))}
+      </fieldset>
+      {!playing && (
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 font-extrabold">Welke versie?</legend>
           {Object.entries(types).map(([id, { name, about }]) => (
@@ -68,18 +76,7 @@ export function SettingsModal({ game, playing, open, settings, onChange, onClose
           ))}
         </fieldset>
       )}
-      <fieldset className="flex flex-col gap-1">
-        <legend className="mb-1 font-extrabold">Enkel voor jou</legend>
-        {(Object.entries(OPTIONS[game]) as [keyof Switches, { name: string }][]).map(([key, { name }]) => (
-          <label key={key} className="flex min-h-12 cursor-pointer items-center justify-between gap-4">
-            {name}
-            <input type="checkbox" role="switch" className="toggle toggle-lg shrink-0 border-[#5b6488] checked:border-[#0f7a50] checked:bg-[#0f7a50] checked:text-white" checked={settings[key]} onChange={(e) => onChange({ [key]: e.target.checked })} />
-          </label>
-        ))}
-      </fieldset>
-      <div className="sticky -bottom-6 -mb-6 bg-base-100 pt-2 pb-6">
-        <button type="button" className="btn btn-primary push btn-xl w-full border-0" onClick={onClose}>Klaar</button>
-      </div>
+      <button type="button" className="btn btn-primary push btn-xl border-0" onClick={onClose}>Klaar</button>
     </Modal>
   );
 }

@@ -11,6 +11,6 @@ const OwnPicture = lazy<ComponentType<{ code: string; alt: string; grey?: boolea
   ),
 );
 
-/** A flag by its random name; the server or this device knows the country behind it. */
+/** A flag by its random name; the server or this device knows the country behind it. Give it a key, or the previous flag stays until this one has arrived. */
 export const Flag = ({ view, flag, ...rest }: { view: QuizView<unknown>; flag: string; alt: string; grey?: boolean }) =>
   view.codes ? <OwnPicture code={view.codes[flag]} {...rest} /> : <Picture src={`/api/flag/${flag}`} {...rest} />;

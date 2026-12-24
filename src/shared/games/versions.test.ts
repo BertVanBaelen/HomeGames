@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { countryName, LOOKALIKES } from '../countries.ts';
 import { GAMES, type Card, type FlagsView, type GameId, type GridView, type MapView, type Seat, type UnoView } from '../protocol.ts';
 import { CODES, REGIONS } from '../regions.ts';
@@ -67,6 +67,22 @@ describe('OXO', () => {
     // What a player gets to see is enough to work it out.
     expect(oxo.decisive(grid(oxo, { board, turn: 0 }), 0)).toEqual([2, 5]);
   });
+});
+
+test('classic OXO: the computer never loses at its best, and can lose when it looks less far', () => {
+  /** Whether a player who tries everything can win. */
+  const beaten = (s: GridState): boolean => {
+    const result = oxo.result(s);
+    if (result !== null) return result === 0;
+    if (s.turn === 1) return beaten(oxo.move(s, 1, oxo.bot!(s))!);
+    return s.board.some((_cell, i) => { const next = oxo.move(s, 0, i); return next !== null && beaten(next); });
+  };
+  const chance = vi.spyOn(Math, 'random');
+  for (const [random, expected] of [[0.99, false], [0.5, false], [0.1, true]] as const) {
+    chance.mockReturnValue(random);
+    expect(beaten(oxo.start(0, true)) || beaten(oxo.start(1, true)), `with ${random}`).toBe(expected);
+  }
+  chance.mockRestore();
 });
 
 describe('4 op een rij', () => {

@@ -21,7 +21,7 @@ export default function Map({ room, view, me, send, settings }: BoardProps<MapVi
       <div className="font-display text-center">
         <p className="text-lg leading-snug">{answer ? result : QUESTION[room.type] ?? 'Waar ligt dit land?'}{settings.tips && asking && view.area && ` Tip: ${view.area}`}</p>
         <div className="flex items-center justify-center gap-3">
-          {view.flag && <span className="block w-22 shrink-0 overflow-hidden rounded-xl border-4 border-white bg-white short:w-18"><Flag view={view} flag={view.flag} alt="De vlag om te zoeken" /></span>}
+          {view.flag && <span className="block w-22 shrink-0 overflow-hidden rounded-xl border-4 border-white bg-white short:w-18"><Flag key={view.flag} view={view} flag={view.flag} alt="De vlag om te zoeken" /></span>}
           <h2 className="text-3xl leading-tight font-semibold short:text-2xl">{view.name}{room.type === 'hoofdstad' && answer && ` (${names[answer]})`}</h2>
         </div>
       </div>

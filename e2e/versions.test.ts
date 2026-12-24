@@ -23,6 +23,15 @@ const loaded = (page: Page, alt: string | RegExp) => vi.waitUntil(() => page.get
 describe.concurrent('at the same time', () => {
   test.each(Object.keys(GAMES) as GameId[])('every version of %s starts and fits on a phone', async (game) => {
     const { visit } = await site(), { page } = await visit('noor');
+    // What is only for you is in view right away, without scrolling.
+    await button(page, GAMES[game]).click();
+    await button(page, 'Instellingen').click();
+    await vi.waitUntil(async () => {
+      const box = (await page.getByRole('switch').first().boundingBox())!;
+      return box.y + box.height < 600;
+    }, 4000);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
     for (const [id, { name, about }] of Object.entries(games[game].types).slice(1)) {
       await choose(page, game, name);
       await button(page, /^(Tegen de computer|Alleen spelen)/).click();
@@ -36,6 +45,8 @@ describe.concurrent('at the same time', () => {
       if (game === 'vier') await button(page, /^Kolom 3,/).click();
       if (game === 'vlaggen') await loaded(page, /^(De vlag om te raden|Vlag \d)$/);
       if (id === 'vlag') await loaded(page, 'De vlag om te zoeken');
+      if (id === 'grijs') expect(await page.getByAltText('De vlag om te raden').evaluate((img) => getComputedStyle(img).filter)).toBe('grayscale(1)');
+      if (id === 'snel' && game !== 'uno') await page.locator('[role=presentation] > div').waitFor();
       await page.waitForTimeout(1500);
       if (!(await page.getByText(/wint$|Gewonnen/).count())) await fits(page, `${game} ${name}`);
       await shot(page, `version-${game}-${id}`);
@@ -67,6 +78,8 @@ describe.concurrent('at the same time', () => {
     await button(page, 'blauw 7').click({ position: { x: 14, y: 40 }, force: true });
     await page.getByText('Die kaart past niet').waitFor();
     await shot(page, 'settings-no-tips');
+    // It makes room again for the colour you need.
+    await page.getByText('Speel rood of een 3').waitFor({ timeout: 4000 });
     await page.reload();
     await expect.poll(labels).toEqual(['blauw 7', 'geel 1', 'rood 2', 'rood 5']);
     await button(page, 'rood 5').click({ position: { x: 14, y: 40 } });
@@ -102,12 +115,32 @@ describe.concurrent('at the same time', () => {
     await button(page, 'Vak 1, jij, verdwijnt straks').waitFor();
     await page.waitForTimeout(500);
     await shot(page, 'version-fading');
+    // After a card that gives the turn back, the next one slides under the finger: a double tap is no mistake.
+    const twice = [card('rood', 'skip'), card('blauw', '7'), card('blauw', '1')];
+    await resume('uno', 'klassiek', { hands: [twice, rest.slice(0, 5)], stock: rest.slice(5), pile: [top], colour: 'rood', turn: 0, drawn: null, event: null });
+    await button(page, 'Instellingen').click();
+    await page.getByRole('switch', { name: 'Kaarten sorteren op kleur' }).uncheck();
+    await button(page, 'Klaar').click();
+    await page.waitForTimeout(700);
+    const at = (await button(page, 'rood sla een beurt over').boundingBox())!;
+    await page.mouse.click(at.x + 45, at.y + 60);
+    await page.waitForTimeout(200);
+    await page.mouse.click(at.x + 45, at.y + 60);
+    await page.waitForTimeout(100);
+    expect([await hand.count(), await page.getByText('Die kaart past niet').count()]).toEqual([2, 0]);
     // Many cards still fit in three rows.
     const pile = DECK.filter((c) => c !== top), many = pile.slice(0, 26);
     await resume('uno', 'gek', { hands: [many, pile.slice(26, 40)], stock: pile.slice(40), pile: [top], colour: 'rood', turn: 0, drawn: null, event: null });
     await expect.poll(() => page.getByRole('group', { name: 'Kaarten in je hand' }).getByRole('list').count()).toBe(3);
     await page.waitForTimeout(700);
     await shot(page, 'version-many-cards');
+    // The right country is never behind the zoom buttons.
+    await resume('landen', 'klassiek', { solo: true, questions: [{ answer: 'lc' }], at: 0, phase: 'reveal', picks: ['ly', null], log: [[false], [false]] });
+    await page.getByText('Jij koos Libië').waitFor();
+    await page.waitForTimeout(900);
+    const ring = (await page.locator('[data-ring]').boundingBox())!, plus = (await button(page, 'Inzoomen').boundingBox())!;
+    await shot(page, 'version-answer-free');
+    expect(ring.x + ring.width / 2).toBeGreaterThan(plus.x + plus.width);
   }, 60_000);
 
   test('together: both play the version of who invites, each with their own settings', async ({ expect }) => {
@@ -131,6 +164,8 @@ describe.concurrent('at the same time', () => {
     await button(sam, 'Klaar').click();
     await sam.getByRole('main').getByText(/^Tip: /).waitFor();
     for (const page of [noor, sam]) await loaded(page, /^Vlag \d$/);
+    // Also with a name that takes two lines.
+    await sam.getByRole('main').getByRole('heading', { level: 2 }).evaluate((h) => void (h.textContent = 'Saint Vincent en de Grenadines'));
     await fits(sam, 'Kies de vlag');
     await button(sam, 'Vlag 1').click();
     await sam.getByText('Tik nog eens').waitFor();
@@ -139,11 +174,17 @@ describe.concurrent('at the same time', () => {
     await button(sam, 'Vlag 2').click();
     await button(sam, 'Vlag 2').click();
     await sam.getByText('Wachten op Noor').waitFor();
+    // A browser keeps showing the old picture in the same element until the new one arrives, so on a slow line the
+    // flags of this question would stay under the next one.
+    const flags = noor.getByRole('main').locator('img');
+    await flags.evaluateAll((all) => all.forEach((img) => img.setAttribute('data-old', '')));
     await button(noor, 'Vlag 1').click();
     await noor.getByText(/^(Juist!|Niet juist)$/).waitFor();
     expect(await noor.getByAltText(/^Vlag \d$/).count()).toBe(0);
     await noor.waitForTimeout(500);
     await shot(noor, 'version-flags-answer');
+    await noor.getByRole('img', { name: 'Vraag 2 van 10' }).waitFor();
+    expect([await flags.count(), await noor.locator('img[data-old]').count()]).toEqual([4, 0]);
     await button(noor, '← Lobby').click();
 
     await together('landen', 'Vlaggenjacht');

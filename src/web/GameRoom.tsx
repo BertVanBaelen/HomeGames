@@ -38,14 +38,14 @@ export function GameRoom({ room, me, guest = false, lost = false, send }: { room
           <Board room={room} view={room.view} me={me.name} send={send} settings={settings.of(game)} />
         </Suspense>
       </div>
-      {room.opponent && room.round === 1 && <Versus me={me.name} other={room.opponent.name} />}
+      {room.opponent && room.round === 1 && room.type !== 'snel' && <Versus me={me.name} other={room.opponent.name} />}
     </main>
     <SettingsModal game={game} playing={room.type} open={adjusting} settings={settings.of(game)} onChange={(change) => settings.change(game, change)} onClose={() => setAdjusting(false)} />
     </>
   );
 }
 
-/** Both players slide in when a game starts. It never catches taps. */
+/** Both players slide in when a game starts, except against the clock. It never catches taps. */
 function Versus({ me, other }: { me: string; other: string }) {
   const [shown, setShown] = useState(true);
   useEffect(() => {

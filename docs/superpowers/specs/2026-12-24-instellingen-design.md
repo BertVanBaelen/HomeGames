@@ -26,7 +26,7 @@ Elke speler wil het spel naar eigen smaak: de ene wil dat speelbare Uno-kaarten 
 | Uno | Gek | vier keer zoveel +2 en +4, en +4 mag altijd |
 | | Drie kleuren | zonder geel |
 | | Snel | je begint met 4 kaarten |
-| | Rustig | enkel cijfers en "kies een kleur" |
+| | Rustig | enkel cijfers en "kies een kleur", zonder +2, +4 of beurten overslaan |
 | OXO | Groot bord | 5 op 5, vier op een rij wint |
 | | Omgekeerd | wie drie op een rij maakt, verliest |
 | | Verdwijnen | je hebt er hoogstens drie; bij je vierde verdwijnt je oudste |

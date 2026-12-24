@@ -40,6 +40,10 @@ export function Uno({ room, view, me, send, settings }: BoardProps<UnoView> & { 
   /** Why the card that was tapped cannot be played. */
   const [wrong, setWrong] = useState('');
   useEffect(() => setWrong(''), [view]);
+  useEffect(() => {
+    const clear = setTimeout(() => setWrong(''), 2000);
+    return () => clearTimeout(clear);
+  }, [wrong]);
   // Without tips a card that was just drawn still jumps up, because that is the only one you may play.
   const jumps = (card: UnoView['hand'][number]) => card.ok && (settings.tips || view.drawn);
   // After a card the others slide under the finger, so the second half of a double tap must not count.
@@ -47,8 +51,8 @@ export function Uno({ room, view, me, send, settings }: BoardProps<UnoView> & { 
   const doubleTap = () => Date.now() - tapped.current < 400 || ((tapped.current = Date.now()), false);
   const holder = useRef<HTMLDivElement>(null);
   const play = (card: UnoView['hand'][number]) => {
-    if (mine && !card.ok && !view.drawn) setWrong(card.value === '+4' ? `+4 mag enkel zonder ${view.colour}` : 'Die kaart past niet');
-    if (!card.ok || doubleTap()) return;
+    if (!mine || doubleTap()) return;
+    if (!card.ok) return view.drawn ? undefined : setWrong(card.value === '+4' ? `+4 mag enkel zonder ${view.colour}` : 'Die kaart past niet');
     // The played card disappears; without this the keyboard would start again at the top of the page.
     holder.current?.focus({ preventScroll: true });
     if (card.colour) send({ t: 'move', move: { play: card.id } });

@@ -50,11 +50,11 @@ export function WorldMap({ codes, turn, chosen, answer, theirs, onChoose }: {
     return zoom<SVGSVGElement, unknown>().extent(function () { return [[0, 0], [this.clientWidth, this.clientHeight]]; }).translateExtent(EXTENT).clickDistance(6).on('zoom', draw);
   }, []);
 
-  /** Shows a part of the map, as large as it fits. */
-  const show = (box: Box, closest: number, animate: boolean) => {
-    const { clientWidth: w, clientHeight: h } = svg.current!;
+  /** Shows a part of the map, as large as it fits, next to a strip on the left that stays free. */
+  const show = (box: Box, closest: number, animate: boolean, left = 0) => {
+    const { clientWidth, clientHeight: h } = svg.current!, w = clientWidth - left;
     const k = Math.min(closest, (0.88 * w) / Math.max(1, box[2] - box[0]), (0.88 * h) / Math.max(1, box[3] - box[1]));
-    const [x, y] = middle(box), to = zoomIdentity.translate(w / 2, h / 2).scale(k).translate(-x, -y);
+    const [x, y] = middle(box), to = zoomIdentity.translate(left + w / 2, h / 2).scale(k).translate(-x, -y);
     select(svg.current!).transition().duration(animate && !calm() ? 700 : 0).call(zoomer.transform, to);
   };
   const region = useMemo(() => around(codes.map((c) => (c === 'ru' && codes.length < CODES.length ? RUSSIA_IN_EUROPE : COUNTRIES[c].box))), [codes]);
@@ -84,7 +84,8 @@ export function WorldMap({ codes, turn, chosen, answer, theirs, onChoose }: {
     first.current = false;
   }, [turn, region]);
   useEffect(() => {
-    if (answer) show(around([answer, chosen ?? answer, theirs ?? answer].map((c) => COUNTRIES[c].box)), 0.3, true);
+    // The zoom buttons may not cover the answer.
+    if (answer) show(around([answer, chosen ?? answer, theirs ?? answer].map((c) => COUNTRIES[c].box)), 0.3, true, 56);
   }, [answer]);
 
   /** The country at a point on screen. Dots and islands are small, so a tap in the sea close to one counts too. */

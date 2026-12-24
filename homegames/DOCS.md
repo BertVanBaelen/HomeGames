@@ -39,7 +39,7 @@ Tik in de lobby op een spel en dan op **Instellingen**. Je kiest er twee dingen:
 
 Speel je samen, dan geldt de versie van wie uitnodigt. De ander ziet ze in de uitnodiging.
 
-**Enkel voor jou** gaat over hoe jij speelt, bijvoorbeeld of speelbare Uno-kaarten omhoog springen, of je een tip wilt. Dat kun je ook tijdens het spel veranderen, met de knop rechts bovenaan. De ander merkt er niets van.
+**Enkel voor jou** gaat over hoe jij speelt, bijvoorbeeld of speelbare Uno-kaarten omhoog springen, of je een tip wilt. Bij een kleine regio is er geen tip over waar het land ligt. Deze keuzes kun je ook tijdens het spel veranderen, met de knop rechts bovenaan. De ander merkt er niets van.
 
 Je keuzes blijven bewaard op dat toestel, voor elke speler apart.
 

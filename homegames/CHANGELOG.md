@@ -4,6 +4,8 @@
 
 - Kies bij elk spel een versie, zoals een gekke Uno vol +2 en +4, Uno met drie kleuren, OXO op een groot bord of hoofdsteden zoeken op de kaart. Er zijn 15 nieuwe versies.
 - Stel per spel in hoe jij speelt, bijvoorbeeld of speelbare Uno-kaarten omhoog springen. Dat geldt enkel voor jou en kan ook tijdens het spel.
+- Landen raden: het juiste land zit niet meer achter de zoomknoppen.
+- Open pagina's worden vanzelf vernieuwd. Enkel gasten vernieuwen hun pagina één keer zelf.
 
 ## 0.4.0
 

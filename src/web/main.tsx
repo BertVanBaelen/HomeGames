@@ -25,9 +25,10 @@ function App() {
   useEffect(load, []);
   const signedOut = () => {
     forget();
+    // Stops a game alone right away, so it cannot save itself again before the page is gone.
     setSession(null);
-    // Asked again, because the server knows whether the visit of a guest ended.
-    load();
+    // The server knows whether the visit of a guest ended, and a guest gets a newer version only this way.
+    location.reload();
   };
   if (failed && !recall())
     return (

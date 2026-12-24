@@ -24,7 +24,7 @@ const types: Record<string, Rules> = {
   gek: { name: 'Gek', about: 'Vier keer zoveel +2 en +4, en +4 mag altijd.', deck: cards(COLOURS, [...NUMBERS, ...ACTIONS, ...Array<CardValue>(6).fill('+2')], 16), hand: 7, free4: true },
   drie: { name: 'Drie kleuren', about: 'Zonder geel, dus je kunt vaker leggen.', deck: cards(COLOURS.filter((c) => c !== 'geel'), [...NUMBERS, ...ACTIONS], 4), hand: 7 },
   snel: { name: 'Snel', about: 'Je begint met 4 kaarten.', deck: DECK, hand: 4 },
-  rustig: { name: 'Rustig', about: 'Enkel cijfers en “kies een kleur”. Niemand moet kaarten pakken of overslaan.', deck: cards(COLOURS, NUMBERS, 0), hand: 7 },
+  rustig: { name: 'Rustig', about: 'Enkel cijfers en “kies een kleur”. Geen +2, +4 of beurten overslaan.', deck: cards(COLOURS, NUMBERS, 0), hand: 7 },
 };
 const colours = (s: UnoState) => COLOURS.filter((colour) => typeOf(types, s.type).deck.some((c) => c.colour === colour));
 

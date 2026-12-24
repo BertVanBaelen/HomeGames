@@ -17,7 +17,7 @@ export function Flags({ room, view, me, send, settings }: BoardProps<FlagsView> 
   const text = view.phase === 'reveal' ? (right ? 'Juist!' : flags ? 'Niet juist' : `Dit is ${view.options[view.answer!]}`) : !asking ? `Wachten op ${opponentName(room)}` : chosen !== null ? 'Tik nog eens' : flags ? 'Welke vlag is het?' : 'Welk land is dit?';
   return (
     <Quiz room={room} view={view} me={me} send={send} what="vlaggen">
-      {flags ? <h2 className="py-2 text-center text-4xl leading-tight font-semibold">{view.name}</h2> : <motion.div key={view.flag} initial={{ x: 420, rotate: 12 }} animate={{ x: 0, rotate: 0 }} transition={{ type: 'spring', stiffness: 170, damping: 19 }} className="mx-auto w-full max-w-[min(24rem,45dvh)] short:max-w-[38dvh] overflow-hidden rounded-3xl border-8 border-white bg-white shadow-[0_8px_0_var(--gd)]">
+      {flags ? <h2 className="py-2 text-center text-4xl leading-tight font-semibold short:py-0 short:text-3xl">{view.name}</h2> : <motion.div key={view.flag} initial={{ x: 420, rotate: 12 }} animate={{ x: 0, rotate: 0 }} transition={{ type: 'spring', stiffness: 170, damping: 19 }} className="mx-auto w-full max-w-[min(24rem,45dvh)] short:max-w-[38dvh] overflow-hidden rounded-3xl border-8 border-white bg-white shadow-[0_8px_0_var(--gd)]">
         <Flag view={view} flag={view.flag} alt="De vlag om te raden" grey={room.type === 'grijs' && view.phase === 'ask'} />
       </motion.div>}
       <TimeBar room={room} view={view} />
@@ -38,7 +38,7 @@ export function Flags({ room, view, me, send, settings }: BoardProps<FlagsView> 
               whileTap={{ scale: 0.95 }}
               className={`relative min-h-20 cursor-pointer short:min-h-16 rounded-3xl p-2 text-xl font-extrabold break-words hyphens-auto shadow-[0_6px_0_var(--gd)] transition-colors ${good ? 'bg-primary text-base-content' : bad ? 'bg-error text-white' : picking ? 'bg-[#8fb3ff] text-base-content' : 'bg-white text-base-content'}`}
             >
-              {flags && <span className="block overflow-hidden rounded-2xl"><Flag view={view} flag={flags[i]} alt={name || `Vlag ${i + 1}`} /></span>}
+              {flags && <span className="block overflow-hidden rounded-2xl"><Flag key={flags[i]} view={view} flag={flags[i]} alt={name || `Vlag ${i + 1}`} /></span>}
               {(name || !flags) && <span aria-hidden={flags && true} className={flags && `absolute inset-x-2 bottom-2 rounded-b-2xl px-1 text-base ${good ? 'bg-primary' : bad ? 'bg-error' : 'bg-white'}`}>{good ? '✓ ' : bad ? '✕ ' : ''}{name}</span>}
               {view.phase === 'reveal' && room.opponent && (
                 <span className="absolute -top-2 right-1 flex">
