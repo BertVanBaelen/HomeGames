@@ -27,9 +27,9 @@ export function Install() {
         <h2 className="text-3xl font-semibold">Download de app</h2>
         <p>Met de app speel je ook zonder internet, alleen of tegen de computer.</p>
         {APPLE ? (
-          <ol className="flex flex-col gap-3 py-2">
+          <ol className="flex flex-col gap-2">
             {STEPS.map(([icon, text], i) => (
-              <li key={i} className="flex items-center gap-4 rounded-3xl bg-base-200 p-3">
+              <li key={i} className="flex items-center gap-4 rounded-3xl bg-base-200 px-3 py-2">
                 <svg aria-hidden="true" className="shrink-0" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#2457d6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{icon}</svg>
                 <span>{text}</span>
               </li>

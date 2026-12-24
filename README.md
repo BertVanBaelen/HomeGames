@@ -1,6 +1,6 @@
 # HomeGames
 
-Een Home Assistant-add-on met een speelse website vol spelletjes: OXO, Uno, 4 op een rij, Vlaggen raden en Landen raden. Alleen tegen de computer, of met twee op twee toestellen. Inloggen gaat met een passkey, en alleen voor de e-mailadressen die jij in de instellingen zet. Die spelers kunnen met een spelcode even een vriend laten meespelen.
+Een Home Assistant-add-on met een speelse website vol spelletjes: OXO, Uno, 4 op een rij, Vlaggen raden en Landen raden. Alleen tegen de computer, of met twee op twee toestellen. Je kunt de site als app installeren en dan ook zonder internet alleen spelen. Inloggen gaat met een passkey, en alleen voor de e-mailadressen die jij in de instellingen zet. Die spelers kunnen met een spelcode even een vriend laten meespelen.
 
 ## Installeren
 
@@ -18,7 +18,7 @@ npm test                         # spelregels, inloggen en lobby
 npm run build && npm run e2e     # acht spelers in echte browsers
 ```
 
-De server staat in `src/server`, de website in `src/web` en de berichten ertussen in `src/shared/protocol.ts`. Het ontwerp staat in [docs/superpowers/specs](docs/superpowers/specs/2026-12-23-homegames-design.md).
+De server staat in `src/server`, de website in `src/web`, en de spelregels en de berichten ertussen in `src/shared`. Alleen spelen gebeurt volledig in de browser. Het ontwerp staat in [docs/superpowers/specs](docs/superpowers/specs/2026-12-23-homegames-design.md).
 
 Een nieuwe versie uitbrengen: verhoog `version` in `homegames/config.yaml`, beschrijf ze in `homegames/CHANGELOG.md` en zet dat op `main`. Als alle controles slagen, publiceert GitHub Actions de image.
 

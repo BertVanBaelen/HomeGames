@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0
+
+- Zet HomeGames als app op je telefoon, tablet of pc met de knop "Download de app" in de lobby.
+- Speel alle spelletjes zonder internet, tegen de computer of alleen.
+- Een spel dat je alleen speelt, loopt door als je verbinding wegvalt en staat er nog als je de app sluit.
+- Vernieuw na deze update één keer de pagina's die nog openstaan. Vanaf nu gaat dat vanzelf.
+
 ## 0.3.0
 
 - Speel met gasten: tik in de lobby op "Delen met gasten" en geef je vrienden de code. Zij hebben geen e-mailadres of passkey nodig en spelen enkel met jou.

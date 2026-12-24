@@ -33,14 +33,25 @@ Vrienden die niet op de lijst staan, kunnen even meespelen met een spelcode.
 
 De code werkt voor hoogstens 10 gasten tegelijk, tot je op **Stoppen met delen** tikt of uitlogt. Ze stopt ook als er een uur geen spel met een gast was en niemand bijkwam. Dan zijn ook je gasten weg. Een gast speelt enkel met jou en ziet alleen jouw naam.
 
+## De app, ook zonder internet
+
+Tik in de lobby op **Download de app**.
+
+- **Android, Windows en Mac met Chrome of Edge:** bevestig, en de app staat op je toestel.
+- **iPhone en iPad:** volg de stappen op het scherm, in Safari. Open de app daarna één keer met internet en log in, want ze staat los van Safari.
+
+Staat er in de app **Klaar om offline te spelen**, dan werken alle spelletjes zonder internet, tegen de computer of alleen. Samen spelen kan zodra je weer verbinding hebt.
+
+Een spel dat je alleen speelt, blijft op dat toestel staan tot je het afmaakt of verlaat. Uitloggen wist het.
+
 ## Goed om te weten
 
 - **Elke speler op de lijst** kan gasten binnenlaten. Van een gast wordt niets bewaard.
-
+- **Een nieuwe versie** komt vanzelf op elk toestel zodra het verbinding heeft. De pagina laadt dan één keer opnieuw.
 - **Een adres weghalen** wist bij de volgende start ook de naam en de passkeys van die speler. Zet je het adres terug, dan begint die speler opnieuw.
 - **Een andere domeinnaam** betekent dat iedereen een nieuwe passkey moet maken, met een nieuwe code. Een passkey hoort bij één domein.
 - **De e-mailadressen** gaan naar Resend om de code te versturen. Andere spelers zien alleen je naam.
-- **De add-on stopt even** tijdens een back-up van Home Assistant. Lopende spelletjes gaan dan verloren, en gasten hebben een nieuwe code nodig.
+- **De add-on stopt even** tijdens een back-up van Home Assistant. Lopende spelletjes met twee gaan dan verloren, en gasten hebben een nieuwe code nodig.
 
 ## Als het niet lukt
 
@@ -49,4 +60,5 @@ De code werkt voor hoogstens 10 gasten tegelijk, tot je op **Stoppen met delen**
 | Geen mail | Kijk bij je spam en in het logboek van de add-on. Staat het adres op de lijst en is de add-on daarna herstart? |
 | "Een passkey maken kan nog niet" | De Resend-sleutel of de afzender is nog leeg. |
 | Een foutmelding over https | Open de site via je domeinnaam, niet via het ip-adres. |
+| "Download de app" installeert niet meteen | Volg de uitleg in het venster, of open de site in Chrome of Edge. |
 | De add-on start niet | Kijk in het logboek. |

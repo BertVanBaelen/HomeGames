@@ -59,7 +59,7 @@ De kant-en-klare `vite-plugin-pwa` maakt het manifest en de service worker.
 ## Bijwerken
 
 - Een nieuwe versie wordt opgehaald zodra de site verbinding heeft, ook als de pagina nog openstond toen de add-on herstartte. Daarna laadt de pagina één keer opnieuw. Een spel alleen gaat dan gewoon verder.
-- `sw.js` en `index.html` worden nooit door de browser zelf bewaard, zodat een update altijd aankomt.
+- De browser vraagt `sw.js` en `index.html` telkens opnieuw aan de server, zodat een update altijd aankomt.
 
 ## Testen
 
