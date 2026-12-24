@@ -13,8 +13,8 @@ Elke speler wil het spel naar eigen smaak: de ene wil dat speelbare Uno-kaarten 
 | **Versie** | het hele spel, voor beide spelers | wie het spel start of uitnodigt | je laatste keuze per spel, op je toestel |
 | **Voor jou** | enkel wat jij ziet en hoe jij tikt | elke speler zelf, ook tijdens het spel | per speler, op je toestel |
 
-- Tik in de lobby op een spel: onder de naam staat een knop met de versie en een tandwiel. Die opent de instellingen van dat spel.
-- In het spel zelf staat het tandwiel naast de naam. Daar staat ook wat deze versie inhoudt. De versie van een lopend spel verandert niet.
+- Tik in de lobby op een spel: onder de naam staat de knop “Instellingen” met de gekozen versie. Die opent de instellingen van dat spel.
+- In het spel zelf staat rechts bovenaan een knop met schuifjes. Daar staat ook wat deze versie inhoudt. De versie van een lopend spel verandert niet.
 - De uitnodiging noemt de versie en legt ze in één zin uit. "Nog een keer" speelt dezelfde versie.
 - Een gast kiest geen versie, want een gast start geen spel. "Voor jou" kan een gast wel instellen.
 - Alles werkt ook zonder internet.

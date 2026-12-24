@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import type { GameId, Snapshot } from '../shared/protocol.ts';
+import type { Choice, Snapshot } from '../shared/protocol.ts';
 import { nextSolo, playSolo, readSolo, soloRoom, startSolo, type Solo } from '../shared/solo.ts';
 import type { Send } from './server.ts';
 
@@ -29,7 +29,7 @@ export function useSolo() {
     const wait = setTimeout(() => setSolo(next.next()), next.ms);
     return () => clearTimeout(wait);
   }, [solo]);
-  const start = (game: GameId, region: string) => setSolo(startSolo(game, region));
+  const start = (choice: Choice) => setSolo(startSolo(choice));
   const play: Send = (msg) => setSolo((s) => s && playSolo(s, msg));
   return { room, start, play };
 }

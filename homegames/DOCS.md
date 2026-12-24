@@ -23,6 +23,26 @@ Herstart de add-on na elke wijziging.
 
 Kies **Eerste keer op dit toestel?**, vul je e-mailadres in en daarna de code uit de mail. Dan maak je een passkey. Vanaf dan log je in met je vingerafdruk, gezicht of pincode. Je kunt op elk toestel een eigen passkey maken.
 
+## Versies en instellingen
+
+Tik in de lobby op een spel en dan op **Instellingen**. Je kiest er twee dingen:
+
+**Welke versie?** Klassiek, of een van deze:
+
+| Spel | Versies |
+|---|---|
+| OXO | **Groot bord:** 5 op 5, vier op een rij wint. **Omgekeerd:** wie drie op een rij maakt, verliest. **Verdwijnen:** bij je vierde teken verdwijnt je oudste. |
+| Uno | **Gek:** vier keer zoveel +2 en +4. **Drie kleuren:** zonder geel. **Snel:** beginnen met 4 kaarten. **Rustig:** enkel cijfers en "kies een kleur". |
+| 4 op een rij | **Vijf op een rij:** op een groter bord. **Omgekeerd:** wie vier op een rij maakt, verliest. |
+| Vlaggen raden | **Bliksem:** 5 seconden per vlag. **Zwart-wit:** de kleuren komen pas bij het antwoord. **Kies de vlag:** kies uit vier vlaggen. |
+| Landen raden | **Bliksem:** 10 seconden per land. **Vlaggenjacht:** zoek het land bij een vlag. **Hoofdsteden:** zoek het land bij een hoofdstad. |
+
+Speel je samen, dan geldt de versie van wie uitnodigt. De ander ziet ze in de uitnodiging.
+
+**Enkel voor jou** gaat over hoe jij speelt, bijvoorbeeld of speelbare Uno-kaarten omhoog springen, of je een tip wilt. Dat kun je ook tijdens het spel veranderen, met de knop rechts bovenaan. De ander merkt er niets van.
+
+Je keuzes blijven bewaard op dat toestel, voor elke speler apart.
+
 ## Spelen met gasten
 
 Vrienden die niet op de lijst staan, kunnen even meespelen met een spelcode.

@@ -1,9 +1,12 @@
 import confetti from 'canvas-confetti';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { GAMES, WITH_REGION, type GameId, type Room, type Seat, type Snapshot } from '../shared/protocol.ts';
+import { games } from '../shared/games/index.ts';
+import { CLASSIC, typeOf } from '../shared/games/types.ts';
+import { GAMES, WITH_REGION, type Choice, type Room, type Seat, type Snapshot } from '../shared/protocol.ts';
 import { WORLD } from '../shared/regions.ts';
 import type { Send } from './server.ts';
+import type { Settings } from './settings.tsx';
 
 /** The default one draws in a worker made from a blob, which our security rules block. */
 const party = confetti.create(undefined, { resize: true, disableForReducedMotion: true });
@@ -12,6 +15,7 @@ export interface BoardProps<V> {
   room: Room;
   view: V;
   send: Send;
+  settings: Settings;
 }
 export const STATUS = { online: 'Online', playing: 'Speelt', offline: 'Niet online' };
 export const pop = { type: 'spring', stiffness: 500, damping: 18 } as const;
@@ -46,13 +50,15 @@ export function Modal({ open, label, onClose, children }: { open: boolean; label
   }, [open]);
   return (
     <dialog ref={dialog} className="modal modal-bottom sm:modal-middle" aria-label={label} onCancel={(e) => { e.preventDefault(); onClose(); }}>
-      <div className="modal-box flex flex-col gap-3">{children}</div>
+      <div className="modal-box flex flex-col gap-3 text-base-content">{children}</div>
       <button type="button" className="modal-backdrop" aria-label="Sluiten" onClick={onClose} />
     </dialog>
   );
 }
 
-const title = (game: GameId, region: string | null) => (region && region !== WORLD ? `${GAMES[game]} (${region})` : GAMES[game]);
+/** What is special about a game: part of the world and version, when they are not the usual ones. */
+export const special = ({ game, region, type }: Choice) => [region !== WORLD && region, type !== CLASSIC && typeOf(games[game].types, type).name].filter(Boolean).join(', ');
+const title = (choice: Choice) => GAMES[choice.game] + (special(choice) && ` (${special(choice)})`);
 /** The question of someone who wants to play with you. */
 export function Invited({ invite, send }: { invite: Snapshot['invite']; send: Send }) {
   return (
@@ -61,8 +67,9 @@ export function Invited({ invite, send }: { invite: Snapshot['invite']; send: Se
         <motion.section role="alert" initial={{ y: 120, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 120, opacity: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 20 }} className="sticky bottom-4 mx-auto mt-auto flex w-full max-w-md flex-col gap-4 rounded-box bg-base-100 p-5 shadow-xl">
           <div className="flex items-center gap-3 text-lg">
             <motion.span animate={{ rotate: [0, -12, 12, 0] }} transition={{ repeat: Infinity, duration: 1.2, repeatDelay: 0.8 }}><Avatar name={invite.name} /></motion.span>
-            {invite.name} daagt je uit voor {title(invite.game, invite.region)}
+            {invite.name} daagt je uit voor {title(invite)}
           </div>
+          {invite.type !== CLASSIC && <p>{typeOf(games[invite.game].types, invite.type).about}</p>}
           <div className="flex gap-3">
             <button type="button" className="btn btn-secondary btn-lg flex-1" onClick={() => send({ t: 'answer', yes: true })}>Speel mee</button>
             <button type="button" className="btn btn-lg flex-1 bg-base-100" onClick={() => send({ t: 'answer', yes: false })}>Nu niet</button>

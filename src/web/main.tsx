@@ -4,7 +4,7 @@ import './styles.css';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { GameId } from '../shared/protocol.ts';
+import type { Choice } from '../shared/protocol.ts';
 import { dropSolo, forget, keepOffline, recall, remember, useSolo, useUpdates } from './device.ts';
 import { GameRoom } from './GameRoom.tsx';
 import { Visit } from './Guests.tsx';
@@ -59,17 +59,17 @@ function Online({ offline, onSignedOut }: { offline: boolean; onSignedOut: () =>
   const state = server.state ?? { me, players: [], code: null, host: null, invite: null, room: null };
   const screen = state.room?.id ?? solo.room?.id ?? 'lobby';
   const logout = () => void post('/api/logout').then(onSignedOut, () => {});
-  const start = (game: GameId, region: string) => (state.invite?.dir === 'in' ? server.say(`${state.invite.name} daagde jou net uit`) : solo.start(game, region));
+  const start = (choice: Choice) => (state.invite?.dir === 'in' ? server.say(`${state.invite.name} daagde jou net uit`) : solo.start(choice));
   return (
     <>
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={screen} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
           {state.room ? (
-            <GameRoom room={state.room} me={state.me.name} guest={state.host !== null} lost={!connected} send={send} />
+            <GameRoom room={state.room} me={state.me} guest={state.host !== null} lost={!connected} send={send} />
           ) : state.host ? (
             <Visit state={state} host={state.host} send={send} onStop={logout} />
           ) : solo.room ? (
-            <GameRoom room={solo.room} me={me.name} send={solo.play} />
+            <GameRoom room={solo.room} me={me} send={solo.play} />
           ) : (
             <Lobby state={state} online={connected} notice={notice} send={send} onAlone={start} onLogout={logout} />
           )}

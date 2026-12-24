@@ -1,47 +1,45 @@
 import { motion } from 'motion/react';
-import { lazy, type ComponentType } from 'react';
+import { useEffect, useState } from 'react';
 import type { FlagsView, Seat } from '../../shared/protocol.ts';
-import { Avatar, NotLoaded, opponentName, otherSeat, Status, type BoardProps } from '../ui.tsx';
+import { Avatar, opponentName, otherSeat, Status, type BoardProps } from '../ui.tsx';
+import { Flag } from './Flag.tsx';
 import { Quiz, TimeBar } from './Quiz.tsx';
 
-const Picture = ({ src }: { src: string }) => <img src={src} alt="De vlag om te raden" className="block aspect-[4/3] w-full" />;
-/** All flags together are large, so they only come along when someone plays alone. */
-const OwnPicture = lazy<ComponentType<{ code: string }>>(() =>
-  import('virtual:flags').then(
-    ({ default: flags }) => ({ default: ({ code }) => <Picture src={`data:image/svg+xml,${encodeURIComponent(flags[code])}`} /> }),
-    () => ({ default: () => <NotLoaded text="De vlaggen konden niet laden." /> }),
-  ),
-);
-
-export function Flags({ room, view, me, send }: BoardProps<FlagsView> & { me: string }) {
+export function Flags({ room, view, me, send, settings }: BoardProps<FlagsView> & { me: string }) {
   const { seat } = room, them = otherSeat(seat);
   const right = view.answer !== null && view.mine === view.answer;
   const picked = (s: Seat, i: number) => (s === seat ? view.mine : view.theirs) === i;
-  const text = view.phase === 'reveal' ? (right ? 'Juist!' : `Dit is ${view.options[view.answer!]}`) : view.mine !== null ? `Wachten op ${opponentName(room)}` : 'Welk land is dit?';
+  const { flags } = view, asking = view.phase === 'ask' && view.mine === null;
+  /** The answer that still needs a second tap. */
+  const [chosen, setChosen] = useState<number | null>(null);
+  useEffect(() => setChosen(null), [view.flag]);
+  const answer = (pick: number) => (settings.confirm && asking && chosen !== pick ? setChosen(pick) : send({ t: 'move', move: { flag: view.flag, pick } }));
+  const text = view.phase === 'reveal' ? (right ? 'Juist!' : flags ? 'Niet juist' : `Dit is ${view.options[view.answer!]}`) : !asking ? `Wachten op ${opponentName(room)}` : chosen !== null ? 'Tik nog eens' : flags ? 'Welke vlag is het?' : 'Welk land is dit?';
   return (
     <Quiz room={room} view={view} me={me} send={send} what="vlaggen">
-      <motion.div key={view.flag} initial={{ x: 420, rotate: 12 }} animate={{ x: 0, rotate: 0 }} transition={{ type: 'spring', stiffness: 170, damping: 19 }} className="mx-auto w-full max-w-[min(24rem,45dvh)] short:max-w-[38dvh] overflow-hidden rounded-3xl border-8 border-white bg-white shadow-[0_8px_0_var(--gd)]">
-        {view.code ? <OwnPicture code={view.code} /> : <Picture src={`/api/flag/${view.flag}`} />}
-      </motion.div>
+      {flags ? <h2 className="py-2 text-center text-4xl leading-tight font-semibold">{view.name}</h2> : <motion.div key={view.flag} initial={{ x: 420, rotate: 12 }} animate={{ x: 0, rotate: 0 }} transition={{ type: 'spring', stiffness: 170, damping: 19 }} className="mx-auto w-full max-w-[min(24rem,45dvh)] short:max-w-[38dvh] overflow-hidden rounded-3xl border-8 border-white bg-white shadow-[0_8px_0_var(--gd)]">
+        <Flag view={view} flag={view.flag} alt="De vlag om te raden" grey={room.type === 'grijs' && view.phase === 'ask'} />
+      </motion.div>}
       <TimeBar room={room} view={view} />
-      <Status room={room} send={send}>{text}</Status>
+      <Status room={room} send={send}>{text}{settings.tips && asking && view.area && <span className="text-lg">Tip: {view.area}</span>}</Status>
       <div className="grid grid-cols-2 gap-4 short:gap-3">
         {view.options.map((name, i) => {
           const good = view.answer === i, bad = view.answer !== null && !good && view.mine === i;
-          const chosen = view.answer === null && view.mine === i;
+          const picking = view.answer === null && (view.mine ?? chosen) === i;
           return (
             <motion.button
               key={i}
               type="button"
               aria-disabled={view.mine !== null || view.phase !== 'ask'}
-              aria-pressed={view.mine === i}
-              onClick={() => send({ t: 'move', move: { flag: view.flag, pick: i } })}
+              aria-pressed={(view.mine ?? chosen) === i}
+              onClick={() => answer(i)}
               animate={good ? { scale: [1, 1.08, 1] } : bad ? { x: [0, -9, 9, -5, 0] } : {}}
               transition={{ duration: 0.4 }}
               whileTap={{ scale: 0.95 }}
-              className={`relative min-h-20 cursor-pointer short:min-h-16 rounded-3xl p-2 text-xl font-extrabold break-words hyphens-auto shadow-[0_6px_0_var(--gd)] transition-colors ${good ? 'bg-primary text-base-content' : bad ? 'bg-error text-white' : chosen ? 'bg-[#cfe0ff] text-base-content' : 'bg-white text-base-content'}`}
+              className={`relative min-h-20 cursor-pointer short:min-h-16 rounded-3xl p-2 text-xl font-extrabold break-words hyphens-auto shadow-[0_6px_0_var(--gd)] transition-colors ${good ? 'bg-primary text-base-content' : bad ? 'bg-error text-white' : picking ? 'bg-[#8fb3ff] text-base-content' : 'bg-white text-base-content'}`}
             >
-              {good ? '✓ ' : bad ? '✕ ' : ''}{name}
+              {flags && <span className="block overflow-hidden rounded-2xl"><Flag view={view} flag={flags[i]} alt={name || `Vlag ${i + 1}`} /></span>}
+              {(name || !flags) && <span aria-hidden={flags && true} className={flags && `absolute inset-x-2 bottom-2 rounded-b-2xl px-1 text-base ${good ? 'bg-primary' : bad ? 'bg-error' : 'bg-white'}`}>{good ? '✓ ' : bad ? '✕ ' : ''}{name}</span>}
               {view.phase === 'reveal' && room.opponent && (
                 <span className="absolute -top-2 right-1 flex">
                   {picked(seat, i) && <Avatar name={me} size={28} />}

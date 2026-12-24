@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0
+
+- Kies bij elk spel een versie, zoals een gekke Uno vol +2 en +4, Uno met drie kleuren, OXO op een groot bord of hoofdsteden zoeken op de kaart. Er zijn 15 nieuwe versies.
+- Stel per spel in hoe jij speelt, bijvoorbeeld of speelbare Uno-kaarten omhoog springen. Dat geldt enkel voor jou en kan ook tijdens het spel.
+
 ## 0.4.0
 
 - Zet HomeGames als app op je telefoon, tablet of pc met de knop "Download de app" in de lobby.

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { countryName } from '../shared/countries.ts';
-import type { FlagsView, MapView, Snapshot, ToClient } from '../shared/protocol.ts';
+import type { FlagsView, GridView, MapView, Snapshot, ToClient } from '../shared/protocol.ts';
 import { REGIONS } from '../shared/regions.ts';
 import { Lobby } from './lobby.ts';
 
@@ -27,7 +27,7 @@ const oxoWin = () => [['n', 0], ['s', 3], ['n', 1], ['s', 4], ['n', 2]].forEach(
 describe('inviting', () => {
   test('accepting starts the same game for both', () => {
     lobby.handle('n', { t: 'invite', game: 'vier', to: 's' });
-    expect([last('n').invite, last('s').invite]).toEqual([{ dir: 'out', game: 'vier', region: null, name: 'Sam' }, { dir: 'in', game: 'vier', region: null, name: 'Noor' }]);
+    expect([last('n').invite, last('s').invite]).toEqual([{ dir: 'out', game: 'vier', region: null, type: 'klassiek', name: 'Sam' }, { dir: 'in', game: 'vier', region: null, type: 'klassiek', name: 'Noor' }]);
     lobby.handle('s', { t: 'answer', yes: true });
     expect([room('n'), room('s')]).toMatchObject([{ game: 'vier', seat: 0, opponent: { name: 'Sam' } }, { game: 'vier', seat: 1, opponent: { name: 'Noor' } }]);
     expect(room('n')!.id).toBe(room('s')!.id);
@@ -60,7 +60,7 @@ describe('inviting', () => {
   test('two people inviting each other: the first one counts', () => {
     lobby.handle('n', { t: 'invite', game: 'oxo', to: 's' });
     lobby.handle('s', { t: 'invite', game: 'uno', to: 'n' });
-    expect(last('s').invite).toEqual({ dir: 'in', game: 'oxo', region: null, name: 'Noor' });
+    expect(last('s').invite).toEqual({ dir: 'in', game: 'oxo', region: null, type: 'klassiek', name: 'Noor' });
     expect(notices('s')).toEqual(['Noor daagde jou net uit']);
   });
   test('an invite ends when one of them leaves', () => {
@@ -156,10 +156,45 @@ describe('a lost connection', () => {
   });
 });
 
+describe('choosing a version', () => {
+  test('the invite, the game and every next round are that version', () => {
+    lobby.handle('n', { t: 'invite', game: 'oxo', type: 'groot', to: 's' });
+    expect(last('s').invite).toEqual({ dir: 'in', game: 'oxo', region: null, type: 'groot', name: 'Noor' });
+    lobby.handle('s', { t: 'answer', yes: true });
+    for (let round = 1; round <= 3; round++) {
+      expect(room('n')).toMatchObject({ type: 'groot', round });
+      const view = () => room('n')!.view as GridView;
+      expect(view().board).toHaveLength(25);
+      // The first player makes a row at the top, the other one stays at the bottom.
+      const first = view().turn === room('n')!.seat ? ['n', 's'] : ['s', 'n'];
+      for (const [i, move] of [0, 24, 1, 23, 2, 21, 3].entries()) lobby.handle(first[i % 2], { t: 'move', move });
+      for (const id of ['n', 's']) lobby.handle(id, { t: 'again' });
+    }
+  });
+  test('an unknown version, one of another game or none at all is the classic one', () => {
+    for (const type of [undefined, 'gek', 'toString', 5]) {
+      lobby.handle('n', { t: 'invite', game: 'oxo', type, to: 's' });
+      lobby.handle('s', { t: 'answer', yes: true });
+      expect([room('n')!.type, (room('n')!.view as GridView).board.length]).toEqual(['klassiek', 9]);
+      lobby.handle('n', { t: 'leave' });
+    }
+  });
+  test('only the players get the pictures that are on screen', () => {
+    lobby.handle('n', { t: 'invite', game: 'vlaggen', type: 'omgekeerd', to: 's' });
+    lobby.handle('s', { t: 'answer', yes: true });
+    const { flag, flags: four } = flags('n');
+    for (const f of four!) expect([lobby.flag('n', f), lobby.flag('l', f)]).toEqual([expect.stringMatching(/^[a-z]{2}$/), null]);
+    expect([lobby.flag('n', flag), flags('n').codes]).toEqual([null, undefined]);
+    lobby.handle('n', { t: 'leave' });
+    duo('oxo');
+    expect(lobby.flag('n', four![0])).toBeNull();
+  });
+});
+
 describe('choosing a region', () => {
   test('it is shown in the invite and stays for the next round', () => {
     lobby.handle('n', { t: 'invite', game: 'landen', region: 'Europa', to: 's' });
-    expect(last('s').invite).toEqual({ dir: 'in', game: 'landen', region: 'Europa', name: 'Noor' });
+    expect(last('s').invite).toEqual({ dir: 'in', game: 'landen', region: 'Europa', type: 'klassiek', name: 'Noor' });
     lobby.handle('s', { t: 'answer', yes: true });
     expect(room('n')!.region).toBe('Europa');
     const europe = REGIONS.Europa.map(countryName);
@@ -198,9 +233,9 @@ test('one answer does not give the other player more time, and still counts when
 test('a flag can only be looked up by its players while it is on screen', () => {
   lobby.connect('l');
   duo('vlaggen');
-  const { flag, code } = flags('n');
+  const { flag, codes } = flags('n');
   // That would be the answer.
-  expect(code).toBeUndefined();
+  expect(codes).toBeUndefined();
   expect(lobby.flag('n', flag)).toMatch(/^[a-z]{2}$/);
   expect([lobby.flag('l', flag), lobby.flag('n', 'x')]).toEqual([null, null]);
 });

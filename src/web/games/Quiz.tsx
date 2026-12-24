@@ -4,7 +4,7 @@ import type { QuizView } from '../../shared/protocol.ts';
 import { Scores, Status, type BoardProps } from '../ui.tsx';
 
 /** What Vlaggen raden and Landen raden share: the score, the ten steps and the end. */
-export function Quiz({ room, view, me, send, what, children }: BoardProps<QuizView<unknown>> & { me: string; what: string; children: ReactNode }) {
+export function Quiz({ room, view, me, send, what, children }: Omit<BoardProps<QuizView<unknown>>, 'settings'> & { me: string; what: string; children: ReactNode }) {
   const mine = view.log[room.seat];
   const correct = view.log.map((l) => l.filter(Boolean).length) as [number, number];
   return (
@@ -26,11 +26,11 @@ export function Quiz({ room, view, me, send, what, children }: BoardProps<QuizVi
   );
 }
 
-/** Runs down while there is a time limit, which is only when playing together. */
+/** Runs down while there is a time limit: when playing together or against the clock. */
 export function TimeBar({ room, view }: Pick<BoardProps<QuizView<unknown>>, 'room' | 'view'>) {
   // Every message from the server brings the time that is left, so the bar starts again from there.
   const arrived = useMemo(() => performance.now(), [room.timer]);
-  if (!room.opponent) return null;
+  if (!room.opponent && room.type !== 'snel') return null;
   return (
     <div className="h-3 shrink-0 overflow-hidden rounded-full" role="presentation">
       {view.phase === 'ask' && room.timer && (

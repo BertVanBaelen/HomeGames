@@ -1,4 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
+import { oxo } from '../../shared/games/oxo.ts';
+import { vier } from '../../shared/games/vier.ts';
 import type { GridView, Seat } from '../../shared/protocol.ts';
 import { opponentName, owner, pop, Scores, Status, type BoardProps } from '../ui.tsx';
 
@@ -19,16 +21,16 @@ function Mark({ seat, wins, size = '66%' }: { seat: Seat; wins?: boolean; size?:
   );
 }
 
-export function Oxo({ room, view, me, send }: Props) {
-  const mine = view.turn === room.seat;
+export function Oxo({ room, view, me, send, settings }: Props) {
+  const mine = view.turn === room.seat, tips = settings.tips ? oxo.decisive(view, room.seat) : [];
   return (
     <>
       <Scores room={room} me={me} turn={view.turn} marks={[<Mark key="x" seat={0} size={26} />, <Mark key="o" seat={1} size={26} />]} />
-      <div className="mx-auto grid w-full max-w-[min(30rem,60dvh)] grid-cols-3 gap-3 rounded-[2.2rem] bg-(--gd) p-3">
+      <div className={`mx-auto grid w-full max-w-[min(30rem,60dvh)] rounded-[2.2rem] bg-(--gd) ${view.width > 3 ? 'gap-2 p-2.5' : 'gap-3 p-3'}`} style={{ gridTemplateColumns: `repeat(${view.width}, 1fr)` }}>
         <AnimatePresence initial={false}>
           {view.board.map((cell, i) => (
-            <motion.button key={`${room.round} ${i}`} type="button" whileTap={{ scale: 0.92 }} aria-disabled={!mine || cell !== null} aria-label={`Vak ${i + 1}, ${cell === null ? 'leeg' : owner(room, cell)}`} onClick={() => send({ t: 'move', move: i })} className="flex aspect-square cursor-pointer items-center justify-center rounded-3xl bg-white">
-              {cell !== null && <Mark seat={cell} wins={view.line?.includes(i)} />}
+            <motion.button key={`${room.round} ${i}`} type="button" whileTap={{ scale: 0.92 }} aria-disabled={!mine || cell !== null} aria-label={`Vak ${i + 1}, ${cell === null ? 'leeg' : owner(room, cell)}${view.fading === i ? ', verdwijnt straks' : ''}${tips.includes(i) ? ', kan het spel beslissen' : ''}`} onClick={() => send({ t: 'move', move: i })} className={`flex aspect-square cursor-pointer items-center justify-center ${view.width > 3 ? 'rounded-2xl' : 'rounded-3xl'} transition-colors ${tips.includes(i) ? 'bg-[#ffd866]' : 'bg-white'}`}>
+              {cell !== null && <span className={`flex h-full w-full items-center justify-center transition-opacity ${view.fading === i ? 'opacity-35' : ''}`}><Mark seat={cell} wins={view.line?.includes(i)} /></span>}
             </motion.button>
           ))}
         </AnimatePresence>
@@ -46,20 +48,21 @@ const Disc = ({ seat }: { seat: Seat }) => (
   </svg>
 );
 
-export function Vier({ room, view, me, send }: Props) {
-  const mine = view.turn === room.seat;
+export function Vier({ room, view, me, send, settings }: Props) {
+  const mine = view.turn === room.seat, tips = settings.tips ? vier.decisive(view, room.seat) : [];
+  const w = view.width, h = view.board.length / w;
   const mark = (seat: Seat) => <span key={seat} className="h-7 w-7 shrink-0"><Disc seat={seat} /></span>;
   return (
     <>
       <Scores room={room} me={me} turn={view.turn} marks={[mark(0), mark(1)]} />
-      <div className="mx-auto -mt-1 grid w-[calc(100%+1rem)] max-w-[min(31rem,70dvh)] -translate-x-2 grid-cols-7 rounded-[1.8rem] bg-(--gd) p-2 shadow-[0_10px_0_#0e2768] sm:w-full sm:translate-x-0">
-        {[0, 1, 2, 3, 4, 5, 6].map((col) => {
-          const cells = [0, 1, 2, 3, 4, 5].map((row) => row * 7 + col);
+      <div className="mx-auto -mt-1 grid w-[calc(100%+1rem)] max-w-[min(31rem,70dvh)] -translate-x-2 rounded-[1.8rem] bg-(--gd) p-2 shadow-[0_10px_0_#0e2768] sm:w-full sm:translate-x-0" style={{ gridTemplateColumns: `repeat(${w}, 1fr)` }}>
+        {Array.from({ length: w }, (_, col) => {
+          const cells = Array.from({ length: h }, (_, row) => row * w + col);
           const filled = cells.flatMap((i) => view.board[i] ?? []).reverse();
           return (
-            <button key={col} type="button" aria-disabled={!mine || filled.length === 6} aria-label={`Kolom ${col + 1}, ${filled.length ? `van onder naar boven: ${filled.map((seat) => owner(room, seat)).join(', ')}` : 'leeg'}`} onClick={() => send({ t: 'move', move: col })} className="flex cursor-pointer flex-col gap-1.5 overflow-hidden rounded-3xl p-[3px] py-1 transition-colors hover:bg-white/10">
+            <button key={col} type="button" aria-disabled={!mine || filled.length === h} aria-label={`Kolom ${col + 1}, ${filled.length ? `van onder naar boven: ${filled.map((seat) => owner(room, seat)).join(', ')}` : 'leeg'}${cells.some((i) => tips.includes(i)) ? ', kan het spel beslissen' : ''}`} onClick={() => send({ t: 'move', move: col })} className="flex cursor-pointer flex-col gap-1.5 overflow-hidden rounded-3xl p-[3px] py-1 transition-colors hover:bg-white/10">
               {cells.map((i, row) => (
-                <span key={i} className="block aspect-square w-full rounded-full bg-[#0e2768]">
+                <span key={i} className={`block aspect-square w-full rounded-full ${tips.includes(i) ? 'bg-[#8fb3ff] motion-safe:animate-pulse' : 'bg-[#0e2768]'}`}>
                   <AnimatePresence initial={false}>
                     {view.board[i] !== null && (
                       <motion.span key={room.round} className="block h-full w-full" initial={{ y: `${-(row + 1) * 115}%` }} animate={view.line?.includes(i) ? { y: 0, ...wobble } : { y: ['', '0%', '-20%', '0%'].map((y) => y || `${-(row + 1) * 115}%`) }} transition={view.line?.includes(i) ? { ...forever, y: { duration: 0.3 } } : { duration: 0.35 + row * 0.05, times: [0, 0.65, 0.82, 1], ease: 'easeIn' }}>

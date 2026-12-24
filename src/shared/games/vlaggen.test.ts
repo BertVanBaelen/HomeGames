@@ -3,7 +3,7 @@ import type { FlagsView } from '../protocol.ts';
 import { CODES } from '../regions.ts';
 import { flagSvg } from '../../server/flags.ts';
 import { countryName, LOOKALIKES } from '../countries.ts';
-import { flagCode, vlaggen, type FlagsState } from './vlaggen.ts';
+import { vlaggen, type FlagsState } from './vlaggen.ts';
 
 const view = (s: FlagsState, seat: 0 | 1) => vlaggen.view(s, seat) as FlagsView;
 const right = (s: FlagsState) => ({ flag: s.questions[s.at].flag, pick: s.questions[s.at].answer });
@@ -83,8 +83,8 @@ test('together the most correct answers win, equal is a draw', () => {
 test('the view never holds a country code, only the server can look up a flag', () => {
   const s = vlaggen.start(0, false);
   const q = s.questions[0];
-  expect(flagCode(s, q.flag)).toBe(q.options[q.answer]);
-  expect(flagCode(s, s.questions[1].flag)).toBeNull();
+  expect(vlaggen.flag!(s, q.flag)).toBe(q.options[q.answer]);
+  expect(vlaggen.flag!(s, s.questions[1].flag)).toBeNull();
   expect(view(s, 0).options).toEqual(q.options.map(countryName));
   for (const text of Object.values(view(s, 0)).filter((v) => typeof v === 'string')) expect(CODES).not.toContain(text);
 });

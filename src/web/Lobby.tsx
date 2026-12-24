@@ -1,10 +1,12 @@
 import { motion } from 'motion/react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { GAMES, WITH_REGION, type GameId, type Notice, type Snapshot } from '../shared/protocol.ts';
+import { games } from '../shared/games/index.ts';
+import { GAMES, WITH_REGION, type Choice, type GameId, type Notice, type Snapshot } from '../shared/protocol.ts';
 import { CONTINENTS, WORLD } from '../shared/regions.ts';
 import { Share } from './Guests.tsx';
 import { Install } from './Install.tsx';
 import type { Send } from './server.ts';
+import { Sliders, SettingsModal, useSettings } from './settings.tsx';
 import { Avatar, Invited, Modal, pop, STATUS } from './ui.tsx';
 
 const ART: Record<GameId, ReactNode> = {
@@ -23,7 +25,7 @@ interface Props {
   online: boolean;
   notice: Notice | null;
   send: Send;
-  onAlone: (game: GameId, region: string) => void;
+  onAlone: (choice: Choice) => void;
   onLogout: () => void;
 }
 export function Lobby({ state, online, notice, send, onAlone, onLogout }: Props) {
@@ -31,6 +33,8 @@ export function Lobby({ state, online, notice, send, onAlone, onLogout }: Props)
   const [game, setGame] = useState<GameId | null>(null);
   const [region, setRegion] = useState(lastRegion);
   lastRegion = region;
+  const settings = useSettings(me.id), [adjusting, setAdjusting] = useState(false);
+  const type = game && settings.of(game).type;
   const waiting = invite?.dir === 'out';
   const close = () => (waiting ? send({ t: 'cancel' }) : setGame(null));
   // A new invite, or a notice why something is not possible, closes the choice.
@@ -58,7 +62,7 @@ export function Lobby({ state, online, notice, send, onAlone, onLogout }: Props)
           <motion.button
             key={id}
             type="button"
-            onClick={() => setGame(id)}
+            onClick={() => { setGame(id); setAdjusting(false); }}
             initial={{ scale: 0.6, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={{ ...pop, delay: i * 0.06 }}
@@ -82,7 +86,7 @@ export function Lobby({ state, online, notice, send, onAlone, onLogout }: Props)
             <button type="button" className="btn btn-lg bg-base-100" onClick={() => send({ t: 'cancel' })}>Annuleren</button>
           </div>
         ) : (
-          game && (
+          game && type && (
             <>
               <h2 className="mb-1 text-3xl font-semibold">{GAMES[game]}</h2>
               {WITH_REGION.includes(game) && (
@@ -99,13 +103,17 @@ export function Lobby({ state, online, notice, send, onAlone, onLogout }: Props)
                   </select>
                 </label>
               )}
-              <button type="button" className="btn btn-primary btn-xl justify-between border-0" onClick={() => onAlone(game, region)}>
+              <button type="button" className="btn btn-xl justify-between border-0 bg-base-200 text-left" onClick={() => setAdjusting(true)}>
+                <span>Instellingen<span className="block font-sans text-base font-bold">Versie: {games[game].types[type].name}</span></span>
+                <Sliders />
+              </button>
+              <button type="button" className="btn btn-primary btn-xl justify-between border-0" onClick={() => onAlone({ game, region, type })}>
                 {WITH_REGION.includes(game) ? 'Alleen spelen' : 'Tegen de computer'}<span aria-hidden="true">→</span>
               </button>
               <div aria-live="polite" className="flex flex-col gap-3 empty:hidden">
                 {!online && <p className="py-2">Samen spelen kan weer zodra er verbinding is.</p>}
                 {online && players.map((p) => (
-                  <button key={p.id} type="button" disabled={p.status !== 'online'} onClick={() => send({ t: 'invite', game, region, to: p.id })} className="btn btn-xl justify-between border-0 bg-base-200 disabled:bg-base-200/60 disabled:text-base-content/70">
+                  <button key={p.id} type="button" disabled={p.status !== 'online'} onClick={() => send({ t: 'invite', game, region, type, to: p.id })} className="btn btn-xl justify-between border-0 bg-base-200 disabled:bg-base-200/60 disabled:text-base-content/70">
                     <span className="min-w-0 truncate">{p.status === 'online' ? `Samen met ${p.name}` : p.name}{p.guest && ' (gast)'}</span>
                     <span className="text-base">{STATUS[p.status]}</span>
                   </button>
@@ -116,6 +124,7 @@ export function Lobby({ state, online, notice, send, onAlone, onLogout }: Props)
           )
         )}
       </Modal>
+      {game && !waiting && <SettingsModal game={game} open={adjusting} settings={settings.of(game)} onChange={(change) => settings.change(game, change)} onClose={() => setAdjusting(false)} />}
     </main>
   );
 }

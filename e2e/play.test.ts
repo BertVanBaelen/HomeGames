@@ -295,7 +295,7 @@ describe.concurrent('at the same time', () => {
     const mine = [card('rood', 'skip'), card('rood', '5'), card('rood', '7'), card('geel', '1')], top = card('rood', '3');
     const rest = DECK.filter((c) => ![...mine, top].includes(c));
     // A game alone is kept on the device, so this one continues with these cards.
-    const solo = { ...startSolo('uno', WORLD), state: { hands: [mine, rest.slice(0, 5)], stock: rest.slice(5), pile: [top], colour: 'rood', turn: 0, drawn: null, event: null } };
+    const solo = { ...startSolo({ game: 'uno', region: WORLD, type: 'klassiek' }), state: { hands: [mine, rest.slice(0, 5)], stock: rest.slice(5), pile: [top], colour: 'rood', turn: 0, drawn: null, event: null } };
     await eva.page.evaluate((saved) => localStorage.setItem('solo', saved), JSON.stringify(solo));
     await eva.page.reload();
     const hand = eva.page.getByRole('list', { name: 'Jouw kaarten' }).getByRole('button');

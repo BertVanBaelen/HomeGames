@@ -4,10 +4,25 @@ export const GAMES: Record<GameId, string> = { oxo: 'OXO', uno: 'Uno', vier: '4 
 /** Games where you choose which part of the world the countries come from. */
 export const WITH_REGION: readonly GameId[] = ['vlaggen', 'landen'];
 
+/** What someone picks before a game starts. */
+export interface Choice {
+  game: GameId;
+  /** Null for games that have nothing to do with countries. */
+  region: string | null;
+  /** The version, one of the `types` of the game. */
+  type: string;
+}
+
 export interface GridView {
+  type?: string;
   board: (Seat | null)[];
   turn: Seat | null;
+  /** The cells in the order they were taken. */
+  order: number[];
+  width: number;
   line: number[] | null;
+  /** The mark that disappears with the next move. */
+  fading: number | null;
 }
 
 export type Colour = 'rood' | 'geel' | 'groen' | 'blauw';
@@ -22,6 +37,8 @@ export interface UnoView {
   others: number;
   top: Card;
   colour: Colour;
+  /** The colours in this version. */
+  colours: Colour[];
   turn: Seat | null;
   /** True after drawing a playable card: play that card or pass. */
   drawn: boolean;
@@ -38,18 +55,24 @@ export interface QuizView<Pick> {
   answer: Pick | null;
   answered: [boolean, boolean];
   log: [boolean[], boolean[]];
+  /** In which part of the world the country lies, for who wants a tip. */
+  area: string | null;
+  /** Pictures by their random name, only when playing alone: they are then on the device. */
+  codes?: Record<string, string>;
 }
 /** An answer is the place of the country in the options. */
 export interface FlagsView extends QuizView<number> {
   flag: string;
-  /** The country, only when playing alone: the picture is then on the device. */
-  code?: string;
   options: string[];
+  /** When choosing a flag: the four pictures, and the country to choose. The options stay empty until the answer. */
+  flags?: string[];
+  name?: string;
 }
 /** An answer is a country code. */
 export interface MapView extends QuizView<string> {
-  /** The country to find. */
+  /** The country to find, or its capital. Empty as long as only the flag may be known. */
   name: string;
+  flag?: string;
   /** What the countries in the answers are called; empty until they are revealed. */
   names: Record<string, string>;
 }
@@ -63,14 +86,12 @@ export interface Snapshot {
   code: string | null;
   /** Only for a guest: the player who shared the code. */
   host: { name: string; status: Presence } | null;
-  invite: { dir: 'in' | 'out'; game: GameId; region: string | null; name: string } | null;
+  invite: (Choice & { dir: 'in' | 'out'; name: string }) | null;
   room: Room | null;
 }
 
-export interface Room {
+export interface Room extends Choice {
   id: string;
-  game: GameId;
-  region: string | null;
   seat: Seat;
   /** Null when playing alone. */
   opponent: { name: string; away: boolean } | null;
@@ -93,7 +114,7 @@ export type ToClient = ({ t: 'state' } & Snapshot) | Notice | { t: 'bye' } | { t
 export type ToServer =
   /** Whether this device plays a game alone. */
   | { t: 'busy'; busy: boolean }
-  | { t: 'invite'; game: GameId; region?: string; to: string }
+  | ({ t: 'invite'; to: string } & Choice)
   | { t: 'cancel' }
   | { t: 'share' }
   | { t: 'unshare' }

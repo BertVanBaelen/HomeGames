@@ -1,71 +1,15 @@
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import type { AddressInfo, Socket } from 'node:net';
-import { chromium, type Browser, type Page } from 'playwright-core';
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { buildApp } from '../src/server/app.ts';
-import { openDb } from '../src/server/db.ts';
+import type { Socket } from 'node:net';
+import type { Page } from 'playwright-core';
+import { describe, expect, test } from 'vitest';
+import type { buildApp } from '../src/server/app.ts';
 import { WORLD } from '../src/shared/regions.ts';
 import { startSolo } from '../src/shared/solo.ts';
+import { button, problems, shot, site } from './site.ts';
 
-/** Needs a build and an installed Chrome, like the other browser tests. Every test has its own server, which it can stop. */
-const PEOPLE = { noor: 'Noor', sam: 'Sam' };
-const problems: string[] = [], servers: App[] = [];
-type App = Awaited<ReturnType<typeof buildApp>>;
-let browser: Browser;
-
-async function site() {
-  const emails = Object.keys(PEOPLE).map((id) => `${id}@example.com`), db = openDb(':memory:', emails);
-  for (const [id, name] of Object.entries(PEOPLE)) {
-    db.addPlayer({ id, email: `${id}@example.com`, name });
-    db.addSession(createHash('sha256').update(id).digest('hex'), id, Date.now() + 1e7);
-  }
-  let app: App, port = 0;
-  const online = async (change?: (app: App) => void) => {
-    app = await buildApp({ db, emails, sendCode: null });
-    servers.push(app);
-    change?.(app);
-    await app.listen({ port });
-    ({ port } = app.server.address() as AddressInfo);
-  };
-  const offline = () => app.close();
-  await online();
-  const url = `http://localhost:${port}`;
-
-  /** Someone who is already logged in. `app` is how the site looks after it was installed. */
-  const visit = async (id: keyof typeof PEOPLE, { userAgent, app = false }: { userAgent?: string; app?: boolean } = {}) => {
-    const context = await browser.newContext({ viewport: { width: 390, height: 664 }, locale: 'nl-BE', userAgent });
-    await context.addCookies([{ name: '__Host-hg_session', value: id, url: url.replace('http', 'https'), secure: true, httpOnly: true }]);
-    await context.addInitScript((app) => {
-      // The browser's own error page has no storage.
-      if (location.protocol === 'http:') sessionStorage.loads = Number(sessionStorage.loads ?? 0) + 1;
-      const real = matchMedia;
-      // On a computer the open page moves into the window of the app, without loading again.
-      const standalone = Object.assign(new EventTarget(), { matches: app });
-      window.matchMedia = (query) => (query.includes('standalone') ? (standalone as MediaQueryList) : real(query));
-      (window as any).installed = () => { standalone.matches = true; standalone.dispatchEvent(new Event('change')); };
-    }, app);
-    const page = await context.newPage();
-    page.setDefaultTimeout(20_000);
-    page.on('pageerror', (e) => problems.push(e.message));
-    page.on('console', (m) => m.type() === 'error' && !/Failed to load resource|WebSocket (connection|is closed)/.test(m.text()) && problems.push(m.text()));
-    await page.goto(url);
-    await page.getByRole('heading', { name: 'Wat spelen we?' }).waitFor();
-    return { page, context };
-  };
-  return { online, offline, visit, url };
-}
-const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
-const shot = (page: Page, name: string) => page.screenshot({ path: `e2e/shots/${name}.png` });
 const loads = (page: Page) => page.evaluate(() => Number(sessionStorage.loads));
 /** Serves the website as if a newer version came out. */
-const newer = (app: App) => void app.addHook('onRequest', async (req, reply) => req.url === '/sw.js' ? reply.type('text/javascript').send(`${readFileSync('dist/sw.js', 'utf8')}// newer`) : undefined);
-
-beforeAll(async () => void (browser = await chromium.launch({ channel: 'chrome' })));
-afterAll(async () => {
-  await browser?.close();
-  await Promise.all(servers.map((app) => app.close()));
-});
+const newer = (app: Awaited<ReturnType<typeof buildApp>>) => void app.addHook('onRequest', async (req, reply) => req.url === '/sw.js' ? reply.type('text/javascript').send(`${readFileSync('dist/sw.js', 'utf8')}// newer`) : undefined);
 
 describe.concurrent('at the same time', () => {
   test('every game works without internet, continues later, and the others come back', async ({ expect }) => {
@@ -107,8 +51,12 @@ describe.concurrent('at the same time', () => {
     await button(page, '← Lobby').click();
 
     await button(page, 'Landen raden').click();
+    await button(page, 'Instellingen').click();
+    await page.getByRole('radio', { name: 'Vlaggenjacht' }).check();
+    await button(page, 'Klaar').click();
     await button(page, 'Alleen spelen').click();
     await page.getByRole('application').waitFor();
+    await expect.poll(() => page.getByAltText('De vlag om te zoeken').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
     await button(page, '← Lobby').click();
 
     await button(page, 'OXO').click();
@@ -239,7 +187,7 @@ describe.concurrent('at the same time', () => {
     const { offline, visit } = await site();
     const { page, context } = await visit('sam', { app: true });
     await page.getByText('Klaar om offline te spelen').waitFor();
-    await page.evaluate((solo) => localStorage.setItem('solo', solo), JSON.stringify(startSolo('oxo', WORLD)));
+    await page.evaluate((solo) => localStorage.setItem('solo', solo), JSON.stringify(startSolo({ game: 'oxo', region: WORLD, type: 'klassiek' })));
     await button(page, 'Uitloggen').click();
     await page.getByRole('heading', { name: 'Klaar om te spelen?' }).waitFor();
     expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([]);
@@ -266,7 +214,7 @@ describe.concurrent('at the same time', () => {
   test('a saved game that no longer works makes place for the lobby', async ({ expect }) => {
     const { visit } = await site();
     const { page, context } = await visit('noor');
-    for (const broken of [{ ...startSolo('oxo', WORLD), wins: undefined }, { ...startSolo('landen', WORLD), region: 'Atlantis' }]) {
+    for (const broken of [{ ...startSolo({ game: 'oxo', region: WORLD, type: 'klassiek' }), wins: undefined }, { ...startSolo({ game: 'landen', region: WORLD, type: 'klassiek' }), region: 'Atlantis' }]) {
       await page.evaluate((solo) => localStorage.setItem('solo', solo), JSON.stringify(broken));
       await page.reload();
       await page.getByRole('heading', { name: 'Wat spelen we?' }).waitFor();
