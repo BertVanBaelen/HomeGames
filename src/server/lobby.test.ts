@@ -18,7 +18,6 @@ afterEach(() => vi.useRealTimers());
 
 const last = (id: string) => inbox[id].filter((m) => m.t === 'state').at(-1) as Snapshot;
 const room = (id: string) => last(id).room;
-const board = (id: string) => (room(id)!.view as GridView).board;
 const flags = (id: string) => room(id)!.view as FlagsView;
 const notices = (id: string) => inbox[id].flatMap((m) => (m.t === 'notice' ? [m.text] : []));
 const status = (id: string, of: string) => last(id).players.find((p) => p.id === of)!.status;
@@ -64,11 +63,6 @@ describe('inviting', () => {
     expect(last('s').invite).toEqual({ dir: 'in', game: 'oxo', region: null, name: 'Noor' });
     expect(notices('s')).toEqual(['Noor daagde jou net uit']);
   });
-  test('someone who is invited has to answer before playing alone', () => {
-    lobby.handle('n', { t: 'invite', game: 'oxo', to: 's' });
-    lobby.handle('s', { t: 'solo', game: 'uno' });
-    expect([room('s'), notices('s')]).toEqual([null, ['Noor daagde jou net uit']]);
-  });
   test('an invite ends when one of them leaves', () => {
     lobby.handle('n', { t: 'invite', game: 'oxo', to: 's' });
     lobby.disconnect('n');
@@ -88,34 +82,12 @@ describe('playing', () => {
     lobby.handle('s', { t: 'again' });
     expect(room('n')).toMatchObject({ result: null, again: [false, false], wins: [1, 0], round: 2, view: { turn: 1 } });
   });
-  test('alone the computer answers after a second', () => {
-    lobby.handle('n', { t: 'solo', game: 'oxo' });
-    expect(room('n')!.opponent).toBeNull();
-    lobby.handle('n', { t: 'move', move: 4 });
-    expect(board('n').filter((c) => c !== null)).toHaveLength(1);
-    vi.advanceTimersByTime(1000);
-    expect(board('n').filter((c) => c !== null)).toHaveLength(2);
-  });
-  test('every game can be played to the end alone', () => {
-    for (const game of ['oxo', 'vier', 'uno', 'vlaggen']) {
-      lobby.handle('n', { t: 'solo', game });
-      for (let i = 0; i < 3000 && !room('n')!.result; i++) {
-        const v = room('n')!.view as any;
-        const move = game === 'uno' ? (v.hand.find((c: any) => c.ok) ? { play: v.hand.find((c: any) => c.ok).id, colour: 'geel' } : v.drawn ? { pass: true } : { draw: true }) : game === 'vlaggen' ? { flag: v.flag, pick: 0 } : i % 9;
-        lobby.handle('n', { t: 'move', move });
-        vi.advanceTimersByTime(2000);
-      }
-      expect(room('n')!.result).not.toBeNull();
-      lobby.handle('n', { t: 'leave' });
-      expect(room('n')).toBeNull();
-    }
-  });
   test('outsiders and junk change nothing', () => {
     lobby.connect('l');
     duo();
     const before = JSON.stringify(room('n'));
     lobby.handle('l', { t: 'move', move: 0 });
-    for (const junk of [null, 1, 'x', [], {}, { t: 'x' }, { t: 'solo', game: 'toString' }, { t: 'solo' }, { t: 'invite', game: 'oxo' }, { t: 'answer' }, { t: 'again' }, { t: 'move' }]) for (const id of ['n', 's', 'l']) lobby.handle(id, junk);
+    for (const junk of [null, 1, 'x', [], {}, { t: 'x' }, { t: 'invite', game: 'toString', to: 's' }, { t: 'invite', to: 's' }, { t: 'invite', game: 'oxo' }, { t: 'answer' }, { t: 'again' }, { t: 'move' }]) for (const id of ['n', 's', 'l']) lobby.handle(id, junk);
     lobby.connect('n');
     expect(JSON.stringify(room('n'))).toBe(before);
     expect(room('l')).toBeNull();
@@ -124,6 +96,35 @@ describe('playing', () => {
     duo();
     lobby.handle('n', { t: 'leave' });
     expect([room('n'), room('s'), notices('s')]).toEqual([null, null, ['Noor is gestopt met spelen']]);
+  });
+});
+
+describe('playing alone, which happens on the device', () => {
+  test('others see that you play and cannot invite you', () => {
+    lobby.busy('s', true);
+    expect(status('n', 's')).toBe('playing');
+    lobby.handle('n', { t: 'invite', game: 'oxo', to: 's' });
+    expect([last('s').invite, notices('n')]).toEqual([null, ['Sam is net bezet']]);
+    lobby.busy('s', false);
+    expect(status('n', 's')).toBe('online');
+    lobby.handle('n', { t: 'invite', game: 'oxo', to: 's' });
+    expect(last('s').invite).not.toBeNull();
+  });
+  test('an invite that crosses the start of a game alone is declined, not left hanging', () => {
+    lobby.handle('n', { t: 'invite', game: 'oxo', to: 's' });
+    lobby.busy('s', true);
+    expect([last('n').invite, last('s').invite, notices('n')]).toEqual([null, null, ['Sam wil nu niet spelen']]);
+  });
+  test('it ends with the connection', () => {
+    lobby.busy('s', true);
+    lobby.disconnect('s');
+    lobby.connect('s');
+    expect(status('n', 's')).toBe('online');
+  });
+  test('nothing is sent when nothing changes', () => {
+    const before = inbox.n.length;
+    lobby.busy('s', false);
+    expect(inbox.n).toHaveLength(before);
   });
 });
 
@@ -139,17 +140,6 @@ describe('a lost connection', () => {
     lobby.disconnect('s');
     vi.advanceTimersByTime(60_000);
     expect([room('n'), notices('n')]).toEqual([null, ['Sam is weg, het spel is gestopt']]);
-  });
-  test('alone the game stays for 30 minutes', () => {
-    lobby.handle('n', { t: 'solo', game: 'oxo' });
-    lobby.disconnect('n');
-    vi.advanceTimersByTime(29 * 60_000);
-    lobby.connect('n');
-    expect(room('n')).not.toBeNull();
-    lobby.disconnect('n');
-    vi.advanceTimersByTime(30 * 60_000);
-    lobby.connect('n');
-    expect(room('n')).toBeNull();
   });
   test('the flag clock stops and starts again from the beginning', () => {
     duo('vlaggen');
@@ -172,31 +162,27 @@ describe('choosing a region', () => {
     expect(last('s').invite).toEqual({ dir: 'in', game: 'landen', region: 'Europa', name: 'Noor' });
     lobby.handle('s', { t: 'answer', yes: true });
     expect(room('n')!.region).toBe('Europa');
-    lobby.handle('n', { t: 'leave' });
-
-    lobby.handle('n', { t: 'solo', game: 'landen', region: 'Zuid-Amerika' });
-    const seen = new Set<string>();
-    for (let round = 1; round <= 5; round++) {
+    const europe = REGIONS.Europa.map(countryName);
+    for (let round = 1; round <= 3; round++) {
       while (!room('n')!.result) {
         const v = room('n')!.view as MapView;
-        seen.add(v.name);
-        lobby.handle('n', { t: 'move', move: { at: v.number - 1, pick: 'be' } });
+        expect(europe).toContain(v.name);
+        for (const id of ['n', 's']) lobby.handle(id, { t: 'move', move: { at: v.number - 1, pick: 'be' } });
         vi.advanceTimersByTime(5000);
       }
-      lobby.handle('n', { t: 'again' });
-      expect(room('n')).toMatchObject({ region: 'Zuid-Amerika', round: round + 1 });
+      for (const id of ['n', 's']) lobby.handle(id, { t: 'again' });
+      expect(room('n')).toMatchObject({ region: 'Europa', round: round + 1 });
     }
-    const south = REGIONS['Zuid-Amerika'].map(countryName);
-    for (const name of seen) expect(south).toContain(name);
   });
   test('without a valid one it is the whole world, and other games have none', () => {
     for (const region of [undefined, 'Atlantis', 'toString', 5]) {
-      lobby.handle('n', { t: 'solo', game: 'vlaggen', region });
+      lobby.handle('n', { t: 'invite', game: 'vlaggen', region, to: 's' });
+      lobby.handle('s', { t: 'answer', yes: true });
       expect(room('n')!.region).toBe('Hele wereld');
       lobby.handle('n', { t: 'leave' });
     }
-    lobby.handle('n', { t: 'solo', game: 'oxo', region: 'Europa' });
-    expect(room('n')!.region).toBeNull();
+    lobby.handle('n', { t: 'invite', game: 'oxo', region: 'Europa', to: 's' });
+    expect(last('s').invite!.region).toBeNull();
   });
 });
 
@@ -268,7 +254,7 @@ describe('guests', () => {
   test('a guest can only answer, play and stop, and only the host can invite', () => {
     share();
     const tim = join('Tim'), jan = join('Jan');
-    for (const msg of [{ t: 'solo', game: 'oxo' }, { t: 'share' }, { t: 'unshare' }, ...['n', 's', jan].map((to) => ({ t: 'invite', game: 'oxo', to }))]) lobby.handle(tim, msg);
+    for (const msg of [{ t: 'share' }, { t: 'unshare' }, ...['n', 's', jan].map((to) => ({ t: 'invite', game: 'oxo', to }))]) lobby.handle(tim, msg);
     lobby.handle('s', { t: 'invite', game: 'oxo', to: tim });
     expect([room(tim), last(tim).code]).toEqual([null, null]);
     for (const id of ['n', 's', tim, jan]) expect(last(id).invite).toBeNull();
@@ -297,7 +283,7 @@ describe('guests', () => {
     lobby.handle('n', { t: 'leave' });
     vi.advanceTimersByTime(HOUR / 2);
     // Playing without a guest does not count.
-    lobby.handle('n', { t: 'solo', game: 'oxo' });
+    duo();
     lobby.handle('n', { t: 'leave' });
     vi.advanceTimersByTime(HOUR / 2 - 1);
     expect(last('n').code).not.toBeNull();
@@ -339,7 +325,7 @@ describe('guests', () => {
     gone(tim, 'Tim');
     gone(jan, 'Jan');
     // Their connection is still open for a moment.
-    for (const msg of [{ t: 'invite', game: 'oxo', to: 's' }, { t: 'share' }, { t: 'solo', game: 'oxo' }]) lobby.handle(tim, msg);
+    for (const msg of [{ t: 'invite', game: 'oxo', to: 's' }, { t: 'share' }]) lobby.handle(tim, msg);
     expect([inbox[tim].at(-1), last('s').invite]).toEqual([{ t: 'bye' }, null]);
     lobby.disconnect(tim);
     expect(inbox[tim].at(-1)).toEqual({ t: 'bye' });

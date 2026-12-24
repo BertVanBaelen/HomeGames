@@ -11,6 +11,8 @@ beforeAll(async () => {
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
   const db = openDb(':memory:', ['sam@example.com']);
   db.addPlayer({ id: 's', email: 'sam@example.com', name: 'Sam' });
+  db.addPlayer({ id: 'n', email: 'noor@example.com', name: 'Noor' });
+  db.addSession(createHash('sha256').update('noor').digest('hex'), 'n', Date.now() + 1e6);
   for (const value of ['secret', 'host']) db.addSession(createHash('sha256').update(value).digest('hex'), 's', Date.now() + 1e6);
   app = await buildApp({ db, emails: ['sam@example.com'], sendCode: null });
   await app.listen({ port: 0 });
@@ -40,12 +42,19 @@ test('junk and oversized messages do not hurt the server, and flags need their p
   const until = async (ok: () => unknown) => { for (let i = 0; i < 100 && !ok(); i++) await new Promise((r) => setTimeout(r, 20)); expect(ok()).toBeTruthy(); };
   await until(() => seen.length);
   for (const junk of ['', '{', 'null', '[]', '{"t":"move","move":{"play":{}}}', '\u0000']) ws.send(junk);
-  ws.send(JSON.stringify({ t: 'solo', game: 'vlaggen' }));
+  const noor = open({ origin, cookie: '__Host-hg_session=noor' });
+  noor.on('message', (d) => JSON.parse(String(d)).invite?.dir === 'in' && noor.send('{"t":"answer","yes":true}'));
+  await until(() => (seen.at(-1) as any).players?.[0].status === 'online');
+  ws.send(JSON.stringify({ t: 'invite', game: 'vlaggen', to: 'n' }));
   await until(() => (seen.at(-1) as any).room);
   const { flag } = (seen.at(-1) as any).room.view;
   const svg = await fetch(`${origin}/api/flag/${flag}`, { headers: { cookie } });
   expect([svg.status, svg.headers.get('content-type'), svg.headers.get('cache-control')]).toEqual([200, 'image/svg+xml', 'no-store']);
   expect((await fetch(`${origin}/api/flag/${flag}`)).status).toBe(404);
+  // Otherwise the game waits a minute for them, also in the next test.
+  noor.send('{"t":"leave"}');
+  await until(() => (seen.at(-1) as any).room === null);
+  noor.terminate();
   const closed = new Promise((r) => ws.on('close', r));
   ws.send('x'.repeat(5000));
   await closed;
@@ -63,6 +72,25 @@ test('a phone that falls silent is noticed within 15 seconds, one that answers s
   await pass(16);
   expect([a.closed, b.closed]).toEqual([true, false]);
   alive.terminate();
+});
+
+test('a player on two devices is busy as long as one of them plays alone', async () => {
+  const until = async (ok: () => unknown) => { for (let i = 0; i < 100 && !ok(); i++) await new Promise((r) => setTimeout(r, 20)); expect(ok()).toBeTruthy(); };
+  const noor = open({ origin, cookie: '__Host-hg_session=noor' }), phone = open({ origin, cookie }), pc = open({ origin, cookie });
+  let sam = '';
+  noor.on('message', (d) => { const m = JSON.parse(String(d)); if (m.t === 'state') sam = m.players.find((p: any) => p.id === 's').status; });
+  await Promise.all([noor, phone, pc].map((ws) => new Promise((r) => ws.on('open', r))));
+  await until(() => sam === 'online');
+  phone.send('{"t":"busy","busy":true}');
+  await until(() => sam === 'playing');
+  // The other device is in the lobby, which does not make this one free.
+  pc.send('{"t":"busy","busy":false}');
+  pc.send('{"t":"busy","busy":"yes"}');
+  await new Promise((r) => setTimeout(r, 60));
+  expect(sam).toBe('playing');
+  phone.terminate();
+  await until(() => sam === 'online');
+  for (const ws of [noor, pc]) ws.terminate();
 });
 
 test('a guest comes in with a code, only ten tries a minute, and hears why it is over', async () => {

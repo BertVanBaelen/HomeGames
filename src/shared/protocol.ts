@@ -91,7 +91,8 @@ export interface Notice {
 /** After `bye` a guest is no longer welcome. */
 export type ToClient = ({ t: 'state' } & Snapshot) | Notice | { t: 'bye' } | { t: 'ping' };
 export type ToServer =
-  | { t: 'solo'; game: GameId; region?: string }
+  /** Whether this device plays a game alone. */
+  | { t: 'busy'; busy: boolean }
   | { t: 'invite'; game: GameId; region?: string; to: string }
   | { t: 'cancel' }
   | { t: 'share' }

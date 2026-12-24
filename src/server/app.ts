@@ -65,6 +65,8 @@ export async function buildApp({ db, emails, sendCode, logger = false }: { db: D
 
   interface Line {
     heard: number;
+    /** This device plays a game alone. */
+    busy: boolean;
     /** False once the player logged out, also in another tab, or the session expired. */
     signedIn: () => boolean;
   }
@@ -92,22 +94,25 @@ export async function buildApp({ db, emails, sendCode, logger = false }: { db: D
   app.get('/api/ws', { websocket: true, preValidation: async (req, reply) => visitor(req) || reply.code(401).send({ error: 'session' }) }, (socket, req) => {
     const { id } = visitor(req)!;
     const mine = sockets.get(id) ?? new Map<WebSocket, Line>();
-    const line = { heard: Date.now(), signedIn: () => visitor(req) !== undefined };
+    const line: Line = { heard: Date.now(), busy: false, signedIn: () => visitor(req) !== undefined };
     sockets.set(id, mine.set(socket, line));
+    const busy = () => lobby.busy(id, [...mine.values()].some((l) => l.busy));
     socket.on('message', (data) => {
       line.heard = Date.now();
-      let msg: unknown;
+      let msg: any;
       try {
         msg = JSON.parse(String(data));
       } catch {
         return;
       }
-      lobby.handle(id, msg);
+      if (msg?.t !== 'busy') return lobby.handle(id, msg);
+      line.busy = msg.busy === true;
+      busy();
     });
     socket.on('error', () => socket.terminate());
     socket.on('close', () => {
       mine.delete(socket);
-      if (mine.size) return;
+      if (mine.size) return busy();
       sockets.delete(id);
       lobby.disconnect(id);
     });
