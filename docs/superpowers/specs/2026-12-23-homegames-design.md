@@ -18,7 +18,7 @@ De goedgekeurde mockup (stijl, schermen en animaties) staat in `docs/mockup/` en
 ## Niet in deze versie
 
 - Meer dan twee spelers, chat, ranglijsten of een geschiedenis.
-- Spelen zonder internet of via `http://<ip>:<poort>`.
+- Spelen via `http://<ip>:<poort>`.
 - Andere talen dan Nederlands.
 - Andere e-mails dan de code, en andere mailproviders dan Resend.
 - Een scherm om passkeys te beheren.
@@ -101,14 +101,14 @@ De add-on krijgt een `watchdog` op `/healthz` en ondersteunt `amd64` en `aarch64
 - Een speler heeft hoogstens één uitnodiging (verstuurd of ontvangen) en één spel tegelijk. Wie bezet is, kan niet uitgenodigd worden.
 - Dezelfde speler op twee toestellen ziet op beide hetzelfde spel.
 - Iemand zonder account kan als gast meespelen met een spelcode: zie [het ontwerp voor gasten](2026-12-23-gasten-design.md).
-- Valt de verbinding weg, dan verbindt de site vanzelf opnieuw en gaat het spel verder. Een spel met twee wacht 60 seconden op de speler die weg is en stopt dan met een melding; niemand wint. Een spel alleen blijft 30 minuten klaarstaan.
+- Valt de verbinding weg, dan verbindt de site vanzelf opnieuw en gaat het spel verder. Een spel met twee wacht 60 seconden op de speler die weg is en stopt dan met een melding; niemand wint. Een spel alleen loopt op het toestel zelf: zie [het ontwerp van de app](2026-12-24-app-design.md).
 - De server en de site sturen elkaar elke 5 seconden een teken. Blijft een toestel 12 seconden stil, dan geldt het als weg en wacht het spel.
 - Wie op "Lobby" tikt tijdens een spel, stopt het spel. De tegenstander ziet dat.
 - Na afloop kunnen beide spelers "Nog een keer" kiezen; het nieuwe spel start als beiden dat doen. Wie begint, wisselt per spel. De stand telt door zolang ze samen blijven.
 
 ## Spelregels
 
-Voor elk spel bepaalt de server alles: het begin, de geldige zetten, de uitslag, de zetten van de computer en wat elke speler te zien krijgt. De computer heeft één niveau dat goed speelt maar te verslaan is, en wacht ongeveer een seconde voor elke zet.
+Voor elk spel met twee bepaalt de server alles; een spel alleen loopt met dezelfde regels op het toestel. Dat gaat over alles: het begin, de geldige zetten, de uitslag, de zetten van de computer en wat elke speler te zien krijgt. De computer heeft één niveau dat goed speelt maar te verslaan is, en wacht ongeveer een seconde voor elke zet.
 
 **OXO.** 3 bij 3, drie op een rij wint, een vol bord is gelijkspel. De computer wint of blokkeert als dat kan; anders kiest ze in 3 van de 10 gevallen willekeurig en verder de beste zet.
 
