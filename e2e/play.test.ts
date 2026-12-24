@@ -6,10 +6,11 @@ import { openDb } from '../src/server/db.ts';
 import { countryName } from '../src/shared/countries.ts';
 import { games } from '../src/shared/games/index.ts';
 import { DECK } from '../src/shared/games/uno.ts';
-import { CODES, REGIONS } from '../src/shared/regions.ts';
+import { CODES, REGIONS, WORLD } from '../src/shared/regions.ts';
+import { startSolo } from '../src/shared/solo.ts';
 import world from '../src/web/games/world.json' with { type: 'json' };
 
-/** Needs a build (`npm run build`) and an installed Chrome. */
+/** Needs a build (`npm run build`) and an installed Chrome. Working offline has its own tests, so here every file comes from the server. */
 /** The phone is an iPhone with Safari's address bar in view. */
 const PHONE = { width: 390, height: 664 }, DESKTOP = { width: 1280, height: 800 };
 const NAMES = ['Noor', 'Sam', 'Lotte', 'Finn', 'Eva', 'Tom', 'Mila', 'Jef'];
@@ -28,7 +29,7 @@ const fits = async (page: Page) => expect(await page.evaluate(() => document.doc
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
 
 async function visitor(name: string, viewport: { width: number; height: number }, reducedMotion?: 'reduce'): Promise<Player> {
-  const context = await browser.newContext({ viewport, locale: 'nl-BE', reducedMotion });
+  const context = await browser.newContext({ viewport, locale: 'nl-BE', reducedMotion, serviceWorkers: 'block' });
   await context.addInitScript(() => {
     const Real = WebSocket;
     window.WebSocket = class extends Real {
@@ -291,9 +292,10 @@ describe.concurrent('at the same time', () => {
     const card = (colour: string, value: string) => DECK.find((c) => c.colour === colour && c.value === value)!;
     const mine = [card('rood', 'skip'), card('rood', '5'), card('rood', '7'), card('geel', '1')], top = card('rood', '3');
     const rest = DECK.filter((c) => ![...mine, top].includes(c));
-    const start = vi.spyOn(games.uno, 'start').mockReturnValueOnce({ hands: [mine, rest.slice(0, 5)], stock: rest.slice(5), pile: [top], colour: 'rood', turn: 0, drawn: null, event: null });
-    await button(eva.page, 'Uno').click();
-    await button(eva.page, 'Tegen de computer').click();
+    // A game alone is kept on the device, so this one continues with these cards.
+    const solo = { ...startSolo('uno', WORLD), state: { hands: [mine, rest.slice(0, 5)], stock: rest.slice(5), pile: [top], colour: 'rood', turn: 0, drawn: null, event: null } };
+    await eva.page.evaluate((saved) => localStorage.setItem('solo', saved), JSON.stringify(solo));
+    await eva.page.reload();
     const hand = eva.page.getByRole('list', { name: 'Jouw kaarten' }).getByRole('button');
     await expect.poll(() => hand.count()).toBe(4);
     await eva.page.waitForTimeout(500);
@@ -311,7 +313,7 @@ describe.concurrent('at the same time', () => {
 
     // Tom starts with three cards, so this does not take long.
     const deal = games.uno.start(0, false);
-    start.mockReturnValueOnce({ ...deal, hands: [deal.hands[0].slice(0, 3), deal.hands[1]], stock: [...deal.stock, ...deal.hands[0].slice(3)] });
+    vi.spyOn(games.uno, 'start').mockReturnValueOnce({ ...deal, hands: [deal.hands[0].slice(0, 3), deal.hands[1]], stock: [...deal.stock, ...deal.hands[0].slice(3)] });
     await together('Uno', tom, eva);
     await eva.page.waitForTimeout(1700);
     await shot(eva.page, 'uno-phone');

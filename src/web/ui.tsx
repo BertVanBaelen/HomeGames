@@ -1,14 +1,13 @@
 import confetti from 'canvas-confetti';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { GAMES, WITH_REGION, type GameId, type Seat, type Snapshot } from '../shared/protocol.ts';
+import { GAMES, WITH_REGION, type GameId, type Room, type Seat, type Snapshot } from '../shared/protocol.ts';
 import { WORLD } from '../shared/regions.ts';
 import type { Send } from './server.ts';
 
 /** The default one draws in a worker made from a blob, which our security rules block. */
 const party = confetti.create(undefined, { resize: true, disableForReducedMotion: true });
 
-export type Room = NonNullable<Snapshot['room']>;
 export interface BoardProps<V> {
   room: Room;
   view: V;
@@ -30,6 +29,14 @@ export function Avatar({ name, size = 48 }: { name: string; size?: number }) {
     </span>
   );
 }
+
+/** For a file that comes later. The add-on was updated while this page was open, or there was no connection for a moment. */
+export const NotLoaded = ({ text }: { text: string }) => (
+  <div role="alert" className="m-auto text-center text-xl">
+    <p className="mb-4">{text}</p>
+    <button type="button" className="btn btn-primary push btn-xl border-0" onClick={() => location.reload()}>Opnieuw proberen</button>
+  </div>
+);
 
 export function Modal({ open, label, onClose, children }: { open: boolean; label: string; onClose: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);

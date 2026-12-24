@@ -1,26 +1,18 @@
 import { motion } from 'motion/react';
 import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
-import { GAMES, type GameId } from '../shared/protocol.ts';
+import { GAMES, type GameId, type Room } from '../shared/protocol.ts';
 import { Flags } from './games/Flags.tsx';
 import { Oxo, Vier } from './games/Grid.tsx';
 import { Uno } from './games/Uno.tsx';
 import type { Send } from './server.ts';
-import { Avatar, type BoardProps, type Room } from './ui.tsx';
+import { Avatar, NotLoaded, type BoardProps } from './ui.tsx';
 
 // The world map is large, so it only comes along when someone plays with it.
-const Map = lazy<ComponentType<any>>(() => import('./games/Map.tsx').catch(() => ({ default: NoMap })));
-
-/** No connection for a moment, or the add-on was updated while this page was open and the file is gone. */
-const NoMap = () => (
-  <div role="alert" className="m-auto text-center text-xl">
-    <p className="mb-4">De kaart kon niet laden.</p>
-    <button type="button" className="btn btn-primary push btn-xl border-0" onClick={() => location.reload()}>Opnieuw proberen</button>
-  </div>
-);
+const Map = lazy<ComponentType<any>>(() => import('./games/Map.tsx').catch(() => ({ default: () => <NotLoaded text="De kaart kon niet laden." /> })));
 
 const BOARDS: Record<GameId, ComponentType<BoardProps<any> & { me: string }>> = { oxo: Oxo, uno: Uno, vier: Vier, vlaggen: Flags, landen: Map };
 
-export function GameRoom({ room, me, guest, send }: { room: Room; me: string; guest: boolean; send: Send }) {
+export function GameRoom({ room, me, guest = false, lost = false, send }: { room: Room; me: string; guest?: boolean; lost?: boolean; send: Send }) {
   const Board = BOARDS[room.game];
   return (
     <main className={`game-${room.game} ${room.game === 'uno' ? '' : 'on-dark'} min-h-dvh overflow-x-clip bg-(--g) text-(--gi)`}>
@@ -32,7 +24,9 @@ export function GameRoom({ room, me, guest, send }: { room: Room; me: string; gu
             {room.region && <p>{room.region}</p>}
           </div>
         </header>
-        {room.opponent?.away && <p role="status" className="rounded-3xl bg-neutral px-4 py-3 text-center text-neutral-content">{room.opponent.name} is even weg. Het spel wacht een minuut.</p>}
+        {(lost || room.opponent?.away) && (
+          <p role="status" className="rounded-3xl bg-neutral px-4 py-3 text-center text-neutral-content">{lost ? 'Verbinding kwijt, ik probeer opnieuw' : `${room.opponent!.name} is even weg. Het spel wacht een minuut.`}</p>
+        )}
         <Suspense fallback={<span className="loading loading-dots loading-xl m-auto" role="status" aria-label="Laden" />}>
           <Board room={room} view={room.view} me={me} send={send} />
         </Suspense>

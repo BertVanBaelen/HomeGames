@@ -7,7 +7,7 @@ import { Avatar, Invited, Modal, STATUS } from './ui.tsx';
 const spaced = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`;
 
 /** The button in the lobby to let friends in, and the code with everyone who used it. */
-export function Share({ state: { code, players, invite }, send }: { state: Snapshot; send: Send }) {
+export function Share({ state: { code, players, invite }, online, send }: { state: Snapshot; online: boolean; send: Send }) {
   const [open, setOpen] = useState(false);
   /** How sharing went, when the device has no screen for it. */
   const [outcome, setOutcome] = useState('');
@@ -33,9 +33,13 @@ export function Share({ state: { code, players, invite }, send }: { state: Snaps
   };
   return (
     <>
-      <button type="button" className="btn btn-secondary btn-lg w-full max-w-md self-start" onClick={show}>
-        {code ? `Gasten: ${guests.length} · code ${spaced(code)}` : 'Delen met gasten'}
-      </button>
+      {online ? (
+        <button type="button" className="btn btn-secondary btn-lg w-full max-w-md" onClick={show}>
+          {code ? `Gasten: ${guests.length} · code ${spaced(code)}` : 'Delen met gasten'}
+        </button>
+      ) : (
+        <p role="status" className="w-full max-w-md rounded-3xl bg-neutral px-5 py-3 text-neutral-content"><strong>Geen verbinding.</strong> Alleen spelen kan gewoon. Samen spelen en gasten komen vanzelf terug.</p>
+      )}
       <Modal open={open && code !== null} label="Je gasten" onClose={() => setOpen(false)}>
         <h2 className="text-3xl font-semibold">Je gasten</h2>
         {code && (

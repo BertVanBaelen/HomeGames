@@ -29,19 +29,23 @@ export interface Session {
   /** True for a guest whose visit is over. */
   ended: boolean;
 }
-export const getSession = (): Promise<Session> => request('/api/session');
+/** A server that takes this long counts as no connection. */
+const PATIENCE_MS = 4_000;
+export const getSession = async (): Promise<Session> => (await request('/api/session', { signal: AbortSignal.timeout(PATIENCE_MS) })) ?? Promise.reject(new Problem());
 
 export type Send = (msg: ToServer) => void;
 
 /** The server pings every 5 seconds, so a longer silence means the line is dead. */
 const SILENT_MS = 12_000;
 
-/** The live connection. It reconnects by itself, and calls `onSignedOut` when the session is gone. */
-export function useServer(onSignedOut: () => void) {
+/** The live connection. It reconnects by itself, and calls `onSignedOut` when the session is gone. `connected` is null during the first attempt. */
+export function useServer(onSignedOut: () => void, offline: boolean) {
   const [state, setState] = useState<Snapshot | null>(null);
-  const [connected, setConnected] = useState(true);
+  const [connected, setConnected] = useState<boolean | null>(offline ? false : null);
   const [notice, setNotice] = useState<(Notice & { key: number }) | null>(null);
   const socket = useRef<WebSocket | null>(null);
+  /** The game you left while there was no connection. */
+  const left = useRef<string | null>(null);
 
   useEffect(() => {
     let heard = 0, tries = 0, retry = 0, stopped = false;
@@ -55,6 +59,7 @@ export function useServer(onSignedOut: () => void) {
         if (msg.t === 'ping') ws.send('{"t":"pong"}');
         else if (msg.t === 'notice') setNotice({ ...msg, key: heard });
         else if (msg.t === 'bye') onSignedOut();
+        else if (msg.room && msg.room.id === left.current) ws.send('{"t":"leave"}');
         else {
           tries = 0;
           setState(msg);
@@ -66,6 +71,8 @@ export function useServer(onSignedOut: () => void) {
     const again = () => {
       if (stopped) return;
       setConnected(false);
+      // The server ends it as well.
+      setState((s) => s && { ...s, invite: null });
       retry = window.setTimeout(async () => {
         const session = await getSession().catch(() => null);
         if (stopped) return;
@@ -81,11 +88,13 @@ export function useServer(onSignedOut: () => void) {
       again();
     };
     open();
+    const slow = window.setTimeout(() => setConnected((c) => c ?? false), PATIENCE_MS);
     const watch = window.setInterval(check, 5000);
     document.addEventListener('visibilitychange', check);
     return () => {
       stopped = true;
       clearInterval(watch);
+      clearTimeout(slow);
       clearTimeout(retry);
       document.removeEventListener('visibilitychange', check);
       socket.current?.close();
@@ -99,7 +108,13 @@ export function useServer(onSignedOut: () => void) {
   }, [notice]);
 
   const send = useCallback<Send>((msg) => {
-    if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(msg));
+    if (socket.current?.readyState === WebSocket.OPEN) return socket.current.send(JSON.stringify(msg));
+    if (msg.t !== 'leave') return;
+    setState((s) => {
+      left.current = s?.room?.id ?? left.current;
+      return s && { ...s, room: null };
+    });
   }, []);
-  return { state, connected, notice, send };
+  const say = (text: string) => setNotice({ t: 'notice', text, key: Date.now() });
+  return { state, connected, notice, say, send };
 }

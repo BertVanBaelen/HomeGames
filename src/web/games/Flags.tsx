@@ -1,7 +1,17 @@
 import { motion } from 'motion/react';
+import { lazy, type ComponentType } from 'react';
 import type { FlagsView, Seat } from '../../shared/protocol.ts';
-import { Avatar, opponentName, otherSeat, Status, type BoardProps } from '../ui.tsx';
+import { Avatar, NotLoaded, opponentName, otherSeat, Status, type BoardProps } from '../ui.tsx';
 import { Quiz, TimeBar } from './Quiz.tsx';
+
+const Picture = ({ src }: { src: string }) => <img src={src} alt="De vlag om te raden" className="block aspect-[4/3] w-full" />;
+/** All flags together are large, so they only come along when someone plays alone. */
+const OwnPicture = lazy<ComponentType<{ code: string }>>(() =>
+  import('virtual:flags').then(
+    ({ default: flags }) => ({ default: ({ code }) => <Picture src={`data:image/svg+xml,${encodeURIComponent(flags[code])}`} /> }),
+    () => ({ default: () => <NotLoaded text="De vlaggen konden niet laden." /> }),
+  ),
+);
 
 export function Flags({ room, view, me, send }: BoardProps<FlagsView> & { me: string }) {
   const { seat } = room, them = otherSeat(seat);
@@ -11,7 +21,7 @@ export function Flags({ room, view, me, send }: BoardProps<FlagsView> & { me: st
   return (
     <Quiz room={room} view={view} me={me} send={send} what="vlaggen">
       <motion.div key={view.flag} initial={{ x: 420, rotate: 12 }} animate={{ x: 0, rotate: 0 }} transition={{ type: 'spring', stiffness: 170, damping: 19 }} className="mx-auto w-full max-w-[min(24rem,45dvh)] short:max-w-[38dvh] overflow-hidden rounded-3xl border-8 border-white bg-white shadow-[0_8px_0_var(--gd)]">
-        <img src={`/api/flag/${view.flag}`} alt="De vlag om te raden" className="block aspect-[4/3] w-full" />
+        {view.code ? <OwnPicture code={view.code} /> : <Picture src={`/api/flag/${view.flag}`} />}
       </motion.div>
       <TimeBar room={room} view={view} />
       <Status room={room} send={send}>{text}</Status>

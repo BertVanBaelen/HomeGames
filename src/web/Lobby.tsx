@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { GAMES, WITH_REGION, type GameId, type Notice, type Snapshot } from '../shared/protocol.ts';
 import { CONTINENTS, WORLD } from '../shared/regions.ts';
 import { Share } from './Guests.tsx';
+import { Install } from './Install.tsx';
 import type { Send } from './server.ts';
 import { Avatar, Invited, Modal, pop, STATUS } from './ui.tsx';
 
@@ -17,7 +18,15 @@ const ART: Record<GameId, ReactNode> = {
 /** Kept while you play, so the next game starts with the same choice. */
 let lastRegion = WORLD;
 
-export function Lobby({ state, notice, send, onLogout }: { state: Snapshot; notice: Notice | null; send: Send; onLogout: () => void }) {
+interface Props {
+  state: Snapshot;
+  online: boolean;
+  notice: Notice | null;
+  send: Send;
+  onAlone: (game: GameId, region: string) => void;
+  onLogout: () => void;
+}
+export function Lobby({ state, online, notice, send, onAlone, onLogout }: Props) {
   const { me, players, invite } = state;
   const [game, setGame] = useState<GameId | null>(null);
   const [region, setRegion] = useState(lastRegion);
@@ -37,10 +46,13 @@ export function Lobby({ state, notice, send, onLogout }: { state: Snapshot; noti
     <main className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-5 p-5 pt-7">
       <header className="flex items-center justify-between">
         <div className="flex items-center gap-3 text-xl font-extrabold"><Avatar name={me.name} />Hoi {me.name}</div>
-        <button type="button" className="btn btn-ghost" onClick={onLogout}>Uitloggen</button>
+        {online && <button type="button" className="btn btn-ghost" onClick={onLogout}>Uitloggen</button>}
       </header>
       <h1 className="text-[2.7rem] leading-tight font-bold tracking-tight">Wat spelen we?</h1>
-      <Share state={state} send={send} />
+      <div className="flex flex-col items-center gap-3 sm:flex-row">
+        <Share state={state} online={online} send={send} />
+        <Install />
+      </div>
       <div className="grid grid-cols-2 gap-x-4 gap-y-5 lg:grid-cols-5">
         {(Object.keys(GAMES) as GameId[]).map((id, i) => (
           <motion.button
@@ -87,18 +99,19 @@ export function Lobby({ state, notice, send, onLogout }: { state: Snapshot; noti
                   </select>
                 </label>
               )}
-              <button type="button" className="btn btn-primary btn-xl justify-between border-0" onClick={() => send({ t: 'solo', game, region })}>
+              <button type="button" className="btn btn-primary btn-xl justify-between border-0" onClick={() => onAlone(game, region)}>
                 {WITH_REGION.includes(game) ? 'Alleen spelen' : 'Tegen de computer'}<span aria-hidden="true">→</span>
               </button>
               <div aria-live="polite" className="flex flex-col gap-3 empty:hidden">
-                {players.map((p) => (
+                {!online && <p className="py-2">Samen spelen kan weer zodra er verbinding is.</p>}
+                {online && players.map((p) => (
                   <button key={p.id} type="button" disabled={p.status !== 'online'} onClick={() => send({ t: 'invite', game, region, to: p.id })} className="btn btn-xl justify-between border-0 bg-base-200 disabled:bg-base-200/60 disabled:text-base-content/70">
                     <span className="min-w-0 truncate">{p.status === 'online' ? `Samen met ${p.name}` : p.name}{p.guest && ' (gast)'}</span>
                     <span className="text-base">{STATUS[p.status]}</span>
                   </button>
                 ))}
               </div>
-              {players.length === 0 && <p className="py-2">Er zijn nog geen andere spelers. Zodra iemand zich aanmeldt, zie je die hier.</p>}
+              {online && players.length === 0 && <p className="py-2">Er zijn nog geen andere spelers. Zodra iemand zich aanmeldt, zie je die hier.</p>}
             </>
           )
         )}

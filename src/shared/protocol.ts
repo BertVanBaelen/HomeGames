@@ -64,23 +64,23 @@ export interface Snapshot {
   /** Only for a guest: the player who shared the code. */
   host: { name: string; status: Presence } | null;
   invite: { dir: 'in' | 'out'; game: GameId; region: string | null; name: string } | null;
-  room: {
-    id: string;
-    game: GameId;
-    region: string | null;
-    seat: Seat;
-    /** Null when playing alone. */
-    opponent: { name: string; away: boolean } | null;
-    wins: [number, number];
-    round: number;
-    result: 'win' | 'lose' | 'draw' | 'done' | null;
-    again: [boolean, boolean];
-    timer: { left: number; total: number } | null;
-    view: unknown;
-  } | null;
+  room: Room | null;
 }
 
-export type Room = NonNullable<Snapshot['room']>;
+export interface Room {
+  id: string;
+  game: GameId;
+  region: string | null;
+  seat: Seat;
+  /** Null when playing alone. */
+  opponent: { name: string; away: boolean } | null;
+  wins: [number, number];
+  round: number;
+  result: 'win' | 'lose' | 'draw' | 'done' | null;
+  again: [boolean, boolean];
+  timer: { left: number; total: number } | null;
+  view: unknown;
+}
 
 export interface Notice {
   t: 'notice';
