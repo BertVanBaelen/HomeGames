@@ -53,7 +53,7 @@ Voor de eerste aanmelding koos Bert een code per e-mail via zijn Resend-account,
 - **Server:** Fastify met `@fastify/static`, `@fastify/cookie`, `@fastify/rate-limit` en `@fastify/websocket`, `@simplewebauthn/server`, en `node:sqlite` in `/data`.
 - **Website:** React, Tailwind met daisyUI, Motion, `canvas-confetti` en `@simplewebauthn/browser`. De lettertypes Fredoka en Nunito komen uit `@fontsource`; de site haalt niets op bij andere servers.
 - **Mail:** één `fetch` naar `https://api.resend.com/emails`, zonder extra bibliotheek. Resend weigert verzoeken zonder `User-Agent`, dus de app stuurt die mee. De mail heeft de kleuren van de site en een getekend spelbord, zonder afbeeldingen of links, en ook een versie met alleen tekst.
-- **Vlaggen:** `flag-icons`, alleen op de server. Landnamen komen uit `Intl.DisplayNames('nl')`.
+- **Vlaggen:** `flag-icons`. Voor een spel met twee geeft de server de vlag zonder het land te noemen. Landnamen staan als vaste lijst in de code.
 
 ## Instellingen in Home Assistant
 
@@ -127,7 +127,7 @@ Voor elk spel met twee bepaalt de server alles: het begin, de geldige zetten, de
 - Je ziet van de ander alleen het aantal kaarten.
 
 **Vlaggen raden.** Per ronde 10 verschillende vlaggen, elk met vier landen.
-- De 193 leden van de Verenigde Naties, plus Vaticaanstad en Palestina (Node noemt dat laatste "Palestijnse gebieden"; de app overschrijft die naam).
+- De 193 leden van de Verenigde Naties, plus Vaticaanstad en Palestina.
 - Vlaggen die bijna niet te onderscheiden zijn, staan nooit samen bij de antwoorden: Tsjaad en Roemenië, Indonesië en Monaco, Nederland en Luxemburg.
 - Alleen: geen tijdslimiet; aan het eind zie je hoeveel je er juist had.
 - Samen: beiden krijgen dezelfde vlag en hebben 20 seconden, met een aflopende balk. De volgende vlag komt als beiden geantwoord hebben of de tijd om is. Wat de ander koos, zie je pas daarna. Wie er de meeste juist heeft, wint; gelijk is gelijkspel.

@@ -234,6 +234,8 @@ describe.concurrent('at the same time', () => {
     await enter(tim, spaced);
     await tim.page.getByRole('heading', { name: 'Pia kiest een spel' }).waitFor();
     await fits(tim.page);
+    // Nothing of a guest stays on the device.
+    expect(await tim.page.evaluate(() => localStorage.length)).toBe(0);
     await pia.page.getByRole('listitem').filter({ hasText: 'Tim' }).getByText('Online').waitFor();
     await pia.page.waitForTimeout(400);
     await shot(pia.page, 'share-phone');

@@ -52,13 +52,14 @@ De kant-en-klare `vite-plugin-pwa` maakt het manifest en de service worker.
 
 - De regels, het gedrag van de computer en de schermen veranderen niet. Alleen staat het spel nu in de browser. Valsspelen tegen de computer kan daardoor, en dat is geen probleem.
 - Andere spelers zien nog altijd dat je speelt, en kunnen je dan niet uitdagen. Ben je al uitgedaagd, dan antwoord je eerst.
+- Past een bewaard spel niet meer bij een nieuwe versie, dan opent de lobby.
 - Een lopend spel blijft bewaard tot je het afmaakt of verlaat, op dat toestel.
 - De vlaggen zitten samen in één bestand dat pas geladen wordt als je het nodig hebt. Voor spellen met twee blijft de server de vlaggen leveren zonder het antwoord te verklappen.
 - De landnamen staan als vaste lijst in de code, zodat elk toestel dezelfde namen toont.
 
 ## Bijwerken
 
-- Een nieuwe versie wordt opgehaald zodra de site verbinding heeft, ook als de pagina nog openstond toen de add-on herstartte. Daarna laadt de pagina één keer opnieuw. Een spel alleen gaat dan gewoon verder.
+- Een nieuwe versie wordt opgehaald zodra de site verbinding heeft, ook als de pagina nog openstond toen de add-on herstartte. Daarna laadt de pagina één keer opnieuw. Een spel alleen gaat dan gewoon verder. Wie aan het inloggen is, wordt niet gestoord: de pagina laadt dan pas opnieuw na het inloggen.
 - De browser vraagt `sw.js` en `index.html` telkens opnieuw aan de server, zodat een update altijd aankomt.
 
 ## Testen

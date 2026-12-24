@@ -20,7 +20,7 @@ export default defineConfig({
     tailwindcss(),
     flags(),
     VitePWA({
-      registerType: 'autoUpdate',
+      injectRegister: false,
       manifest: {
         id: '/',
         name: 'HomeGames',
@@ -35,7 +35,8 @@ export default defineConfig({
           { src: 'icon-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'] },
+      // A new version takes over at once; the page then loads again by itself.
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], skipWaiting: true, clientsClaim: true },
     }),
   ],
   // No data: URIs, so the content security policy can stay at 'self'.

@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
-import { registerSW } from 'virtual:pwa-register';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { GameId, Snapshot } from '../shared/protocol.ts';
 import { nextSolo, playSolo, readSolo, soloRoom, startSolo, type Solo } from '../shared/solo.ts';
 import type { Send } from './server.ts';
@@ -10,6 +9,13 @@ const ME = 'me', SOLO = 'solo';
 export const remember = (me: Me) => localStorage.setItem(ME, JSON.stringify(me));
 export const recall = (): Me | null => JSON.parse(localStorage.getItem(ME) ?? 'null');
 export const forget = () => [ME, SOLO].forEach((key) => localStorage.removeItem(key));
+
+/** Throws away the saved game when it breaks the page, for example because an update changed how it is saved. */
+export function dropSolo(): boolean {
+  const saved = localStorage.getItem(SOLO) !== null;
+  localStorage.removeItem(SOLO);
+  return saved;
+}
 
 /** The game you play alone. It goes on after closing the page, until it is finished. */
 export function useSolo() {
@@ -28,17 +34,36 @@ export function useSolo() {
   return { room, start, play };
 }
 
-let registered: Promise<ServiceWorkerRegistration | undefined> | null = null;
-/** Puts the whole website on this device, or looks for a newer version. The page reloads by itself after an update. */
-export function keepOffline() {
-  if (registered) return void registered.then((r) => r?.update()).catch(() => {});
-  registered = new Promise((done) => registerSW({ immediate: true, onRegisteredSW: (_url, r) => done(r) }));
-}
+/** Puts the whole website on this device, or looks for a newer version. Also starts again after a download that broke off. */
+export const keepOffline = () => void navigator.serviceWorker?.register('/sw.js').then((r) => r.update()).catch(() => {});
 
-/** True inside the installed app. */
-export const inApp = matchMedia('(display-mode: standalone)').matches;
-// Otherwise the device may throw everything away when it runs out of space.
-if (inApp) void navigator.storage?.persist?.();
+let mayReload = false, outdated = false, controlled = !!navigator.serviceWorker?.controller;
+const refresh = () => mayReload && outdated && location.reload();
+navigator.serviceWorker?.addEventListener('controllerchange', () => {
+  // The very first time it is the same version.
+  outdated = controlled;
+  controlled = true;
+  refresh();
+});
+/** Loads the page again after an update, but only while this is on screen: nobody should lose what they typed to log in. */
+export const useUpdates = () =>
+  useEffect(() => {
+    mayReload = true;
+    refresh();
+    return () => void (mayReload = false);
+  }, []);
+
+const APP = matchMedia('(display-mode: standalone)');
+/** True inside the installed app. On a computer the open page can become the app. */
+export function useInApp() {
+  const inApp = useSyncExternalStore((changed) => {
+    APP.addEventListener('change', changed);
+    return () => APP.removeEventListener('change', changed);
+  }, () => APP.matches);
+  // Otherwise the device may throw everything away when it runs out of space.
+  useEffect(() => void (inApp && navigator.storage?.persist?.()), [inApp]);
+  return inApp;
+}
 
 export function useReady() {
   const [ready, setReady] = useState(false);

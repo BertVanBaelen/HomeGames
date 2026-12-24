@@ -48,7 +48,7 @@ Een spel dat je alleen speelt, blijft op dat toestel staan tot je het afmaakt of
 
 - **Elke speler op de lijst** kan gasten binnenlaten. Van een gast wordt niets bewaard.
 - **Een nieuwe versie** komt vanzelf op elk toestel zodra het verbinding heeft. De pagina laadt dan één keer opnieuw.
-- **Een adres weghalen** wist bij de volgende start ook de naam en de passkeys van die speler. Zet je het adres terug, dan begint die speler opnieuw.
+- **Een adres weghalen** wist bij de volgende start ook de naam en de passkeys van die speler. Alleen spelen in de app kan nog tot dat toestel weer verbinding heeft. Zet je het adres terug, dan begint die speler opnieuw.
 - **Een andere domeinnaam** betekent dat iedereen een nieuwe passkey moet maken, met een nieuwe code. Een passkey hoort bij één domein.
 - **De e-mailadressen** gaan naar Resend om de code te versturen. Andere spelers zien alleen je naam.
 - **De add-on stopt even** tijdens een back-up van Home Assistant. Lopende spelletjes met twee gaan dan verloren, en gasten hebben een nieuwe code nodig.

@@ -198,7 +198,9 @@ test('one answer does not give the other player more time, and still counts when
 test('a flag can only be looked up by its players while it is on screen', () => {
   lobby.connect('l');
   duo('vlaggen');
-  const { flag } = flags('n');
+  const { flag, code } = flags('n');
+  // That would be the answer.
+  expect(code).toBeUndefined();
   expect(lobby.flag('n', flag)).toMatch(/^[a-z]{2}$/);
   expect([lobby.flag('l', flag), lobby.flag('n', 'x')]).toEqual([null, null]);
 });
@@ -259,6 +261,8 @@ describe('guests', () => {
     expect([room(tim), last(tim).code]).toEqual([null, null]);
     for (const id of ['n', 's', tim, jan]) expect(last(id).invite).toBeNull();
     expect(notices(tim)).toEqual([]);
+    lobby.busy(tim, true);
+    expect(status('n', tim)).toBe('online');
   });
   test('a wrong or stopped code and an eleventh guest get no further, unless someone is away', () => {
     const code = share();

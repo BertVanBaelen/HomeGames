@@ -5,7 +5,7 @@ import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { GameId } from '../shared/protocol.ts';
-import { forget, keepOffline, recall, remember, useSolo } from './device.ts';
+import { dropSolo, forget, keepOffline, recall, remember, useSolo, useUpdates } from './device.ts';
 import { GameRoom } from './GameRoom.tsx';
 import { Visit } from './Guests.tsx';
 import { Lobby } from './Lobby.tsx';
@@ -23,6 +23,12 @@ function App() {
     }, () => setFailed(true));
   };
   useEffect(load, []);
+  const signedOut = () => {
+    forget();
+    setSession(null);
+    // Asked again, because the server knows whether the visit of a guest ended.
+    load();
+  };
   if (failed && !recall())
     return (
       <Wait>
@@ -32,13 +38,13 @@ function App() {
     );
   if (!session && !failed) return <Wait />;
   if (session && !session.player) return <Login signup={session.signup} ended={session.ended} onDone={(player) => setSession({ ...session, player })} />;
-  // Asked again, because the server knows whether the visit of a guest ended.
-  return <Online offline={failed} onSignedOut={load} />;
+  return <Online offline={failed} onSignedOut={signedOut} />;
 }
 
 function Online({ offline, onSignedOut }: { offline: boolean; onSignedOut: () => void }) {
   const server = useServer(onSignedOut, offline), { connected, notice, send } = server;
   const solo = useSolo(), alone = solo.room !== null;
+  useUpdates();
   const player = server.state !== null && server.state.host === null;
   useEffect(() => {
     if (!connected || !player) return;
@@ -89,10 +95,7 @@ const Wait = ({ children }: { children?: React.ReactNode }) => (
   <div className="flex min-h-dvh flex-col items-center justify-center gap-4 text-lg">{children ?? <span className="loading loading-dots loading-xl" role="status" aria-label="Laden" />}</div>
 );
 
-// Also when nobody is logged in, a device that has the app gets the newest version.
-if (navigator.serviceWorker?.controller) keepOffline();
-
-createRoot(document.getElementById('root')!).render(
+createRoot(document.getElementById('root')!, { onUncaughtError: (error) => (dropSolo() ? location.reload() : reportError(error)) }).render(
   <MotionConfig reducedMotion="user">
     <App />
   </MotionConfig>,

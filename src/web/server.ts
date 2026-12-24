@@ -80,23 +80,28 @@ export function useServer(onSignedOut: () => void, offline: boolean) {
         else open();
       }, Math.min(8000, 400 * 2 ** tries++));
     };
-    const check = () => {
+    const drop = () => {
       const ws = socket.current;
-      if (document.hidden || ws?.readyState !== WebSocket.OPEN || Date.now() - heard < SILENT_MS) return;
-      ws.onclose = null;
+      if (!ws || ws.readyState > WebSocket.OPEN) return;
+      ws.onclose = ws.onmessage = null;
       ws.close();
       again();
+    };
+    const check = () => {
+      if (!document.hidden && Date.now() - heard >= SILENT_MS) drop();
     };
     open();
     const slow = window.setTimeout(() => setConnected((c) => c ?? false), PATIENCE_MS);
     const watch = window.setInterval(check, 5000);
     document.addEventListener('visibilitychange', check);
+    window.addEventListener('offline', drop);
     return () => {
       stopped = true;
       clearInterval(watch);
       clearTimeout(slow);
       clearTimeout(retry);
       document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('offline', drop);
       socket.current?.close();
     };
   }, []);

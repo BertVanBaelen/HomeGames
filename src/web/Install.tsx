@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { inApp, install, useReady } from './device.ts';
+import { install, useInApp, useReady } from './device.ts';
 import { Modal } from './ui.tsx';
 
 /** An iPad says it is a Mac, but a Mac has no touch screen. */
@@ -15,7 +15,7 @@ const STEPS: [ReactNode, ReactNode][] = [
 /** The button to get the app; inside the app it tells whether you can go offline. */
 export function Install() {
   const [open, setOpen] = useState(false);
-  const ready = useReady();
+  const ready = useReady(), inApp = useInApp();
   if (inApp) return <p role="status" className="font-extrabold">{ready ? '✓ Klaar om offline te spelen' : 'De spelletjes worden nog gedownload…'}</p>;
   return (
     <>
