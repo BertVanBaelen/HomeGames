@@ -1,4 +1,4 @@
-import { CODES } from '../../shared/regions.ts';
+import { CODES } from '../regions.ts';
 import { countryName } from '../countries.ts';
 import { quiz, type QuizState } from './quiz.ts';
 

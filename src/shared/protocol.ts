@@ -42,6 +42,8 @@ export interface QuizView<Pick> {
 /** An answer is the place of the country in the options. */
 export interface FlagsView extends QuizView<number> {
   flag: string;
+  /** The country, only when playing alone: the picture is then on the device. */
+  code?: string;
   options: string[];
 }
 /** An answer is a country code. */
@@ -77,6 +79,8 @@ export interface Snapshot {
     view: unknown;
   } | null;
 }
+
+export type Room = NonNullable<Snapshot['room']>;
 
 export interface Notice {
   t: 'notice';

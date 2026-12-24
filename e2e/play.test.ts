@@ -3,9 +3,9 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { buildApp } from '../src/server/app.ts';
 import { openDb } from '../src/server/db.ts';
-import { countryName } from '../src/server/countries.ts';
-import { games } from '../src/server/games/index.ts';
-import { DECK } from '../src/server/games/uno.ts';
+import { countryName } from '../src/shared/countries.ts';
+import { games } from '../src/shared/games/index.ts';
+import { DECK } from '../src/shared/games/uno.ts';
 import { CODES, REGIONS } from '../src/shared/regions.ts';
 import world from '../src/web/games/world.json' with { type: 'json' };
 

@@ -5,8 +5,8 @@ import staticFiles from '@fastify/static';
 import websocket, { type WebSocket } from '@fastify/websocket';
 import fastify, { type FastifyRequest, type FastifyServerOptions } from 'fastify';
 import { auth, sessionPlayer, wasGuest } from './auth.ts';
-import { flagSvg } from './countries.ts';
 import type { Db } from './db.ts';
+import { flagSvg } from './flags.ts';
 import { Lobby } from './lobby.ts';
 import type { SendCode } from './mail.ts';
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import type { Card, CardValue, Colour, Seat, UnoView } from '../../shared/protocol.ts';
+import type { Card, CardValue, Colour, Seat, UnoView } from '../protocol.ts';
 import { DECK, uno, type UnoState } from './uno.ts';
 import { pick } from './types.ts';
 

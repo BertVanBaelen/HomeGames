@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import type { FlagsView, MapView } from '../../shared/protocol.ts';
-import { CODES, CONTINENTS, REGIONS, WORLD } from '../../shared/regions.ts';
+import type { FlagsView, MapView } from '../protocol.ts';
+import { CODES, CONTINENTS, REGIONS, WORLD } from '../regions.ts';
 import { countryName } from '../countries.ts';
 import { landen, type MapState } from './landen.ts';
 import { vlaggen } from './vlaggen.ts';

@@ -1,4 +1,4 @@
-import type { Card, CardValue, Colour, Seat, UnoView } from '../../shared/protocol.ts';
+import type { Card, CardValue, Colour, Seat, UnoView } from '../protocol.ts';
 import { other, pick, shuffle, type Game } from './types.ts';
 
 const COLOURS: Colour[] = ['rood', 'geel', 'groen', 'blauw'];

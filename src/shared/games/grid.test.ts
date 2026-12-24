@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import type { Seat } from '../../shared/protocol.ts';
+import type { Seat } from '../protocol.ts';
 import type { GridState } from './grid.ts';
 import { oxo } from './oxo.ts';
 import { pick } from './types.ts';

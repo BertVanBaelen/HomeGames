@@ -1,4 +1,4 @@
-import type { GameId } from '../../shared/protocol.ts';
+import type { GameId } from '../protocol.ts';
 import { landen } from './landen.ts';
 import { oxo } from './oxo.ts';
 import type { Game } from './types.ts';

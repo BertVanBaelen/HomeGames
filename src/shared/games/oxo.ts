@@ -1,4 +1,4 @@
-import type { Seat } from '../../shared/protocol.ts';
+import type { Seat } from '../protocol.ts';
 import { gridGame, lines, winningLine, type Board } from './grid.ts';
 import { other, pick } from './types.ts';
 

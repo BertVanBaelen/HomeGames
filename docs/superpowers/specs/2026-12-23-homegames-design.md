@@ -108,7 +108,7 @@ De add-on krijgt een `watchdog` op `/healthz` en ondersteunt `amd64` en `aarch64
 
 ## Spelregels
 
-Voor elk spel met twee bepaalt de server alles; een spel alleen loopt met dezelfde regels op het toestel. Dat gaat over alles: het begin, de geldige zetten, de uitslag, de zetten van de computer en wat elke speler te zien krijgt. De computer heeft één niveau dat goed speelt maar te verslaan is, en wacht ongeveer een seconde voor elke zet.
+Voor elk spel met twee bepaalt de server alles: het begin, de geldige zetten, de uitslag en wat elke speler te zien krijgt. Een spel alleen loopt met dezelfde regels op het toestel. De computer heeft één niveau dat goed speelt maar te verslaan is, en wacht ongeveer een seconde voor elke zet.
 
 **OXO.** 3 bij 3, drie op een rij wint, een vol bord is gelijkspel. De computer wint of blokkeert als dat kan; anders kiest ze in 3 van de 10 gevallen willekeurig en verder de beste zet.
 

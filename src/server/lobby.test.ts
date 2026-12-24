@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { countryName } from '../shared/countries.ts';
 import type { FlagsView, GridView, MapView, Snapshot, ToClient } from '../shared/protocol.ts';
 import { REGIONS } from '../shared/regions.ts';
-import { countryName } from './countries.ts';
 import { Lobby } from './lobby.ts';
 
 const PLAYERS = [{ id: 'n', name: 'Noor' }, { id: 's', name: 'Sam' }, { id: 'l', name: 'Lotte' }].map((p) => ({ ...p, email: `${p.name.toLowerCase()}@example.com` }));

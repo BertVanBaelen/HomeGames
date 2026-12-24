@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { countryName, LOOKALIKES } from '../countries.ts';
 import { quiz, type QuizState } from './quiz.ts';
 import { shuffle } from './types.ts';
@@ -20,7 +19,7 @@ export const vlaggen = quiz<Question>({
     const options = [code];
     for (const c of shuffle(codes)) if (options.length < 4 && !options.some((o) => o === c || alike(o, c))) options.push(c);
     const mixed = shuffle(options);
-    return { flag: randomUUID(), options: mixed, answer: mixed.indexOf(code) };
+    return { flag: crypto.randomUUID(), options: mixed, answer: mixed.indexOf(code) };
   },
   read: ({ flag, pick }, q) => (flag === q.flag && Number.isInteger(pick) && (pick as number) >= 0 && (pick as number) < 4 ? (pick as number) : null),
   show: (q) => ({ flag: q.flag, options: q.options.map(countryName) }),

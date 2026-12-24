@@ -1,4 +1,4 @@
-import type { Seat } from '../../shared/protocol.ts';
+import type { Seat } from '../protocol.ts';
 
 /** 'done' is the end of a game played alone without a winner. */
 export type Result = Seat | 'draw' | 'done';

@@ -1,4 +1,4 @@
-import type { GridView, Seat } from '../../shared/protocol.ts';
+import type { GridView, Seat } from '../protocol.ts';
 import { other, type Game } from './types.ts';
 
 export type Board = (Seat | null)[];

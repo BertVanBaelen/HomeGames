@@ -1,9 +1,9 @@
 import { randomInt, randomUUID } from 'node:crypto';
+import { games } from '../shared/games/index.ts';
+import { other } from '../shared/games/types.ts';
+import { flagCode } from '../shared/games/vlaggen.ts';
 import { WITH_REGION, type GameId, type Presence, type Seat, type Snapshot, type ToClient } from '../shared/protocol.ts';
 import { REGIONS, WORLD } from '../shared/regions.ts';
-import { games } from './games/index.ts';
-import { other } from './games/types.ts';
-import { flagCode } from './games/vlaggen.ts';
 
 const INVITE_MS = 60_000, AWAY_MS = 60_000, AWAY_SOLO_MS = 30 * 60_000, BOT_MS = 1_000;
 const VISIT_MS = 60 * 60_000, MAX_GUESTS = 10;

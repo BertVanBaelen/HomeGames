@@ -1,5 +1,5 @@
-import type { QuizView } from '../../shared/protocol.ts';
-import { CODES } from '../../shared/regions.ts';
+import type { QuizView } from '../protocol.ts';
+import { CODES } from '../regions.ts';
 import { other, shuffle, type Game } from './types.ts';
 
 const TOTAL = 10;
