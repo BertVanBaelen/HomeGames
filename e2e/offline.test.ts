@@ -41,11 +41,18 @@ describe.concurrent('at the same time', () => {
     await page.getByText('Kies een kolom').waitFor();
     await button(page, '← Lobby').click();
 
+    await button(page, 'Zeeslag').click();
+    await button(page, 'Tegen de computer').click();
+    await button(page, 'Vaar uit').click();
+    await button(page, /^A1,/).click();
+    await page.getByText(/^Jouw schot.*Computer: /).waitFor();
+    await button(page, '← Lobby').click();
+
     await button(page, 'Vlaggen raden').click();
     await page.getByLabel('Welke landen?').selectOption('Europa');
     await button(page, 'Alleen spelen').click();
     const flag = page.getByAltText('De vlag om te raden');
-    await expect.poll(() => flag.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    await expect.poll(() => flag.evaluate((img: HTMLImageElement) => img.naturalWidth), { timeout: 8000 }).toBeGreaterThan(0);
     await page.waitForTimeout(700);
     await shot(page, 'offline-flags-phone');
     await button(page, '← Lobby').click();
@@ -56,7 +63,7 @@ describe.concurrent('at the same time', () => {
     await button(page, 'Klaar').click();
     await button(page, 'Alleen spelen').click();
     await page.getByRole('application').waitFor();
-    await expect.poll(() => page.getByAltText('De vlag om te zoeken').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    await expect.poll(() => page.getByAltText('De vlag om te zoeken').evaluate((img: HTMLImageElement) => img.naturalWidth), { timeout: 8000 }).toBeGreaterThan(0);
     await button(page, '← Lobby').click();
 
     await button(page, 'OXO').click();

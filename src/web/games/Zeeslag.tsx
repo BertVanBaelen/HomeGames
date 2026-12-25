@@ -27,8 +27,8 @@ function Ship({ length, down = false, sunk = false }: { length: number; down?: b
   );
 }
 
-/** One sea with its ships and shots. The children lie under the ships and catch the taps. */
-function Waters({ sea, size, ships = sea.ships, children }: { sea: Sea; size: number; ships?: number[][]; children?: ReactNode }) {
+/** One sea with its ships and shots. The children lie under the ships and catch the taps. A small one has no room for numbers. */
+function Waters({ sea, size, ships = sea.ships, small = false, children }: { sea: Sea; size: number; ships?: number[][]; small?: boolean; children?: ReactNode }) {
   return (
     <div className="relative aspect-square w-full overflow-hidden rounded-2xl bg-(--gd)" style={{ backgroundImage: 'linear-gradient(to right, #ffffff30 1px, transparent 1px), linear-gradient(#ffffff30 1px, transparent 1px)', backgroundSize: `calc(100% / ${size}) calc(100% / ${size})` }}>
       {children}
@@ -43,7 +43,7 @@ function Waters({ sea, size, ships = sea.ships, children }: { sea: Sea; size: nu
             <motion.div key={at} className="absolute flex items-center justify-center" style={box([at], size)} initial={{ scale: hit ? 2.4 : 0 }} animate={{ scale: 1 }} transition={pop}>
               {hit ? (
                 <svg viewBox="0 0 40 40" className="h-full w-full"><path d="M20 2 L25 12 L36 8 L30 19 L38 27 L26 27 L22 38 L16 28 L4 32 L10 21 L2 12 L14 13Z" fill="#ff6b5e" stroke="#1b1f3b" strokeWidth="2" strokeLinejoin="round" /><circle cx="20" cy="20" r="5" fill="#ffc831" /></svg>
-              ) : near === undefined ? (
+              ) : small || near === undefined ? (
                 <span className="h-2/5 w-2/5 rounded-full bg-white/80" />
               ) : (
                 <span className="font-display text-xl leading-none font-bold text-white">{near}</span>
@@ -77,21 +77,21 @@ function Harbour({ room, view, send }: Omit<Props, 'me'>) {
 
   const move = (ship: number, dx: number, dy: number, turn = false) => setOwn((all) => moveShip(size, all, ship, (all[ship][0] % size) + dx, Math.floor(all[ship][0] / size) + dy, turn));
   const cell = () => sea.current!.clientWidth / size;
+  // Only the first finger holds a ship; another one that rests on the screen does nothing.
   function grab(e: PointerEvent, ship: number) {
+    if (!e.isPrimary) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     from.current = { x: e.clientX, y: e.clientY };
     dragged.current = false;
     setHeld({ ship, x: 0, y: 0 });
   }
-  function drag(e: PointerEvent) {
+  function drag(e: PointerEvent, ship: number, done = false) {
+    if (!e.isPrimary || held?.ship !== ship) return;
     const x = e.clientX - from.current.x, y = e.clientY - from.current.y;
     // A finger never keeps quite still while it taps.
     if (Math.hypot(x, y) > 8) dragged.current = true;
-    if (held && dragged.current) setHeld({ ...held, x, y });
-  }
-  function drop() {
-    if (held && dragged.current) move(held.ship, held.x / cell(), held.y / cell());
-    setHeld(null);
+    if (done && dragged.current) move(ship, x / cell(), y / cell());
+    if (done || dragged.current) setHeld(done ? null : { ship, x, y });
   }
   function steer(e: KeyboardEvent, ship: number) {
     const step = ARROWS[e.key];
@@ -107,7 +107,7 @@ function Harbour({ room, view, send }: Omit<Props, 'me'>) {
           {!ready && ships.map((ship, i) => {
             const lifted = held?.ship === i;
             return (
-              <button key={i} type="button" aria-label={`Schip van ${ship.length} vakken, ${placeName(ship[0], size)} tot ${placeName(ship.at(-1)!, size)}`} aria-describedby="harbour" className={`absolute touch-none ${lifted ? 'z-10 scale-110 cursor-grabbing' : 'cursor-grab motion-safe:transition-[left,top,translate,scale] motion-safe:duration-200'}`} style={{ ...box(ship, size), translate: lifted ? `${held.x}px ${held.y}px` : '0px 0px' }} onPointerDown={(e) => grab(e, i)} onPointerMove={drag} onPointerUp={drop} onPointerCancel={() => setHeld(null)} onKeyDown={(e) => steer(e, i)} onClick={() => !dragged.current && move(i, 0, 0, true)}>
+              <button key={i} type="button" aria-label={`Schip van ${ship.length} vakken, ${placeName(ship[0], size)} tot ${placeName(ship.at(-1)!, size)}`} aria-describedby="harbour" className={`absolute touch-none ${lifted ? 'z-10 scale-110 cursor-grabbing' : 'cursor-grab motion-safe:transition-[left,top,translate,scale] motion-safe:duration-200'}`} style={{ ...box(ship, size), translate: lifted ? `${held.x}px ${held.y}px` : '0px 0px' }} onPointerDown={(e) => grab(e, i)} onPointerMove={(e) => drag(e, i)} onPointerUp={(e) => drag(e, i, true)} onPointerCancel={(e) => e.isPrimary && setHeld(null)} onKeyDown={(e) => steer(e, i)} onClick={(e) => (e.detail === 0 || !dragged.current) && move(i, 0, 0, true)}>
                 <Ship length={ship.length} down={isDown(ship, size)} />
               </button>
             );
@@ -169,11 +169,11 @@ function Battle({ room, view, send, settings }: Omit<Props, 'me'>) {
         </Waters>
       </div>
       <div className="mx-auto flex w-full max-w-[min(30rem,49dvh)] items-center gap-4">
-        <div role="img" aria-label={`Jouw zee: ${lost} van je ${mine.ships.length} schepen gezonken`} className="w-2/5 shrink-0"><Waters sea={mine} size={size} /></div>
+        <div role="img" aria-label={`Jouw zee: ${lost} van je ${mine.ships.length} schepen gezonken`} className="w-2/5 shrink-0"><Waters sea={mine} size={size} small /></div>
         <div className="min-w-0 flex-1">
           <Status room={room} send={send}>
             {!turn ? `${opponentName(room)} schiet` : aim !== null ? 'Tik nog eens' : left > 1 ? `Nog ${left} schoten` : 'Jouw schot'}
-            {outcome && <span className="font-sans text-lg font-extrabold">{last === room.seat ? 'Jij' : (room.opponent?.name ?? 'Computer')}: {outcome}</span>}
+            {outcome && <span className="font-sans text-lg font-extrabold">{last === room.seat ? 'Jij' : (room.opponent?.name ?? 'Computer')}: {outcome}<span className="sr-only">, {placeName(shot!.at, size)}</span></span>}
           </Status>
         </div>
       </div>
