@@ -50,6 +50,25 @@ Je vloot ligt al willekeurig klaar. Sleep een schip om het te verplaatsen, tik e
 
 De grote zee is die van de ander: tik een vak aan om te schieten. De kleine zee is die van jou. Boven de grote zee staat welke schepen je nog moet vinden. Een gezonken schip wordt zichtbaar. Wie de hele vloot van de ander laat zinken, wint. Schepen mogen elkaar raken.
 
+## Uitnodigen voor later
+
+Tik in de lobby op een spel, kies bij **Wanneer?** 5, 15, 30 of 60 minuten en tik op **Nodig … uit**. Dat kan ook als de ander nu niet op de site is of zelf aan het spelen is. **Nu** werkt zoals altijd.
+
+De ander ziet de vraag in een melding en in de app, met **Accepteren** en **Afwijzen**. De afspraak staat bij jullie allebei onder **Afspraken**. Zodra jullie allebei online zijn en niet aan het spelen, start je ze met **Start**. Dat mag ook vóór het afgesproken uur. Een kwartier na dat uur verdwijnt ze.
+
+Tussen twee spelers staat er hoogstens één afspraak tegelijk. Met **Annuleren** zeg je ze af. Gasten kunnen niet plannen en niet ingepland worden.
+
+## Meldingen
+
+Tik in de lobby op **Meldingen aanzetten** en sta ze toe. Dat doe je op elk toestel apart.
+
+- **Android, en de pc met Chrome of Edge:** op de melding van een uitnodiging staan de knoppen **Accepteren** en **Afwijzen**.
+- **iPhone en iPad:** zet eerst de app op je beginscherm (**Download de app**), open ze en zet daar de meldingen aan. Op de melding staan geen knoppen: tik erop en antwoord in de app.
+
+Je krijgt een melding als iemand je uitnodigt, als er op jouw uitnodiging geantwoord is, als er tegen het uur nog geen antwoord is, als de ander afzegt en 5 minuten voor het uur. Die herinnering komt niet als er bij het accepteren al geen 5 minuten meer over waren.
+
+Staat er bij een naam **meldingen uit**, dan kun je die speler toch uitnodigen. Die ziet de vraag pas bij het openen van de site. **Uitloggen** zet de meldingen op dat toestel uit.
+
 ## Spelen met gasten
 
 Vrienden die niet op de lijst staan, kunnen even meespelen met een spelcode.
@@ -75,10 +94,11 @@ Een spel dat je alleen speelt, blijft op dat toestel staan tot je het afmaakt of
 
 - **Elke speler op de lijst** kan gasten binnenlaten. Van een gast wordt niets bewaard.
 - **Een nieuwe versie** komt vanzelf op elk toestel zodra het verbinding heeft. De pagina laadt dan één keer opnieuw.
-- **Een adres weghalen** wist bij de volgende start ook de naam en de passkeys van die speler. Alleen spelen in de app kan nog tot dat toestel weer verbinding heeft. Zet je het adres terug, dan begint die speler opnieuw.
+- **Meldingen** gaan versleuteld via de dienst van de browser, van Google, Apple, Mozilla of Microsoft. De add-on moet die over https kunnen bereiken.
+- **Een adres weghalen** wist bij de volgende start ook de naam, de passkeys, de afspraken en de aangemelde toestellen van die speler. Alleen spelen in de app kan nog tot dat toestel weer verbinding heeft. Zet je het adres terug, dan begint die speler opnieuw.
 - **Een andere domeinnaam** betekent dat iedereen een nieuwe passkey moet maken, met een nieuwe code. Een passkey hoort bij één domein.
 - **De e-mailadressen** gaan naar Resend om de code te versturen. Andere spelers zien alleen je naam.
-- **De add-on stopt even** tijdens een back-up van Home Assistant. Lopende spelletjes met twee gaan dan verloren, en gasten hebben een nieuwe code nodig.
+- **De add-on stopt even** tijdens een back-up van Home Assistant. Lopende spelletjes met twee gaan dan verloren, en gasten hebben een nieuwe code nodig. Afspraken voor later blijven staan.
 
 ## Als het niet lukt
 
@@ -88,4 +108,5 @@ Een spel dat je alleen speelt, blijft op dat toestel staan tot je het afmaakt of
 | "Een passkey maken kan nog niet" | De Resend-sleutel of de afzender is nog leeg. |
 | Een foutmelding over https | Open de site via je domeinnaam, niet via het ip-adres. |
 | "Download de app" installeert niet meteen | Volg de uitleg in het venster, of open de site in Chrome of Edge. |
+| Geen meldingen | Staan ze in de lobby aan, en laat je browser of toestel ze toe? Op een iPhone werkt het alleen in de app op het beginscherm. Kijk anders in het logboek van de add-on. |
 | De add-on start niet | Kijk in het logboek. |

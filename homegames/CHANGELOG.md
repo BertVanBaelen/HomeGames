@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0
+
+- Nodig iemand uit voor later: kies bij een spel **Wanneer?** 5, 15, 30 of 60 minuten. De ander hoeft de site niet open te hebben.
+- Zet in de lobby de meldingen aan. Je hoort dan wie je uitnodigt en wat er geantwoord is, en krijgt 5 minuten op voorhand een herinnering.
+- Op Android en op de pc kun je vanaf de melding meteen accepteren of afwijzen.
+- Open pagina's worden vanzelf vernieuwd. Enkel gasten vernieuwen hun pagina één keer zelf.
+
 ## 0.6.0
 
 - Nieuw spel: Zeeslag. Zet je schepen klaar en laat de vloot van de ander zinken, tegen de computer of met twee.
