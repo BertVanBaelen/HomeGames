@@ -1,10 +1,9 @@
 import confetti from 'canvas-confetti';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { games } from '../shared/games/index.ts';
+import { games, title } from '../shared/games/index.ts';
 import { CLASSIC, typeOf } from '../shared/games/types.ts';
-import { GAMES, WITH_REGION, type Choice, type Room, type Seat, type Snapshot } from '../shared/protocol.ts';
-import { WORLD } from '../shared/regions.ts';
+import { WITH_REGION, type Room, type Seat, type Snapshot } from '../shared/protocol.ts';
 import type { Send } from './server.ts';
 import type { Settings } from './settings.tsx';
 
@@ -56,9 +55,6 @@ export function Modal({ open, label, onClose, children }: { open: boolean; label
   );
 }
 
-/** What is special about a game: part of the world and version, when they are not the usual ones. */
-export const special = ({ game, region, type }: Choice) => [region !== WORLD && region, type !== CLASSIC && typeOf(games[game].types, type).name].filter(Boolean).join(', ');
-const title = (choice: Choice) => GAMES[choice.game] + (special(choice) && ` (${special(choice)})`);
 /** The question of someone who wants to play with you. */
 export function Invited({ invite, send }: { invite: Snapshot['invite']; send: Send }) {
   return (

@@ -4,6 +4,7 @@ import { chromium, type Browser, type Page } from 'playwright-core';
 import { afterAll, beforeAll } from 'vitest';
 import { buildApp } from '../src/server/app.ts';
 import { openDb } from '../src/server/db.ts';
+import type { Push } from '../src/server/push.ts';
 
 /** Needs a build and an installed Chrome, like the other browser tests. Every test has its own server, which it can stop. */
 const PEOPLE = { noor: 'Noor', sam: 'Sam' };
@@ -19,7 +20,7 @@ afterAll(async () => {
   await Promise.all(servers.map((app) => app.close()));
 });
 
-export async function site() {
+export async function site({ push }: { push?: Push } = {}) {
   const emails = Object.keys(PEOPLE).map((id) => `${id}@example.com`), db = openDb(':memory:', emails);
   for (const [id, name] of Object.entries(PEOPLE)) {
     db.addPlayer({ id, email: `${id}@example.com`, name });
@@ -27,7 +28,7 @@ export async function site() {
   }
   let app: App, port = 0;
   const online = async (change?: (app: App) => void) => {
-    app = await buildApp({ db, emails, sendCode: null });
+    app = await buildApp({ db, emails, sendCode: null, push });
     servers.push(app);
     change?.(app);
     await app.listen({ port });
@@ -58,7 +59,7 @@ export async function site() {
     await page.getByRole('heading', { name: 'Wat spelen we?' }).waitFor();
     return { page, context };
   };
-  return { online, offline, visit, url };
+  return { online, offline, visit, url, db };
 }
 export const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
 export const shot = (page: Page, name: string) => page.screenshot({ path: `e2e/shots/${name}.png` });

@@ -10,6 +10,8 @@ import { GameRoom } from './GameRoom.tsx';
 import { Visit } from './Guests.tsx';
 import { Lobby } from './Lobby.tsx';
 import { Login } from './Login.tsx';
+import { Incoming } from './Plans.tsx';
+import { subscription } from './push.ts';
 import { getSession, post, useServer, type Session } from './server.ts';
 
 function App() {
@@ -57,9 +59,18 @@ function Online({ offline, onSignedOut }: { offline: boolean; onSignedOut: () =>
   }, [connected, alone]);
   const me = server.state?.me ?? recall();
   if (connected === null || !me) return <Wait />;
-  const state = server.state ?? { me, players: [], code: null, host: null, invite: null, room: null };
+  const state = server.state ?? { me, players: [], plans: [], code: null, host: null, invite: null, room: null };
   const screen = state.room?.id ?? solo.room?.id ?? 'lobby';
-  const logout = () => void post('/api/logout').then(onSignedOut, () => {});
+  // Nothing may arrive here after logging out, so the server hears which device this is.
+  const logout = () =>
+    void subscription()
+      .catch(() => null)
+      .then(async (mine) => {
+        await post('/api/logout', { device: mine?.endpoint });
+        await mine?.unsubscribe().catch(() => {});
+        onSignedOut();
+      })
+      .catch(() => {});
   const start = (choice: Choice) => (state.invite?.dir === 'in' ? server.say(`${state.invite.name} daagde jou net uit`) : solo.start(choice));
   return (
     <>
@@ -76,6 +87,8 @@ function Online({ offline, onSignedOut }: { offline: boolean; onSignedOut: () =>
           )}
         </motion.div>
       </AnimatePresence>
+      {/* A question for right now goes first: both stick to the bottom. */}
+      {connected && state.invite?.dir !== 'in' && <Incoming plans={state.plans} send={send} />}
       <div className="toast toast-top toast-center z-50 w-full max-w-md" role="status">
         <AnimatePresence>
           {!connected && state.host && !state.room && <Toast key="lost" text="Verbinding kwijt, ik probeer opnieuw" />}

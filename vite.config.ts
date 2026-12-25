@@ -36,7 +36,7 @@ export default defineConfig({
         ],
       },
       // A new version takes over at once; the page then loads again by itself.
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], skipWaiting: true, clientsClaim: true },
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], skipWaiting: true, clientsClaim: true, importScripts: ['push.js'] },
     }),
   ],
   // No data: URIs, so the content security policy can stay at 'self'.

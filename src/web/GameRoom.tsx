@@ -1,5 +1,6 @@
 import { motion } from 'motion/react';
 import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
+import { special } from '../shared/games/index.ts';
 import { GAMES, type GameId, type Room, type Snapshot } from '../shared/protocol.ts';
 import { Flags } from './games/Flags.tsx';
 import { Oxo, Vier } from './games/Grid.tsx';
@@ -7,7 +8,7 @@ import { Uno } from './games/Uno.tsx';
 import { Zeeslag } from './games/Zeeslag.tsx';
 import type { Send } from './server.ts';
 import { Sliders, SettingsModal, useSettings } from './settings.tsx';
-import { Avatar, NotLoaded, special, type BoardProps } from './ui.tsx';
+import { Avatar, NotLoaded, type BoardProps } from './ui.tsx';
 
 // The world map is large, so it only comes along when someone plays with it.
 const Map = lazy<ComponentType<any>>(() => import('./games/Map.tsx').catch(() => ({ default: () => <NotLoaded text="De kaart kon niet laden." /> })));

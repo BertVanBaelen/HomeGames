@@ -13,6 +13,32 @@ export interface Choice {
   type: string;
 }
 
+/** How many minutes ahead a game can be planned. */
+export const DELAYS = [5, 15, 30, 60] as const;
+export type PlanState = 'open' | 'accepted' | 'declined' | 'cancelled' | 'unanswered';
+/** What a notification is about. The device writes the text, so the hour is its own. */
+export interface PushMessage {
+  kind: 'invite' | 'accepted' | 'declined' | 'unanswered' | 'reminder' | 'cancelled';
+  plan: string;
+  /** The other player. */
+  name: string;
+  /** The game, with version and region when they are not the usual ones. */
+  title: string;
+  at: number;
+}
+
+/** An invite for later, as one of the two sees it. */
+export interface PlanView extends Choice {
+  id: string;
+  dir: 'in' | 'out';
+  /** The other player. */
+  name: string;
+  at: number;
+  state: PlanState;
+  /** Why it cannot start now: I am playing, the other is not here, or the other is playing. */
+  blocked: 'self' | 'away' | 'busy' | null;
+}
+
 export interface GridView {
   type?: string;
   board: (Seat | null)[];
@@ -104,7 +130,8 @@ export type Presence = 'online' | 'playing' | 'offline';
 export interface Snapshot {
   me: { id: string; name: string };
   /** Everyone you can invite. Empty for a guest. */
-  players: { id: string; name: string; status: Presence; guest: boolean }[];
+  players: { id: string; name: string; status: Presence; guest: boolean; push: boolean }[];
+  plans: PlanView[];
   /** The code you share with guests. */
   code: string | null;
   /** Only for a guest: the player who shared the code. */
@@ -142,6 +169,9 @@ export type ToServer =
   | { t: 'share' }
   | { t: 'unshare' }
   | { t: 'answer'; yes: boolean }
+  | ({ t: 'plan'; to: string; in: number } & Choice)
+  | { t: 'plan-answer'; plan: string; yes: boolean }
+  | { t: 'plan-cancel' | 'plan-dismiss' | 'plan-start'; plan: string }
   | { t: 'move'; move: unknown }
   | { t: 'again' }
   | { t: 'leave' }

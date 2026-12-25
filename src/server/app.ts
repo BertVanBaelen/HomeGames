@@ -3,12 +3,14 @@ import { resolve } from 'node:path';
 import cookies from '@fastify/cookie';
 import staticFiles from '@fastify/static';
 import websocket, { type WebSocket } from '@fastify/websocket';
-import fastify, { type FastifyRequest, type FastifyServerOptions } from 'fastify';
-import { auth, sessionPlayer, wasGuest } from './auth.ts';
+import fastify, { type FastifyReply, type FastifyRequest, type FastifyServerOptions } from 'fastify';
+import { account, auth, sessionPlayer, wasGuest } from './auth.ts';
 import type { Db } from './db.ts';
 import { flagSvg } from './flags.ts';
 import { Lobby } from './lobby.ts';
 import type { SendCode } from './mail.ts';
+import { Plans, type Notify } from './plans.ts';
+import { pushService, type Push } from './push.ts';
 
 export interface Site {
   origin: string;
@@ -35,7 +37,7 @@ function siteOf(req: FastifyRequest): Site | null {
   return url && (secure || url.hostname === 'localhost') ? { origin: url.origin, rpId: url.hostname } : null;
 }
 
-export async function buildApp({ db, emails, sendCode, logger = false }: { db: Db; emails: string[]; sendCode: SendCode | null; logger?: FastifyServerOptions['logger'] }) {
+export async function buildApp({ db, emails, sendCode, push = null, logger = false }: { db: Db; emails: string[]; sendCode: SendCode | null; push?: Push | null; logger?: FastifyServerOptions['logger'] }) {
   const app = fastify({ logger, bodyLimit: 64 * 1024 });
 
   // Before our own hook: this plugin hangs up on the connections that hook refuses.
@@ -71,7 +73,20 @@ export async function buildApp({ db, emails, sendCode, logger = false }: { db: D
     signedIn: () => boolean;
   }
   const sockets = new Map<string, Map<WebSocket, Line>>();
-  const lobby = new Lobby(db.players, (id, msg) => sockets.get(id)?.forEach((_, socket) => socket.send(JSON.stringify(msg))));
+  const notify: Notify = (player, message) => {
+    if (!push) return;
+    // Nothing waits for this: a slow or broken push service must not hold up anyone.
+    for (const device of db.devices(player))
+      void push.send(device, message).then(
+        (status) => {
+          if (status === 404 || status === 410) db.dropDevice(device.endpoint);
+          else if (status >= 300) app.log.warn(`a push service answered ${status}`);
+        },
+        // The address of a device is a kind of secret, so it stays out of the log.
+        (err: NodeJS.ErrnoException) => app.log.warn(`could not reach a push service: ${err.code ?? err.name}`),
+      );
+  };
+  const lobby = new Lobby(db.players, (id, msg) => sockets.get(id)?.forEach((_, socket) => socket.send(JSON.stringify(msg))), new Plans(db, notify));
   const visitor = (req: FastifyRequest) => sessionPlayer(db, lobby, req);
 
   await app.register(cookies);
@@ -83,6 +98,7 @@ export async function buildApp({ db, emails, sendCode, logger = false }: { db: D
   await app.register(auth, { db, emails, sendCode, lobby });
 
   const ping = setInterval(() => {
+    lobby.tick();
     for (const mine of sockets.values())
       for (const [socket, line] of mine) {
         if (line.heard < Date.now() - SILENT_MS || !line.signedIn()) socket.terminate();
@@ -123,6 +139,29 @@ export async function buildApp({ db, emails, sendCode, logger = false }: { db: D
     const code = player && lobby.flag(player.id, req.params.id);
     return code ? reply.type('image/svg+xml').send(flagSvg(code)) : reply.code(404).send({ error: 'flag' });
   });
+
+  /** Routes for someone with an account; a guest has nothing to do with notifications. */
+  const members = { preValidation: async (req: FastifyRequest, reply: FastifyReply) => account(db, req) || reply.code(401).send({ error: 'session' }) };
+  const object = (properties: Record<string, object>) => ({ type: 'object', required: Object.keys(properties), properties });
+  const endpoint = { type: 'string', maxLength: 1000 }, secret = { type: 'string', maxLength: 200, pattern: '^[A-Za-z0-9_-]+$' };
+
+  app.get('/api/push', members, async () => ({ key: push?.key ?? null }));
+  app.post<{ Body: { endpoint: string; keys: { p256dh: string; auth: string } } }>('/api/device', { ...members, schema: { body: object({ endpoint, keys: object({ p256dh: secret, auth: secret }) }) } }, async (req, reply) => {
+    if (!pushService(req.body.endpoint)) return reply.code(400).send({ error: 'request' });
+    const { keys } = req.body;
+    db.addDevice({ endpoint: req.body.endpoint, player: account(db, req)!.id, p256dh: keys.p256dh, auth: keys.auth, origin: req.site.origin });
+    lobby.refresh();
+    return reply.code(204).send();
+  });
+  app.post<{ Body: { endpoint: string } }>('/api/device/off', { ...members, schema: { body: object({ endpoint }) } }, async (req, reply) => {
+    db.dropDevice(req.body.endpoint, account(db, req)!.id);
+    lobby.refresh();
+    return reply.code(204).send();
+  });
+  /** How a tap on a notification answers: there may be no page open. */
+  app.post<{ Body: { plan: string; yes: boolean } }>('/api/plan/answer', { ...members, schema: { body: object({ plan: { type: 'string', maxLength: 40 }, yes: { type: 'boolean' } }) } }, async (req, reply) =>
+    lobby.answerPlan(account(db, req)!.id, req.body.plan, req.body.yes) ? reply.code(204).send() : reply.code(409).send({ error: 'plan' }),
+  );
 
   if (existsSync(WEB))
     await app.register(staticFiles, {
