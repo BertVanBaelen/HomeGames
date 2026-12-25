@@ -3,7 +3,7 @@ import { install, useInApp, useReady } from './device.ts';
 import { Modal } from './ui.tsx';
 
 /** An iPad says it is a Mac, but a Mac has no touch screen. */
-const APPLE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1);
+export const APPLE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1);
 
 const STEPS: [ReactNode, ReactNode][] = [
   [<path d="M12 15V3m0 0L8 7m4-4 4 4M7 11H5v10h14V11h-2" />, <>Open deze site in Safari en tik op <strong>Deel</strong>. Zie je dat niet? Tik dan eerst op de menuknop bij het adres.</>],

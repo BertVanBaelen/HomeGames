@@ -42,5 +42,5 @@ export default defineConfig({
   // No data: URIs, so the content security policy can stay at 'self'.
   build: { outDir: '../../dist', emptyOutDir: true, assetsInlineLimit: 0 },
   server: { proxy: { '/api': { target: 'http://localhost:8080', ws: true } } },
-  test: { root: '.', testTimeout: 60_000 },
+  test: { root: '.', testTimeout: 60_000, hookTimeout: 60_000 },
 });

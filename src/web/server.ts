@@ -13,7 +13,7 @@ const ERRORS: Record<string, string> = {
 /** Its message can be shown to the player. */
 export class Problem extends Error {}
 
-async function request(url: string, init?: RequestInit) {
+export async function request(url: string, init?: RequestInit) {
   const res = await fetch(url, init).catch(() => null);
   if (!res) throw new Problem('Geen verbinding. Probeer het opnieuw.');
   const data = res.status === 204 ? null : await res.json().catch(() => null);
