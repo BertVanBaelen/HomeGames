@@ -25,9 +25,11 @@
   };
 
   const answer = async (m, yes) => {
-    const res = await fetch('/api/plan/answer', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ plan: m.plan, yes }) }).catch(() => null);
+    // Given up in time: a phone only lets a notification open the app shortly after the tap.
+    const res = await fetch('/api/plan/answer', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ plan: m.plan, yes }), signal: AbortSignal.timeout(4000) }).catch(() => null);
     if (res?.status === 204) return show(m, yes ? `Je doet mee om ${hour(m.at)}` : 'Je hebt afgewezen');
-    if (res?.status === 409) return show(m, 'Deze uitnodiging geldt niet meer');
+    // Also after accepting in the app, so it may not claim the appointment is off.
+    if (res?.status === 409) return show(m, 'Al beantwoord of niet meer geldig. Kijk in de app.');
     // Signed out or no connection: the app can tell what to do.
     return openApp();
   };

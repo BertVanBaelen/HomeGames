@@ -88,7 +88,7 @@ function Online({ offline, onSignedOut }: { offline: boolean; onSignedOut: () =>
         </motion.div>
       </AnimatePresence>
       {/* A question for right now goes first: both stick to the bottom. */}
-      {state.invite?.dir !== 'in' && <Incoming plans={state.plans} send={send} />}
+      {connected && state.invite?.dir !== 'in' && <Incoming plans={state.plans} send={send} />}
       <div className="toast toast-top toast-center z-50 w-full max-w-md" role="status">
         <AnimatePresence>
           {!connected && state.host && !state.room && <Toast key="lost" text="Verbinding kwijt, ik probeer opnieuw" />}
