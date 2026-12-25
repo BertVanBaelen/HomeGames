@@ -4,6 +4,7 @@ import { GAMES, type GameId, type Room, type Snapshot } from '../shared/protocol
 import { Flags } from './games/Flags.tsx';
 import { Oxo, Vier } from './games/Grid.tsx';
 import { Uno } from './games/Uno.tsx';
+import { Zeeslag } from './games/Zeeslag.tsx';
 import type { Send } from './server.ts';
 import { Sliders, SettingsModal, useSettings } from './settings.tsx';
 import { Avatar, NotLoaded, special, type BoardProps } from './ui.tsx';
@@ -11,7 +12,7 @@ import { Avatar, NotLoaded, special, type BoardProps } from './ui.tsx';
 // The world map is large, so it only comes along when someone plays with it.
 const Map = lazy<ComponentType<any>>(() => import('./games/Map.tsx').catch(() => ({ default: () => <NotLoaded text="De kaart kon niet laden." /> })));
 
-const BOARDS: Record<GameId, ComponentType<BoardProps<any> & { me: string }>> = { oxo: Oxo, uno: Uno, vier: Vier, vlaggen: Flags, landen: Map };
+const BOARDS: Record<GameId, ComponentType<BoardProps<any> & { me: string }>> = { oxo: Oxo, uno: Uno, vier: Vier, zeeslag: Zeeslag, vlaggen: Flags, landen: Map };
 
 export function GameRoom({ room, me, guest = false, lost = false, send }: { room: Room; me: Snapshot['me']; guest?: boolean; lost?: boolean; send: Send }) {
   const Board = BOARDS[room.game], { game } = room;

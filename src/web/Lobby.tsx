@@ -13,6 +13,7 @@ const ART: Record<GameId, ReactNode> = {
   oxo: <><path d="M14 22 L58 66 M58 22 L14 66" stroke="#fff" strokeWidth="17" strokeLinecap="round" /><circle cx="94" cy="66" r="25" fill="none" stroke="#ffc831" strokeWidth="17" /></>,
   uno: <g stroke="#fff" strokeWidth="5"><rect x="22" y="18" width="52" height="78" rx="9" fill="#2457d6" transform="rotate(-20 48 96)" /><rect x="40" y="12" width="52" height="78" rx="9" fill="#0f7a50" /><rect x="58" y="18" width="52" height="78" rx="9" fill="#d92f38" transform="rotate(20 84 96)" /></g>,
   vier: <>{['....r', '.yr.y', 'yrr.r'].flatMap((row, y) => [...row].map((c, x) => <circle key={`${x}${y}`} cx={16 + x * 25} cy={20 + y * 33} r="11" fill={{ r: '#ff6b5e', y: '#ffc831' }[c] ?? '#163a96'} />))}</>,
+  zeeslag: <><path d="M56 34 V18 M80 40 V26" stroke="#1b1f3b" strokeWidth="6" strokeLinecap="round" /><path d="M58 8 L82 16 L58 24Z" fill="#ffc831" /><path d="M34 34 H72 V46 H94 V62 H34Z" fill="#fff" /><path d="M8 60 H124 L108 90 H26Z" fill="#ff6b5e" /><g fill="#fff"><circle cx="42" cy="74" r="5" /><circle cx="66" cy="74" r="5" /><circle cx="90" cy="74" r="5" /></g><path d="M4 92 Q17 80 30 92 T56 92 T82 92 T108 92 T134 92 V106 H4Z" fill="#8fb3ff" /></>,
   vlaggen: <><path d="M16 10 V104" stroke="#fff" strokeWidth="9" strokeLinecap="round" /><path d="M22 14 H52 V74 H22Z" fill="#1b1f3b" /><path d="M52 14 H82 V74 H52Z" fill="#ffc831" /><path d="M82 14 H112 V74 H82Z" fill="#ff6b5e" /></>,
   landen: <><circle cx="52" cy="62" r="42" fill="#8fb3ff" /><path d="M22 34 Q40 26 52 36 T48 58 T26 66 T11 56 Q12 42 22 34Z M58 70 Q76 60 90 74 Q84 94 66 100 Q52 88 58 70Z" fill="#7cd4b4" /><path d="M92 74 Q70 46 72 30 A20 20 0 0 1 112 30 Q114 46 92 74Z" fill="#ff6b5e" stroke="#fff" strokeWidth="5" /><circle cx="92" cy="31" r="8" fill="#fff" /></>,
 };
@@ -57,7 +58,7 @@ export function Lobby({ state, online, notice, send, onAlone, onLogout }: Props)
         <Share state={state} online={online} send={send} />
         <Install />
       </div>
-      <div className="grid grid-cols-2 gap-x-4 gap-y-5 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-5 lg:grid-cols-3">
         {(Object.keys(GAMES) as GameId[]).map((id, i) => (
           <motion.button
             key={id}
@@ -68,7 +69,7 @@ export function Lobby({ state, online, notice, send, onAlone, onLogout }: Props)
             transition={{ ...pop, delay: i * 0.06 }}
             whileHover={{ y: -5, rotate: -1.5 }}
             whileTap={{ scale: 0.95 }}
-            className={`game-${id} font-display flex h-50 cursor-pointer flex-col items-start justify-between rounded-[1.8rem] bg-(--g) p-4 text-left text-2xl font-semibold text-(--gi) shadow-[0_7px_0_var(--gd)] max-lg:last:col-span-2 short:h-42`}
+            className={`game-${id} font-display flex h-50 cursor-pointer flex-col items-start justify-between rounded-[1.8rem] bg-(--g) p-4 text-left text-2xl font-semibold text-(--gi) shadow-[0_7px_0_var(--gd)] short:h-42`}
           >
             <svg aria-hidden="true" width="132" height="110" viewBox="0 0 132 110">{ART[id]}</svg>
             {GAMES[id]}

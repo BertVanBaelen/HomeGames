@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { countryName } from './countries.ts';
 import { games } from './games/index.ts';
 import { DECK } from './games/uno.ts';
-import { GAMES, type FlagsView, type GameId, type GridView, type MapView, type UnoView } from './protocol.ts';
+import { GAMES, type FlagsView, type GameId, type GridView, type MapView, type SeaView, type UnoView } from './protocol.ts';
 import { REGIONS, WORLD } from './regions.ts';
 import { nextSolo, playSolo, readSolo, soloRoom, startSolo, type Solo } from './solo.ts';
 
@@ -14,6 +14,10 @@ function anything(solo: Solo, i: number): unknown {
   const { view } = soloRoom(solo);
   if (solo.game === 'vlaggen') return { flag: (view as FlagsView).flag, pick: 0 };
   if (solo.game === 'landen') return { at: (view as MapView).number - 1, pick: 'be' };
+  if (solo.game === 'zeeslag') {
+    const { ready, mine, theirs, size } = view as SeaView;
+    return ready[0] ? Array.from({ length: size * size }, (_, c) => c).find((c) => !theirs.shots.some((s) => s.at === c)) : mine.ships;
+  }
   if (solo.game !== 'uno') return i % (view as GridView).board.length;
   const { hand, drawn, colours } = view as UnoView, card = hand.find((c) => c.ok);
   return card ? { play: card.id, colour: colours[i % colours.length] } : drawn ? { pass: true } : { draw: true };

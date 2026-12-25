@@ -1,6 +1,6 @@
 export type Seat = 0 | 1;
-export type GameId = 'oxo' | 'uno' | 'vier' | 'vlaggen' | 'landen';
-export const GAMES: Record<GameId, string> = { oxo: 'OXO', uno: 'Uno', vier: '4 op een rij', vlaggen: 'Vlaggen raden', landen: 'Landen raden' };
+export type GameId = 'oxo' | 'uno' | 'vier' | 'zeeslag' | 'vlaggen' | 'landen';
+export const GAMES: Record<GameId, string> = { oxo: 'OXO', uno: 'Uno', vier: '4 op een rij', zeeslag: 'Zeeslag', vlaggen: 'Vlaggen raden', landen: 'Landen raden' };
 /** Games where you choose which part of the world the countries come from. */
 export const WITH_REGION: readonly GameId[] = ['vlaggen', 'landen'];
 
@@ -43,6 +43,29 @@ export interface UnoView {
   /** True after drawing a playable card: play that card or pass. */
   drawn: boolean;
   event: { seat: Seat; kind: 'draw' | 'skip'; n: number } | null;
+}
+
+/** The sea of one player, as far as the one who looks may see it. */
+export interface Sea {
+  /** The cells of every visible ship: your own, and those of the other one that sank. */
+  ships: number[][];
+  /** The shots at this sea, the last one at the end. `near` is how many cells around a miss have a ship, if this version tells. */
+  shots: { at: number; hit: boolean; near?: number }[];
+  /** How long the ships are that did not sink yet. */
+  afloat: number[];
+}
+export interface SeaView {
+  /** How many cells wide and high both seas are. */
+  size: number;
+  ready: [boolean, boolean];
+  /** Null while someone is still getting ready. */
+  turn: Seat | null;
+  /** How many shots are left in this turn. */
+  left: number;
+  /** Who shot last. */
+  last: Seat | null;
+  mine: Sea;
+  theirs: Sea;
 }
 
 export interface QuizView<Pick> {

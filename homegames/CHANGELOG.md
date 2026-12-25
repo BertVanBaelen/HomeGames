@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0
+
+- Nieuw spel: Zeeslag. Zet je schepen klaar en laat de vloot van de ander zinken, tegen de computer of met twee.
+- Zeeslag heeft vijf versies: Klassiek, Klein, Doorschieten, Salvo en Sonar.
+- Open pagina's worden vanzelf vernieuwd. Enkel gasten vernieuwen hun pagina één keer zelf.
+
 ## 0.5.0
 
 - Kies bij elk spel een versie, zoals een gekke Uno vol +2 en +4, Uno met drie kleuren, OXO op een groot bord of hoofdsteden zoeken op de kaart. Er zijn 15 nieuwe versies.

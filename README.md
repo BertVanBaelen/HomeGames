@@ -1,6 +1,6 @@
 # HomeGames
 
-Een Home Assistant-add-on met een speelse website vol spelletjes: OXO, Uno, 4 op een rij, Vlaggen raden en Landen raden. Alleen tegen de computer, of met twee op twee toestellen. Elk spel heeft een paar versies, van gekke Uno tot verdwijn-OXO. Je kunt de site als app installeren en dan ook zonder internet alleen spelen. Inloggen gaat met een passkey, en alleen voor de e-mailadressen die jij in de instellingen zet. Die spelers kunnen met een spelcode even een vriend laten meespelen.
+Een Home Assistant-add-on met een speelse website vol spelletjes: OXO, Uno, 4 op een rij, Zeeslag, Vlaggen raden en Landen raden. Alleen tegen de computer, of met twee op twee toestellen. Elk spel heeft een paar versies, van gekke Uno tot verdwijn-OXO. Je kunt de site als app installeren en dan ook zonder internet alleen spelen. Inloggen gaat met een passkey, en alleen voor de e-mailadressen die jij in de instellingen zet. Die spelers kunnen met een spelcode even een vriend laten meespelen.
 
 ## Installeren
 

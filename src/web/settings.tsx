@@ -21,6 +21,7 @@ const OPTIONS: Record<GameId, Options> = {
   oxo: { tips: DECIDE },
   uno: { tips: { name: 'Speelbare kaarten springen omhoog', on: true }, sort: { name: 'Kaarten sorteren op kleur', on: false } },
   vier: { tips: DECIDE },
+  zeeslag: { tips: { name: 'Vakken waar geen schip meer past, worden donker', on: false }, confirm: { name: 'Twee keer tikken om te schieten', on: false } },
   vlaggen: { tips: AREA, confirm: { name: 'Twee keer tikken om te antwoorden', on: false } },
   landen: { tips: AREA, confirm: { name: 'Eerst bevestigen met “Dit is het”', on: true } },
 };

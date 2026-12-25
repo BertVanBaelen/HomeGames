@@ -43,6 +43,17 @@ describe.concurrent('at the same time', () => {
         if (await page.getByText(/wint$|Gewonnen/).count()) break;
       }
       if (game === 'vier') await button(page, /^Kolom 3,/).click();
+      if (game === 'zeeslag') {
+        await page.getByText('Sleep je schepen').waitFor();
+        await page.waitForTimeout(700);
+        await fits(page, `${game} ${name}, getting ready`);
+        await button(page, 'Vaar uit').click();
+        for (const cell of ['A1', 'D4', 'G7']) {
+          await page.getByText(/^(Jouw schot|Nog \d schoten)/).waitFor();
+          await button(page, new RegExp(`^${cell},`)).click();
+          await button(page, new RegExp(`^${cell}, (mis|raak)`)).waitFor();
+        }
+      }
       if (game === 'vlaggen') await loaded(page, /^(De vlag om te raden|Vlag \d)$/);
       if (id === 'vlag') await loaded(page, 'De vlag om te zoeken');
       if (id === 'grijs') expect(await page.getByAltText('De vlag om te raden').evaluate((img) => getComputedStyle(img).filter)).toBe('grayscale(1)');
