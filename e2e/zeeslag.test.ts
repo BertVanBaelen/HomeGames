@@ -1,5 +1,7 @@
 import type { Page } from 'playwright-core';
 import { describe, expect, test } from 'vitest';
+import { WORLD } from '../src/shared/regions.ts';
+import { startSolo } from '../src/shared/solo.ts';
 import { button, problems, shot, site } from './site.ts';
 
 const fits = async (page: Page, what: string) => expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), `${what} fits`).toBeLessThanOrEqual(0);
@@ -85,18 +87,65 @@ describe.concurrent('at the same time', () => {
     await shot(page, 'zeeslag-aim');
     await page.keyboard.press('Enter');
     await button(page, /^B2, (mis|raak)$/).waitFor();
-    const twice = async (cell: string) => { await shoot(page, cell); await page.getByText('Tik nog eens').waitFor(); await button(page, new RegExp(`^${cell},`)).click(); };
-    for (const cell of ['A3', 'B1']) await twice(cell);
-    await button(page, /^B1, (mis|raak|gezonken)$/).waitFor();
-    // Closed in by three misses, unless one of them was a hit.
-    if ((await button(page, /^(B2|A3|B1), mis$/).count()) === 3) {
-      await twice('A2');
-      if (await button(page, 'A2, mis').count()) await button(page, 'A1, hier past geen schip meer').waitFor();
-    }
-    await page.getByText(/^Jouw schot/).waitFor();
-    await shot(page, 'zeeslag-tips');
+    // A1 is closed in by two misses. In your own small sea there is no room for the numbers of Sonar.
+    const rows = (y: number) => [5, 4, 3, 3, 2].map((n, i) => Array.from({ length: n }, (_, x) => (y + i) * 10 + x + 3));
+    const state = { type: 'sonar', ships: [rows(0), rows(5)], ready: [true, true], shots: [[1, 10, 53], [99, 98]], turn: 0, left: 1, last: 1 };
+    await page.evaluate((solo) => localStorage.setItem('solo', solo), JSON.stringify({ ...startSolo({ game: 'zeeslag', region: WORLD, type: 'sonar' }), state }));
     await page.reload();
-    await button(page, /^B2, (mis|raak|gezonken)$/).waitFor();
+    await button(page, 'A1, hier past geen schip meer').waitFor();
+    await button(page, 'D6, raak').waitFor();
+    await page.waitForTimeout(400);
+    await shot(page, 'zeeslag-tips');
+    expect(await page.getByRole('img', { name: 'Jouw zee' }).textContent()).toBe('');
+    // Which cell it was is only said, not shown.
+    expect(await page.getByRole('status').filter({ hasText: 'Jouw schot' }).textContent()).toContain('Computer: mis, I10');
+  }, 60_000);
+
+  test('fingers and keys: only the ship you hold moves, and it lands where you let go', async ({ expect }) => {
+    const { visit } = await site(), { page, context } = await visit('noor'), cdp = await context.newCDPSession(page);
+    await button(page, 'Zeeslag').click();
+    await button(page, 'Tegen de computer').click();
+    await ships(page).first().waitFor();
+    await page.waitForTimeout(500);
+    const turned = async () => { const [a, b] = cells((await labels(page))[4]); return a[0] === b[0]; };
+    // The mouse only passes over it, and then the keyboard turns it.
+    const over = (await ships(page).last().boundingBox())!;
+    await page.mouse.move(0, 0);
+    await page.mouse.move(over.x + 12, over.y + 12, { steps: 4 });
+    const standing = await turned();
+    await ships(page).last().press('Enter');
+    await expect.poll(turned).toBe(!standing);
+    await page.mouse.move(0, 0);
+
+    const sea = (await ships(page).first().locator('..').boundingBox())!, size = sea.width / 10;
+    const middle = async (i: number) => { const box = (await ships(page).nth(i).boundingBox())!; return { x: box.x + size / 2, y: box.y + size / 2 }; };
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...points: { x: number; y: number; id: number }[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+    /** Where the small ship can go without touching the others: the first or the last free place. */
+    const free = async (which: 0 | -1) => {
+      const taken = (await labels(page)).slice(0, 4).flatMap(cells), down = await turned();
+      const [col, row] = Array.from({ length: 81 }, (_, i) => [i % 9, Math.floor(i / 9)]).filter(([x, y]) => [[0, 0], down ? [0, 1] : [1, 0]].every(([dx, dy]) => !taken.includes(String.fromCharCode(65 + x + dx) + (y + dy + 1)))).at(which)!;
+      return { name: String.fromCharCode(65 + col) + (row + 1), x: sea.x + (col + 0.5) * size, y: sea.y + (row + 0.5) * size };
+    };
+    // A second finger rests on another ship while the first one drags.
+    const before = await labels(page), last = await free(-1), one = { ...(await middle(4)), id: 1 }, two = { ...(await middle(0)), id: 2 };
+    const half = { x: (one.x + last.x) / 2, y: (one.y + last.y) / 2, id: 1 }, end = { x: last.x, y: last.y, id: 1 };
+    await touch('touchStart', one);
+    await touch('touchMove', half);
+    await touch('touchStart', half, two);
+    await touch('touchMove', end, { ...two, x: two.x + 3 });
+    await touch('touchEnd', two);
+    await touch('touchEnd');
+    await expect.poll(async () => cells((await labels(page))[4])[0]).toBe(last.name);
+    expect((await labels(page)).slice(0, 4)).toEqual(before.slice(0, 4));
+    await page.waitForTimeout(300);
+
+    // The last bit of a quick drag comes together with letting go.
+    const start = await middle(4), first = await free(0);
+    const mouse = (type: 'mousePressed' | 'mouseMoved' | 'mouseReleased', x: number, y: number) => cdp.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+    await mouse('mousePressed', start.x, start.y);
+    await mouse('mouseMoved', start.x + 12, start.y + 12);
+    await mouse('mouseReleased', first.x, first.y);
+    await expect.poll(async () => cells((await labels(page))[4])[0]).toBe(first.name);
   }, 60_000);
 
   test('together to the end, without ever hearing where the other one hides', async ({ expect }) => {

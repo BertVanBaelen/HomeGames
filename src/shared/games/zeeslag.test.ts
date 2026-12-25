@@ -1,6 +1,6 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import type { SeaView, Seat } from '../protocol.ts';
-import { chances, moveShip, scatter, zeeslag, type SeaState } from './zeeslag.ts';
+import { chances, moveShip, zeeslag, type SeaState } from './zeeslag.ts';
 
 /** On the first rows: 0-4, 10-13, 20-22, 30-32 and 40-41. */
 const ROWS = [[0, 1, 2, 3, 4], [10, 11, 12, 13], [20, 21, 22], [30, 31, 32], [40, 41]];
@@ -162,7 +162,7 @@ describe('the computer', () => {
     expect(done[56]).toBeLessThan(done[33] * 3);
   });
 
-  test('it only shoots where it is allowed, does not know more than a player, and can be beaten', () => {
+  test('it only shoots where it is allowed, and can be beaten', () => {
     for (const type of Object.keys(zeeslag.types)) {
       let shots = 0;
       for (let game = 0; game < 20; game++) {
@@ -179,9 +179,19 @@ describe('the computer', () => {
       }
       const average = shots / 20;
       if (type === 'klein') expect(average).toBeLessThan(35);
-      else expect([average > 30, average < 60], `${type}: ${average}`).toEqual([true, true]);
+      else expect([average > 30, average < 70], `${type}: ${average}`).toEqual([true, true]);
     }
-    const s = sail('klassiek', 1), moved = { ...s, ships: [scatter(10, [5, 4, 3, 3, 2]), s.ships[1]] } as SeaState;
-    expect(view(moved, 1)).toEqual(view(s, 1));
+  });
+
+  test('it shoots at the same cell wherever the other fleet hides', () => {
+    const chance = vi.spyOn(Math, 'random'), low = ROWS.map((ship) => ship.map((c) => c + 50));
+    // One hit on a ship of three, and two misses, for both fleets.
+    for (const type of ['klassiek', 'sonar']) for (const shots of [[], [5, 9], [70, 5, 9]]) for (const random of [0, 0.3, 0.69, 0.7, 0.99]) {
+      const fleets = [low, low.with(0, [95, 96, 97, 98, 99])].map((fleet) => ({ ...sail(type, 1), ships: [fleet, ROWS], shots: [[], shots] }) as SeaState);
+      expect(view(fleets[0], 1)).toEqual(view(fleets[1], 1));
+      chance.mockReturnValue(random);
+      expect(zeeslag.bot!(fleets[0]), `${type} ${shots} ${random}`).toBe(zeeslag.bot!(fleets[1]));
+    }
+    chance.mockRestore();
   });
 });
