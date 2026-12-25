@@ -14,6 +14,19 @@ export interface Passkey {
   counter: number;
   transports: string[];
 }
+/** A browser that asked for notifications. */
+export interface Device {
+  endpoint: string;
+  player: string;
+  p256dh: string;
+  auth: string;
+  /** The address of the site it signed up on. */
+  origin: string;
+}
+interface PushKeys {
+  publicKey: string;
+  privateKey: string;
+}
 /** An invite for a game later on. */
 export interface Plan extends Choice {
   id: string;
@@ -40,7 +53,11 @@ export function openDb(file: string, emails: string[]) {
     CREATE TABLE IF NOT EXISTS plans (
       id TEXT PRIMARY KEY, sender TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
       receiver TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE, game TEXT NOT NULL, region TEXT, type TEXT NOT NULL,
-      at INTEGER NOT NULL, state TEXT NOT NULL, reminded INTEGER NOT NULL, viewer TEXT);`);
+      at INTEGER NOT NULL, state TEXT NOT NULL, reminded INTEGER NOT NULL, viewer TEXT);
+    CREATE TABLE IF NOT EXISTS devices (
+      endpoint TEXT PRIMARY KEY, player TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+      p256dh TEXT NOT NULL, auth TEXT NOT NULL, origin TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);`);
   db.prepare('DELETE FROM players WHERE email NOT IN (SELECT value FROM json_each(?))').run(JSON.stringify(emails));
   db.prepare('DELETE FROM sessions WHERE expires < ?').run(Date.now());
 
@@ -51,7 +68,20 @@ export function openDb(file: string, emails: string[]) {
     savePlan: (p: Plan) =>
       void db.prepare('INSERT OR REPLACE INTO plans VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(p.id, p.from, p.to, p.game, p.region, p.type, p.at, p.state, p.reminded ? 1 : 0, p.viewer),
     dropPlan: (id: string) => void db.prepare('DELETE FROM plans WHERE id = ?').run(id),
-    players: () => db.prepare('SELECT * FROM players ORDER BY name').all() as unknown as Player[],
+    devices: (player: string) => db.prepare('SELECT * FROM devices WHERE player = ?').all(player) as unknown as Device[],
+    /** A browser that signs up again, maybe for someone else, replaces what it was. */
+    addDevice: (d: Device) => void db.prepare('INSERT OR REPLACE INTO devices VALUES (?, ?, ?, ?, ?)').run(d.endpoint, d.player, d.p256dh, d.auth, d.origin),
+    dropDevice: (endpoint: string, player?: string) => void db.prepare('DELETE FROM devices WHERE endpoint = ? AND player = coalesce(?, player)').run(endpoint, player ?? null),
+    pushKeys(): PushKeys | undefined {
+      const row = db.prepare("SELECT value FROM settings WHERE key = 'push'").get();
+      return row && JSON.parse(String(row.value));
+    },
+    savePushKeys: (keys: PushKeys) => void db.prepare("INSERT OR REPLACE INTO settings VALUES ('push', ?)").run(JSON.stringify(keys)),
+    players: () =>
+      db
+        .prepare('SELECT *, EXISTS (SELECT 1 FROM devices d WHERE d.player = players.id) AS push FROM players ORDER BY name')
+        .all()
+        .map((r: any) => ({ ...r, push: r.push === 1 })) as (Player & { push: boolean })[],
     playerByEmail: (email: string) => db.prepare('SELECT * FROM players WHERE email = ?').get(email) as Player | undefined,
     addPlayer: (p: Player) => void db.prepare('INSERT INTO players (id, email, name) VALUES (?, ?, ?)').run(p.id, p.email, p.name),
     passkey(id: string) {

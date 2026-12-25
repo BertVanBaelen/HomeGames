@@ -51,6 +51,11 @@ export const sessionPlayer = (db: Db, lobby: Lobby, req: FastifyRequest): Pick<P
   const value = req.cookies[SESSION];
   return value ? (db.sessionPlayer(hash(value)) ?? lobby.guest(hash(value))) : undefined;
 };
+/** Someone with an account, never a guest. */
+export const account = (db: Db, req: FastifyRequest): Player | undefined => {
+  const value = req.cookies[SESSION];
+  return value ? db.sessionPlayer(hash(value)) : undefined;
+};
 export const wasGuest = (req: FastifyRequest) => req.cookies[SESSION]?.startsWith(GUEST) ?? false;
 
 export async function auth(app: FastifyInstance, { db, emails, sendCode, lobby }: { db: Db; emails: string[]; sendCode: SendCode | null; lobby: Lobby }) {
@@ -180,9 +185,14 @@ export async function auth(app: FastifyInstance, { db, emails, sendCode, lobby }
     return { player: { id: guest.id, name } };
   });
 
-  app.post('/api/logout', async (req, reply) => {
-    const value = req.cookies[SESSION], player = sessionPlayer(db, lobby, req);
+  app.post<{ Body: { device?: unknown } | undefined }>('/api/logout', async (req, reply) => {
+    const value = req.cookies[SESSION], player = sessionPlayer(db, lobby, req), device = req.body?.device;
     if (value) db.dropSession(hash(value));
+    // Nothing may arrive on a device after its player logged out here.
+    if (player && typeof device === 'string') {
+      db.dropDevice(device, player.id);
+      lobby.refresh();
+    }
     if (player) lobby.signOut(player.id);
     reply.clearCookie(SESSION, cookie(0));
     return reply.code(204).send();
