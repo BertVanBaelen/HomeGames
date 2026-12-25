@@ -13,6 +13,20 @@ export interface Choice {
   type: string;
 }
 
+/** How many minutes ahead a game can be planned. */
+export const DELAYS = [5, 15, 30, 60] as const;
+export type PlanState = 'open' | 'accepted' | 'declined' | 'cancelled' | 'unanswered';
+/** What a notification is about. The device writes the text, so the hour is its own. */
+export interface PushMessage {
+  kind: 'invite' | 'accepted' | 'declined' | 'unanswered' | 'reminder' | 'cancelled';
+  plan: string;
+  /** The other player. */
+  name: string;
+  /** The game, with version and region when they are not the usual ones. */
+  title: string;
+  at: number;
+}
+
 export interface GridView {
   type?: string;
   board: (Seat | null)[];
