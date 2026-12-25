@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { countryName } from '../shared/countries.ts';
 import type { FlagsView, GridView, MapView, Snapshot, ToClient } from '../shared/protocol.ts';
 import { REGIONS } from '../shared/regions.ts';
+import { openDb } from './db.ts';
 import { Lobby } from './lobby.ts';
+import { Plans } from './plans.ts';
 
 const PLAYERS = [{ id: 'n', name: 'Noor' }, { id: 's', name: 'Sam' }, { id: 'l', name: 'Lotte' }].map((p) => ({ ...p, email: `${p.name.toLowerCase()}@example.com` }));
 let lobby: Lobby, inbox: Record<string, ToClient[]>;
@@ -386,5 +388,61 @@ describe('guests', () => {
     expect([room('n'), last('n').players[0]]).toMatchObject([null, { id: tim, status: 'offline' }]);
     lobby.connect(tim);
     expect([last(tim).host!.name, status('n', tim)]).toEqual(['Noor', 'online']);
+  });
+});
+
+describe('planning', () => {
+  beforeEach(() => {
+    const db = openDb(':memory:', PLAYERS.map((p) => p.email));
+    PLAYERS.forEach(db.addPlayer);
+    lobby = new Lobby(() => PLAYERS, (id, msg) => void (inbox[id] ??= []).push(msg), new Plans(db, () => {}));
+    lobby.connect('n');
+    lobby.connect('s');
+  });
+  const plan = (to: string, minutes: unknown = 15) => lobby.handle('n', { t: 'plan', game: 'uno', to, in: minutes });
+  const first = (id: string) => last(id).plans[0];
+
+  test('an invite for later reaches someone who is away', () => {
+    plan('l');
+    expect(last('n').plans).toMatchObject([{ dir: 'out', name: 'Lotte', game: 'uno', state: 'open' }]);
+    lobby.connect('l');
+    expect(last('l').plans).toMatchObject([{ dir: 'in', name: 'Noor' }]);
+    plan('l');
+    expect(notices('n')).toEqual(['Je hebt al een afspraak met Lotte']);
+  });
+  test('junk, strangers and guests plan nothing', () => {
+    for (const [to, minutes] of [['s', 7], ['s', '15'], ['n', 15], ['nobody', 15]] as const) plan(to, minutes);
+    lobby.handle('n', { t: 'share' });
+    const guest = lobby.join(last('n').code!, 'Gast', 'h')!.id;
+    lobby.connect(guest);
+    plan(guest);
+    lobby.handle(guest, { t: 'plan', game: 'uno', to: 'n', in: 15 });
+    expect(last('n').plans).toEqual([]);
+  });
+  test('Start waits for both and then opens one game for both', () => {
+    plan('s');
+    lobby.handle('s', { t: 'plan-answer', plan: first('s').id, yes: true });
+    expect(first('n').blocked).toBeNull();
+    lobby.disconnect('s');
+    expect(first('n').blocked).toBe('away');
+    lobby.connect('s');
+    lobby.busy('s', true);
+    expect([first('n').blocked, first('s').blocked]).toEqual(['busy', 'self']);
+    const planned = first('n').id;
+    lobby.handle('n', { t: 'plan-start', plan: planned });
+    expect(room('n')).toBeNull();
+    lobby.busy('s', false);
+    lobby.handle('n', { t: 'plan-start', plan: planned });
+    lobby.handle('s', { t: 'plan-start', plan: planned });
+    expect([room('n'), room('s')]).toMatchObject([{ game: 'uno', seat: 0, round: 1 }, { game: 'uno', seat: 1 }]);
+    expect(room('n')!.id).toBe(room('s')!.id);
+    expect([last('n').plans, last('s').plans]).toEqual([[], []]);
+  });
+  test('cancelling and dismissing reach both screens', () => {
+    plan('s');
+    lobby.handle('n', { t: 'plan-cancel', plan: first('n').id });
+    expect([last('n').plans, first('s').state]).toEqual([[], 'cancelled']);
+    lobby.handle('s', { t: 'plan-dismiss', plan: first('s').id });
+    expect(last('s').plans).toEqual([]);
   });
 });

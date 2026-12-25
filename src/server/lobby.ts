@@ -1,8 +1,10 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { games } from '../shared/games/index.ts';
 import { CLASSIC, other } from '../shared/games/types.ts';
-import { WITH_REGION, type Choice, type GameId, type Presence, type Seat, type Snapshot, type ToClient } from '../shared/protocol.ts';
+import { DELAYS, WITH_REGION, type Choice, type GameId, type PlanView, type Presence, type Seat, type Snapshot, type ToClient } from '../shared/protocol.ts';
 import { REGIONS, WORLD } from '../shared/regions.ts';
+import type { Plan } from './db.ts';
+import type { Plans } from './plans.ts';
 
 const INVITE_MS = 60_000, AWAY_MS = 60_000;
 const VISIT_MS = 60 * 60_000, MAX_GUESTS = 10;
@@ -12,6 +14,8 @@ const GUEST_MAY: unknown[] = ['answer', 'move', 'again', 'leave'];
 interface Person {
   id: string;
   name: string;
+  /** Has a device that gets notifications. */
+  push?: boolean;
 }
 /** Someone without an account, who only plays with the host. */
 interface Guest extends Person {
@@ -52,9 +56,12 @@ export class Lobby {
   /** Only in memory, so nothing about a guest is kept. */
   #guests = new Map<string, Guest>();
 
-  constructor(players: () => Person[], send: (id: string, msg: ToClient) => void) {
+  #plans?: Plans;
+
+  constructor(players: () => Person[], send: (id: string, msg: ToClient) => void, plans?: Plans) {
     this.#players = players;
     this.#send = send;
+    this.#plans = plans;
   }
 
   connect(id: string) {
@@ -154,7 +161,39 @@ export class Lobby {
         break;
       case 'leave':
         if (room) this.#close(room, id, 'is gestopt met spelen');
+        break;
+      case 'plan':
+        if (game) this.#plan(id, m.to, { game, region, type }, m.in);
+        break;
+      case 'plan-answer':
+        if (typeof m.plan === 'string' && typeof m.yes === 'boolean') this.answerPlan(id, m.plan, m.yes);
+        break;
+      case 'plan-cancel':
+        if (typeof m.plan === 'string') this.#sync(this.#plans?.cancel(id, m.plan) ?? []);
+        break;
+      case 'plan-dismiss':
+        if (typeof m.plan === 'string') this.#sync(this.#plans?.dismiss(id, m.plan) ?? []);
+        break;
+      case 'plan-start':
+        if (typeof m.plan === 'string') this.#startPlan(id, m.plan);
     }
+  }
+
+  /** From the app or from a notification. False when the plan no longer holds. */
+  answerPlan(id: string, plan: string, yes: boolean): boolean {
+    const changed = this.#plans?.answer(id, plan, yes);
+    this.#sync(changed ?? []);
+    return Boolean(changed);
+  }
+
+  /** Lets the planned games follow the clock. */
+  tick() {
+    this.#sync(this.#plans?.tick() ?? []);
+  }
+
+  /** Something outside the lobby changed what people see. */
+  refresh() {
+    this.#syncAll();
   }
 
   /** The country behind a flag this player is looking at. */
@@ -214,6 +253,32 @@ export class Lobby {
     const room = this.#rooms.get(guest);
     if (room) this.#close(room, guest, 'is gestopt met spelen');
     this.#guests.delete(guest);
+  }
+
+  /** Unlike an invite for now, this reaches someone who is away or busy. */
+  #plan(from: string, to: unknown, choice: Choice, minutes: unknown) {
+    const friend = this.#players().find((p) => p.id === to && p.id !== from);
+    if (!this.#plans || !friend || !(DELAYS as readonly unknown[]).includes(minutes)) return;
+    if (this.#plans.add(from, friend.id, choice, minutes as number)) this.#sync([from, friend.id]);
+    else this.#notice(from, `Je hebt al een afspraak met ${friend.name}`);
+  }
+
+  #startPlan(by: string, id: string) {
+    const plan = this.#plans?.ready(by, id);
+    if (!plan || this.#blocked(by, plan.from === by ? plan.to : plan.from)) return;
+    // Both agreed already, so a question for right now that is still open gives way.
+    this.#endInvite(plan.from);
+    this.#endInvite(plan.to);
+    this.#plans!.remove(plan.id);
+    this.#open({ game: plan.game, region: plan.region, type: plan.type }, [plan.from, plan.to]);
+  }
+
+  #blocked = (me: string, friend: string): PlanView['blocked'] =>
+    this.#status(me) === 'playing' ? 'self' : this.#status(friend) === 'offline' ? 'away' : this.#status(friend) === 'playing' ? 'busy' : null;
+
+  #planFor({ id, from, to, game, region, type, at, state }: Plan, me: string): PlanView {
+    const friend = from === me ? to : from;
+    return { id, game, region, type, at, state, dir: to === me ? 'in' : 'out', name: this.#name(friend), blocked: this.#blocked(me, friend) };
   }
 
   #invite(from: string, to: unknown, choice: Choice) {
@@ -317,7 +382,8 @@ export class Lobby {
     const invite = this.#invites.get(me.id), room = this.#rooms.get(me.id), host = this.#guests.get(me.id)?.host;
     return {
       me: { id: me.id, name: me.name },
-      players: this.#around(me.id).map(({ id, name }) => ({ id, name, status: this.#status(id), guest: this.#guests.has(id) })),
+      players: this.#around(me.id).map(({ id, name, push }) => ({ id, name, status: this.#status(id), guest: this.#guests.has(id), push: !!push })),
+      plans: (this.#plans?.of(me.id) ?? []).map((p) => this.#planFor(p, me.id)),
       code: this.#visits.get(me.id)?.code ?? null,
       host: host ? { name: this.#name(host), status: this.#status(host) } : null,
       invite: invite ? { dir: invite.to === me.id ? 'in' : 'out', ...invite.choice, name: this.#name(invite.to === me.id ? invite.from : invite.to) } : null,

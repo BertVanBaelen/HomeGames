@@ -57,7 +57,7 @@ function Online({ offline, onSignedOut }: { offline: boolean; onSignedOut: () =>
   }, [connected, alone]);
   const me = server.state?.me ?? recall();
   if (connected === null || !me) return <Wait />;
-  const state = server.state ?? { me, players: [], code: null, host: null, invite: null, room: null };
+  const state = server.state ?? { me, players: [], plans: [], code: null, host: null, invite: null, room: null };
   const screen = state.room?.id ?? solo.room?.id ?? 'lobby';
   const logout = () => void post('/api/logout').then(onSignedOut, () => {});
   const start = (choice: Choice) => (state.invite?.dir === 'in' ? server.say(`${state.invite.name} daagde jou net uit`) : solo.start(choice));
