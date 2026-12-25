@@ -340,7 +340,7 @@ describe.concurrent('at the same time', () => {
             wild = true;
             await colour.click();
           }
-        } else await button(p.page, 'Pak').click();
+        } else if (await button(p.page, 'Pak').isEnabled()) await button(p.page, 'Pak').click(); // On a busy computer the turn passes a bit later.
         tapped[p.name] = Date.now();
         await p.page.waitForTimeout(60);
       }

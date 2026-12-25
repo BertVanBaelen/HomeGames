@@ -21,6 +21,8 @@ async function dragTo(page: Page, col: number, row: number) {
   await page.mouse.move(sea.x + (col + 0.2) * size, sea.y + (row + 0.3) * size, { steps: 5 });
   await page.mouse.move(sea.x + (col + 0.5) * size, sea.y + (row + 0.5) * size, { steps: 3 });
 }
+/** A ship slides to its place; until then it is not where it will be. */
+const settled = (page: Page) => page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)).then(() => {}));
 const shoot = async (page: Page, cell: string) => {
   await page.getByText(/^(Jouw schot|Nog \d schoten)/).waitFor();
   await button(page, new RegExp(`^${cell},`)).click();
@@ -116,6 +118,7 @@ describe.concurrent('at the same time', () => {
     await ships(page).last().press('Enter');
     await expect.poll(turned).toBe(!standing);
     await page.mouse.move(0, 0);
+    await settled(page);
 
     const sea = (await ships(page).first().locator('..').boundingBox())!, size = sea.width / 10;
     const middle = async (i: number) => { const box = (await ships(page).nth(i).boundingBox())!; return { x: box.x + size / 2, y: box.y + size / 2 }; };
@@ -137,7 +140,7 @@ describe.concurrent('at the same time', () => {
     await touch('touchEnd');
     await expect.poll(async () => cells((await labels(page))[4])[0]).toBe(last.name);
     expect((await labels(page)).slice(0, 4)).toEqual(before.slice(0, 4));
-    await page.waitForTimeout(300);
+    await settled(page);
 
     // The last bit of a quick drag comes together with letting go.
     const start = await middle(4), first = await free(0);
