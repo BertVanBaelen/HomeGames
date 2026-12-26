@@ -64,19 +64,20 @@ test('registering, answering and logging out', async () => {
 test('a guest and a stranger get nothing', async () => {
   await app.listen({ port: 0 });
   const origin = `http://localhost:${(app.server.address() as AddressInfo).port}`;
-  const host = new WebSocket(`${origin.replace('http', 'ws')}/api/ws`, { headers: { origin, cookie: '__Host-hg_session=Noor' } });
+  const host = new WebSocket(`${origin.replace('http', 'ws')}/api/ws?changes`, { headers: { origin, cookie: '__Host-hg_session=Noor' } });
   const code = await new Promise<string>((done) =>
     host.on('message', (data) => {
-      const state = JSON.parse(String(data));
-      if (state.t === 'state') state.code ? done(state.code) : host.send('{"t":"share"}');
+      const msg = JSON.parse(String(data));
+      if (msg.t === 'state') host.send('{"t":"share"}');
+      if (msg.change?.code) done(msg.change.code[0]);
     }),
   );
   const entry = await fetch(`${origin}/api/guest`, { method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify({ code, name: 'Gast' }) });
   const guest = entry.headers.get('set-cookie')!.split(';')[0].split('=')[1];
   invite();
   for (const who of [guest, null]) {
-    const answers = await Promise.all([call(who, '/api/push'), register(who), call(who, '/api/device/off', { endpoint: PHONE }), call(who, '/api/plan/answer', { plan: 'p1', yes: true })]);
-    expect(answers.map((a) => a.statusCode)).toEqual([401, 401, 401, 401]);
+    const answers = await Promise.all([call(who, '/api/push'), register(who), call(who, '/api/plan/answer', { plan: 'p1', yes: true })]);
+    expect(answers.map((a) => a.statusCode)).toEqual([401, 401, 401]);
   }
   expect((await register('Noor', 'https://evil.example/x')).statusCode).toBe(400);
   expect(db.plans()[0].state).toBe('open');
@@ -87,9 +88,9 @@ test('a shared device follows who signed in last', async () => {
   await register('Noor');
   await register('Sam');
   expect([db.devices('n').length, db.devices('s').length]).toEqual([0, 1]);
-  await call('Noor', '/api/device/off', { endpoint: PHONE });
+  await call('Noor', '/api/logout', { device: PHONE });
   expect(db.devices('s')).toHaveLength(1);
-  await call('Sam', '/api/device/off', { endpoint: PHONE });
+  await call('Sam', '/api/logout', { device: PHONE });
   expect(db.devices('s')).toEqual([]);
 });
 

@@ -53,9 +53,9 @@ Gekozen op 2026-12-25: meldingen vanuit HomeGames zelf.
 
 ### Meldingen aanzetten
 
-- In de lobby staat de knop **Meldingen aanzetten**. Eén keer per toestel; het toestel vraagt daarna zelf om toestemming.
-- Staan ze aan, dan kun je ze met dezelfde knop weer uitzetten.
-- Kan het niet, dan zegt de knop wat je moet doen: op iPhone eerst de app op je beginscherm zetten; na een weigering de toestemming herstellen in de instellingen van de browser.
+- In de lobby staat rechtsboven een belletje, **Meldingen aanzetten**. Eén keer per toestel; het toestel vraagt daarna zelf om toestemming.
+- Het belletje staat er enkel als het nodig is (gewijzigd op 26 december 2026 op vraag van Bert): niet als de meldingen al aanstaan of geweigerd zijn, en niet waar het toch niet kan. Een korte melding zegt hoe het afliep.
+- Op iPhone en iPad buiten de app staat er enkel de knop om de app te downloaden. Het venster daarvan zegt dat meldingen enkel in de app komen.
 - **Uitloggen** zet de meldingen op dat toestel uit. Een adres van de lijst halen wist alles van die speler.
 - Een login verloopt na 30 dagen; de meldingen blijven dan wel komen. Antwoorden opent eerst het inlogscherm.
 - Wie op meerdere toestellen meldingen aan heeft, krijgt ze op allemaal.

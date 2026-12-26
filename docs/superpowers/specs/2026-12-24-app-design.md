@@ -34,7 +34,7 @@ De kant-en-klare `vite-plugin-pwa` maakt het manifest en de service worker.
 
 ## Downloaden
 
-- In de lobby staat een knop "Download de app". In de app zelf staat die er niet.
+- In de lobby staat rechtsboven een klein knopje met een pijl, "Download de app". In de app zelf staat dat er niet.
 - **Chrome, Edge en andere browsers die het toelaten:** de knop opent meteen het installatievenster van de browser.
 - **iPhone en iPad:** de knop opent een venster met de stappen: Deel, "Zet op beginscherm", Voeg toe. Daarna de app één keer openen met internet en inloggen, want de app staat daar los van Safari.
 - **Andere browsers:** een venster dat zegt waar je het in het menu vindt, of dat je de site in Chrome of Edge opent.

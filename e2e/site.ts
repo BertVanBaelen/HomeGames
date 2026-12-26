@@ -38,6 +38,19 @@ export async function site({ push }: { push?: Push } = {}) {
   await online();
   const url = `http://localhost:${port}`;
 
+  const listen = (page: Page) => {
+    page.setDefaultTimeout(20_000);
+    page.on('pageerror', (e) => problems.push(e.message));
+    page.on('console', (m) => m.type() === 'error' && !/Failed to load resource|WebSocket (connection|is closed)/.test(m.text()) && problems.push(m.text()));
+  };
+  /** Someone who was never here before and opens a link. */
+  const stranger = async (link: string) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 664 }, locale: 'nl-BE' }), page = await context.newPage();
+    listen(page);
+    await page.goto(link);
+    return { page, context };
+  };
+
   /** Someone who is already logged in. `app` is how the site looks after it was installed. */
   const visit = async (id: keyof typeof PEOPLE, { userAgent, app = false }: { userAgent?: string; app?: boolean } = {}) => {
     const context = await browser.newContext({ viewport: { width: 390, height: 664 }, locale: 'nl-BE', userAgent });
@@ -52,14 +65,12 @@ export async function site({ push }: { push?: Push } = {}) {
       (window as any).installed = () => { standalone.matches = true; standalone.dispatchEvent(new Event('change')); };
     }, app);
     const page = await context.newPage();
-    page.setDefaultTimeout(20_000);
-    page.on('pageerror', (e) => problems.push(e.message));
-    page.on('console', (m) => m.type() === 'error' && !/Failed to load resource|WebSocket (connection|is closed)/.test(m.text()) && problems.push(m.text()));
+    listen(page);
     await page.goto(url);
     await page.getByRole('heading', { name: 'Wat spelen we?' }).waitFor();
     return { page, context };
   };
-  return { online, offline, visit, url, db };
+  return { online, offline, visit, stranger, url, db };
 }
 export const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
 export const shot = (page: Page, name: string) => page.screenshot({ path: `e2e/shots/${name}.png` });

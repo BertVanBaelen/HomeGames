@@ -48,8 +48,8 @@ test('together: nothing is revealed until both answered or the time is up', () =
   expect(view(one, 0)).toMatchObject({ mine: s.questions[0].answer, answer: null });
   expect(vlaggen.move(one, 0, wrong(s))).toBeNull();
   const both = vlaggen.move(one, 1, wrong(s))!;
-  expect(view(both, 1)).toMatchObject({ phase: 'reveal', theirs: s.questions[0].answer, answer: s.questions[0].answer, log: [[true], [false]] });
-  expect(view(next(one), 0)).toMatchObject({ phase: 'reveal', log: [[true], [false]] });
+  expect(view(both, 1)).toMatchObject({ phase: 'reveal', theirs: s.questions[0].answer, answer: s.questions[0].answer, log: [false], scores: [1, 0], counts: null });
+  expect(view(next(one), 0)).toMatchObject({ phase: 'reveal', log: [true], scores: [1, 0] });
   expect(next(both).at).toBe(1);
 });
 
@@ -67,7 +67,7 @@ test('alone there is no time limit and the game ends after 10 flags', () => {
     s = next(vlaggen.move(s, 0, i < 7 ? right(s) : wrong(s))!);
   }
   expect(vlaggen.result(s)).toBe('done');
-  expect(view(s, 0).log[0].filter(Boolean)).toHaveLength(7);
+  expect(view(s, 0).scores[0]).toBe(7);
   expect(vlaggen.timer!(s)).toBeNull();
 });
 

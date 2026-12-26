@@ -8,7 +8,7 @@ import type { SendCode } from './mail.ts';
 import { normalise } from './options.ts';
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
-const CODE_TTL = 10 * MINUTE, CHALLENGE_TTL = 5 * MINUTE, SESSION_TTL = 30 * DAY, MAX_TRIES = 5;
+const CODE_TTL = 10 * MINUTE, CHALLENGE_TTL = 5 * MINUTE, SESSION_TTL = 30 * DAY, MAX_TRIES = 5, MAX_WRONG = 10;
 const SESSION = '__Host-hg_session', SIGNUP = '__Host-hg_signup', LOGIN = '__Host-hg_login';
 /** What the session of a guest starts with, so we can tell why it no longer works. */
 const GUEST = 'guest.';
@@ -62,10 +62,13 @@ export async function auth(app: FastifyInstance, { db, emails, sendCode, lobby }
   const signups = new Expiring<Signup>();
   const logins = new Expiring<string>();
   const sends = new Expiring<number[]>();
+  /** How often an address tried a game code that does not exist. */
+  const wrong = new Expiring<number>();
 
   // A whole family shares one address, so this only stops floods. Codes have their own, stricter limits.
   // One IPv6 connection has countless addresses; `normalizeIP` keeps only the part they share.
-  await app.register(rateLimit, { max: 60, timeWindow: MINUTE, keyGenerator: (req) => normalizeIP(String(req.headers['cf-connecting-ip'] ?? req.ip)) });
+  const address = (req: FastifyRequest) => normalizeIP(String(req.headers['cf-connecting-ip'] ?? req.ip));
+  await app.register(rateLimit, { max: 60, timeWindow: MINUTE, keyGenerator: address });
 
   const refuse = (reply: FastifyReply, status: number, error: string) => reply.code(status).send({ error });
   const signIn = (reply: FastifyReply, player: Player) => {
@@ -174,15 +177,21 @@ export async function auth(app: FastifyInstance, { db, emails, sendCode, lobby }
     return signIn(reply, player);
   });
 
-  // The code is short, so guessing is slow; whoever guesses right still has to be invited.
-  app.post<{ Body: { code: string; name: string } }>('/api/guest', { ...body({ code: text(20), name: text(100) }), config: { rateLimit: { max: 10 } } }, async (req, reply) => {
+  // The code is short, so guessing is slow; whoever guesses right only gets to play along. Right codes do not count: a whole party comes in through one address.
+  app.post<{ Body: { code: string; name: string } }>('/api/guest', { ...body({ code: text(20), name: text(100) }), config: { rateLimit: { max: 300 } } }, async (req, reply) => {
     const name = req.body.name.trim();
     if (name.length < 1 || name.length > 20) return refuse(reply, 400, 'name');
-    const value = GUEST + token();
-    const guest = lobby.join(req.body.code, name, hash(value));
-    if (!guest) return refuse(reply, 400, 'code');
-    reply.setCookie(SESSION, value, cookie(DAY));
-    return { player: { id: guest.id, name } };
+    const from = address(req), tries = wrong.get(from) ?? 0;
+    if (tries >= MAX_WRONG) return refuse(reply, 429, 'busy');
+    // Someone with an account comes as themselves, and stays logged in.
+    const value = GUEST + token(), me = account(db, req);
+    const player = me ? lobby.visit(req.body.code, me.id) : lobby.join(req.body.code, name, hash(value));
+    if (!player) {
+      wrong.set(from, tries + 1, MINUTE);
+      return refuse(reply, 400, 'code');
+    }
+    if (!me) reply.setCookie(SESSION, value, cookie(DAY));
+    return { player: { id: player.id, name: player.name } };
   });
 
   app.post<{ Body: { device?: unknown } | undefined }>('/api/logout', async (req, reply) => {

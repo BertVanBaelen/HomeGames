@@ -80,7 +80,7 @@ Een gast kan ook zelf stoppen. Stopt het delen, dan stopt ook het spel met een g
 
 ## Veiligheid
 
-- Een spelcode is 6 willekeurige cijfers en geldt zolang het delen loopt. Een gastheer heeft één code tegelijk en hoogstens 10 gasten. Is het vol, dan maakt een gast die weg is plaats voor een nieuwe.
+- Een spelcode is 6 willekeurige cijfers en geldt zolang het delen loopt. Een gastheer heeft één code tegelijk en zoveel gasten als hij wil (tot 0.8.0 hoogstens 10; zie [samen spelen met een groep](2026-12-26-groep-design.md)).
 - Een foute code, een code die niet meer geldt en een vol bezoek geven hetzelfde antwoord.
 - Per internetadres kun je hoogstens 10 keer per minuut een code proberen: 600 pogingen per uur op een miljoen codes. Bij IPv6 telt een hele aansluiting (/64) als één adres. Wie toch juist raadt, ziet alleen de naam van de gastheer en kan pas spelen als die hem uitnodigt.
 - De server beslist wat een gast mag: antwoorden op een uitnodiging, zetten doen, "Nog een keer" en stoppen. Al het andere wordt genegeerd, ook als iemand de berichten zelf maakt.

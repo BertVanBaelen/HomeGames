@@ -52,9 +52,11 @@ test('notifications go on with the button and off by logging out', async () => {
   const { page: noor, context } = await s.visit('noor');
   await playPush(context);
   await noor.reload();
+  await button(noor, 'Meldingen aanzetten').waitFor();
+  await shot(noor, 'plan-notifications-off');
   await button(noor, 'Meldingen aanzetten').click();
-  await button(noor, 'Meldingen uitzetten').waitFor();
-  await shot(noor, 'plan-notifications-on');
+  await noor.getByText('Meldingen staan aan').waitFor();
+  expect(await button(noor, 'Meldingen aanzetten').count()).toBe(0);
   expect(s.db.devices('noor')).toHaveLength(1);
   await button(noor, 'Uitloggen').click();
   await button(noor, 'Inloggen met passkey').waitFor();
@@ -62,20 +64,21 @@ test('notifications go on with the button and off by logging out', async () => {
   expect(problems).toEqual([]);
 });
 
-test('the button only says on when notifications can really arrive', async () => {
+test('the button only goes away when notifications can really arrive', async () => {
   const s = await site({ push: PUSH });
   const noor = await s.visit('noor'), sam = await s.visit('sam');
   // A sign-up from before the keys changed, as after a reinstall.
   await playPush(noor.context, { signedUpWith: [1, 2, 3] });
   await noor.page.reload();
-  await button(noor.page, /Meldingen (aan|uit)zetten/).waitFor();
   await button(noor.page, 'Meldingen aanzetten').waitFor({ timeout: 5000 });
   expect(await noor.page.evaluate(() => (window as any).unsubscribed)).toBe(true);
   expect(s.db.devices('noor')).toEqual([]);
   // A sign-up with the current key stays.
   await playPush(noor.context, { signedUpWith: BYTES });
   await noor.page.reload();
-  await button(noor.page, 'Meldingen uitzetten').waitFor();
+  await expect.poll(() => s.db.devices('noor').length).toBe(1);
+  await noor.page.waitForTimeout(300);
+  expect(await button(noor.page, 'Meldingen aanzetten').count()).toBe(0);
   expect(await noor.page.evaluate(() => (window as any).unsubscribed)).toBeUndefined();
   // The server refuses the address of this browser.
   await playPush(sam.context, { endpoint: 'https://push.example.com/x' });

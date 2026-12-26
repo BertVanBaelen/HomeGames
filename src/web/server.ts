@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { apply } from '../shared/changes.ts';
 import type { Notice, Snapshot, ToClient, ToServer } from '../shared/protocol.ts';
 
 const ERRORS: Record<string, string> = {
@@ -44,13 +45,15 @@ export function useServer(onSignedOut: () => void, offline: boolean) {
   const [connected, setConnected] = useState<boolean | null>(offline ? false : null);
   const [notice, setNotice] = useState<(Notice & { key: number }) | null>(null);
   const socket = useRef<WebSocket | null>(null);
-  /** The game you left while there was no connection. */
-  const left = useRef<string | null>(null);
+  /** The game you left while there was no connection, and what else the server still has to hear. */
+  const left = useRef<string | null>(null), late = useRef<ToServer[]>([]);
 
   useEffect(() => {
     let heard = 0, tries = 0, retry = 0, stopped = false;
     const open = () => {
-      const ws = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/api/ws`);
+      const ws = new WebSocket(`${location.origin.replace(/^http/, 'ws')}/api/ws?changes`);
+      /** What this line told so far. */
+      let held: Snapshot | null = null;
       socket.current = ws;
       heard = Date.now();
       ws.onmessage = (e) => {
@@ -59,10 +62,13 @@ export function useServer(onSignedOut: () => void, offline: boolean) {
         if (msg.t === 'ping') ws.send('{"t":"pong"}');
         else if (msg.t === 'notice') setNotice({ ...msg, key: heard });
         else if (msg.t === 'bye') onSignedOut();
-        else if (msg.room && msg.room.id === left.current) ws.send('{"t":"leave"}');
         else {
+          const now: Snapshot = msg.t === 'state' ? msg : apply(held, msg.change);
+          held = now;
+          if (now.room && now.room.id === left.current) return ws.send('{"t":"leave"}');
+          for (const msg of late.current.splice(0)) ws.send(JSON.stringify(msg));
           tries = 0;
-          setState(msg);
+          setState(now);
           setConnected(true);
         }
       };
@@ -71,8 +77,8 @@ export function useServer(onSignedOut: () => void, offline: boolean) {
     const again = () => {
       if (stopped) return;
       setConnected(false);
-      // The server ends it as well.
-      setState((s) => s && { ...s, invite: null });
+      // The server ends it as well, unless you said yes in a group.
+      setState((s) => s && { ...s, invite: s.invite?.dir === 'in' && s.invite.people ? s.invite : null });
       retry = window.setTimeout(async () => {
         const session = await getSession().catch(() => null);
         if (stopped) return;
@@ -114,6 +120,10 @@ export function useServer(onSignedOut: () => void, offline: boolean) {
 
   const send = useCallback<Send>((msg) => {
     if (socket.current?.readyState === WebSocket.OPEN) return socket.current.send(JSON.stringify(msg));
+    if (msg.t === 'home' || (msg.t === 'answer' && !msg.yes)) {
+      late.current.push(msg);
+      setState((s) => s && { ...s, [msg.t === 'home' ? 'host' : 'invite']: null });
+    }
     if (msg.t !== 'leave') return;
     setState((s) => {
       left.current = s?.room?.id ?? left.current;

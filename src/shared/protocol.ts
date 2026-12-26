@@ -1,8 +1,13 @@
-export type Seat = 0 | 1;
+import type { Change } from './changes.ts';
+
+/** A place in a game, counted from 0. Whoever starts a game together has the first one. */
+export type Seat = number;
 export type GameId = 'oxo' | 'uno' | 'vier' | 'zeeslag' | 'vlaggen' | 'landen';
 export const GAMES: Record<GameId, string> = { oxo: 'OXO', uno: 'Uno', vier: '4 op een rij', zeeslag: 'Zeeslag', vlaggen: 'Vlaggen raden', landen: 'Landen raden' };
 /** Games where you choose which part of the world the countries come from. */
 export const WITH_REGION: readonly GameId[] = ['vlaggen', 'landen'];
+/** Games for more than two. The others are always for two. */
+export const WITH_GROUP: readonly GameId[] = ['uno', 'vlaggen', 'landen'];
 
 /** What someone picks before a game starts. */
 export interface Choice {
@@ -60,15 +65,23 @@ export interface Card {
 }
 export interface UnoView {
   hand: (Card & { ok: boolean })[];
-  others: number;
+  /** How many cards everyone has left, by seat. */
+  scores: number[];
+  /** Who played their last card, the first one first. */
+  out: Seat[];
+  /** 1 while the turns go to the next seat, -1 after turning around. */
+  dir: 1 | -1;
   top: Card;
   colour: Colour;
   /** The colours in this version. */
   colours: Colour[];
   turn: Seat | null;
+  /** Three are out, and the first seat chooses whether the others go on. Until then nobody has the turn. */
+  paused: boolean;
   /** True after drawing a playable card: play that card or pass. */
   drawn: boolean;
-  event: { seat: Seat; kind: 'draw' | 'skip'; n: number } | null;
+  /** `late` is a card for who waited too long. */
+  event: { seat: Seat; kind: 'draw' | 'skip' | 'reverse' | 'late'; n: number } | null;
 }
 
 /** The sea of one player, as far as the one who looks may see it. */
@@ -99,11 +112,17 @@ export interface QuizView<Pick> {
   number: number;
   total: number;
   mine: Pick | null;
-  /** Only filled while the answer is revealed. */
+  /** Only filled while the answer is revealed, and only with two. */
   theirs: Pick | null;
+  /** How many players chose each answer. Only filled while it is revealed, and only in a group. */
+  counts: Record<string, number> | null;
   answer: Pick | null;
-  answered: [boolean, boolean];
-  log: [boolean[], boolean[]];
+  /** Who has answered, by seat. */
+  answered: boolean[];
+  /** Which of your own answers were right. */
+  log: boolean[];
+  /** How many answers everyone had right, by seat. */
+  scores: number[];
   /** In which part of the world the country lies, for who wants a tip. */
   area: string | null;
   /** Pictures by their random name, only when playing alone: they are then on the device. */
@@ -129,26 +148,46 @@ export interface MapView extends QuizView<string> {
 export type Presence = 'online' | 'playing' | 'offline';
 export interface Snapshot {
   me: { id: string; name: string };
-  /** Everyone you can invite. Empty for a guest. */
-  players: { id: string; name: string; status: Presence; guest: boolean; push: boolean }[];
+  /** True without an account. */
+  guest: boolean;
+  /** Everyone you can invite. Empty for a guest. Who `visits` came with your code. */
+  players: { id: string; name: string; status: Presence; guest: boolean; visits: boolean; push: boolean }[];
   plans: PlanView[];
   /** The code you share with guests. */
   code: string | null;
-  /** Only for a guest: the player who shared the code. */
+  /** For who came with a code, which a guest always did: the player who shared it. */
   host: { name: string; status: Presence } | null;
-  invite: (Choice & { dir: 'in' | 'out'; name: string }) | null;
+  invite: Invite | null;
   room: Room | null;
+}
+
+export interface Invite extends Choice {
+  dir: 'in' | 'out';
+  /** Who asks you, or who you ask. */
+  name: string;
+  /** How many more are asked. */
+  others: number;
+  /** Everyone in a group, with who asks first; `joins` is null while someone thinks. Only for who asks and who said yes. */
+  people: { name: string; joins: boolean | null; me: boolean }[] | null;
+}
+
+/** Someone in a group. Whoever is `gone` does not come back in this game. */
+export interface Member {
+  name: string;
+  presence: 'here' | 'away' | 'gone';
 }
 
 export interface Room extends Choice {
   id: string;
   seat: Seat;
-  /** Null when playing alone. */
+  /** The other one when playing with two. */
   opponent: { name: string; away: boolean } | null;
-  wins: [number, number];
+  /** Everyone by seat, when more than two play. The first one decides about another game. */
+  group: Member[] | null;
+  wins: number[];
   round: number;
   result: 'win' | 'lose' | 'draw' | 'done' | null;
-  again: [boolean, boolean];
+  again: boolean[];
   timer: { left: number; total: number } | null;
   view: unknown;
 }
@@ -159,15 +198,19 @@ export interface Notice {
   /** Good to know, but nothing you were doing has to stop for it. */
   info?: true;
 }
-/** After `bye` a guest is no longer welcome. */
-export type ToClient = ({ t: 'state' } & Snapshot) | Notice | { t: 'bye' } | { t: 'ping' };
+/** After `bye` a guest is no longer welcome. A `change` is what differs from what this device already has. */
+export type ToClient = ({ t: 'state' } & Snapshot) | { t: 'change'; change: Change } | Notice | { t: 'bye' } | { t: 'ping' };
 export type ToServer =
   /** Whether this device plays a game alone. */
   | { t: 'busy'; busy: boolean }
-  | ({ t: 'invite'; to: string } & Choice)
+  | ({ t: 'invite'; to: string | string[] } & Choice)
+  /** Starts with everyone who said yes so far. */
+  | { t: 'start' }
   | { t: 'cancel' }
   | { t: 'share' }
   | { t: 'unshare' }
+  /** Back to your own lobby, for someone with an account who came with a code. */
+  | { t: 'home' }
   | { t: 'answer'; yes: boolean }
   | ({ t: 'plan'; to: string; in: number } & Choice)
   | { t: 'plan-answer'; plan: string; yes: boolean }

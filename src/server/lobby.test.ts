@@ -1,27 +1,29 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { countryName } from '../shared/countries.ts';
-import type { FlagsView, GridView, MapView, Snapshot, ToClient } from '../shared/protocol.ts';
+import type { FlagsView, GridView, MapView } from '../shared/protocol.ts';
 import { REGIONS } from '../shared/regions.ts';
 import { openDb } from './db.ts';
 import { Lobby } from './lobby.ts';
 import { Plans } from './plans.ts';
+import { screens } from './screens.ts';
 
 const PLAYERS = [{ id: 'n', name: 'Noor' }, { id: 's', name: 'Sam' }, { id: 'l', name: 'Lotte' }].map((p) => ({ ...p, email: `${p.name.toLowerCase()}@example.com` }));
-let lobby: Lobby, inbox: Record<string, ToClient[]>;
+let lobby: Lobby, all: ReturnType<typeof screens>, inbox: typeof all.inbox;
 
 beforeEach(() => {
   vi.useFakeTimers();
-  inbox = { n: [], s: [], l: [] };
-  lobby = new Lobby(() => PLAYERS, (id, msg) => void (inbox[id] ??= []).push(msg));
+  all = screens();
+  ({ inbox } = all);
+  lobby = new Lobby(() => PLAYERS, all.send);
   lobby.connect('n');
   lobby.connect('s');
 });
 afterEach(() => vi.useRealTimers());
 
-const last = (id: string) => inbox[id].filter((m) => m.t === 'state').at(-1) as Snapshot;
+const last = (id: string) => all.last(id);
 const room = (id: string) => last(id).room;
 const flags = (id: string) => room(id)!.view as FlagsView;
-const notices = (id: string) => inbox[id].flatMap((m) => (m.t === 'notice' ? [m.text] : []));
+const notices = (id: string) => all.notices(id);
 const status = (id: string, of: string) => last(id).players.find((p) => p.id === of)!.status;
 const duo = (game = 'oxo') => { lobby.handle('n', { t: 'invite', game, to: 's' }); lobby.handle('s', { t: 'answer', yes: true }); };
 const oxoWin = () => [['n', 0], ['s', 3], ['n', 1], ['s', 4], ['n', 2]].forEach(([id, move]) => lobby.handle(id as string, { t: 'move', move }));
@@ -29,7 +31,7 @@ const oxoWin = () => [['n', 0], ['s', 3], ['n', 1], ['s', 4], ['n', 2]].forEach(
 describe('inviting', () => {
   test('accepting starts the same game for both', () => {
     lobby.handle('n', { t: 'invite', game: 'vier', to: 's' });
-    expect([last('n').invite, last('s').invite]).toEqual([{ dir: 'out', game: 'vier', region: null, type: 'klassiek', name: 'Sam' }, { dir: 'in', game: 'vier', region: null, type: 'klassiek', name: 'Noor' }]);
+    expect([last('n').invite, last('s').invite]).toEqual([{ dir: 'out', game: 'vier', region: null, type: 'klassiek', name: 'Sam', others: 0, people: null }, { dir: 'in', game: 'vier', region: null, type: 'klassiek', name: 'Noor', others: 0, people: null }]);
     lobby.handle('s', { t: 'answer', yes: true });
     expect([room('n'), room('s')]).toMatchObject([{ game: 'vier', seat: 0, opponent: { name: 'Sam' } }, { game: 'vier', seat: 1, opponent: { name: 'Noor' } }]);
     expect(room('n')!.id).toBe(room('s')!.id);
@@ -62,7 +64,7 @@ describe('inviting', () => {
   test('two people inviting each other: the first one counts', () => {
     lobby.handle('n', { t: 'invite', game: 'oxo', to: 's' });
     lobby.handle('s', { t: 'invite', game: 'uno', to: 'n' });
-    expect(last('s').invite).toEqual({ dir: 'in', game: 'oxo', region: null, type: 'klassiek', name: 'Noor' });
+    expect(last('s').invite).toMatchObject({ dir: 'in', game: 'oxo', region: null, type: 'klassiek', name: 'Noor' });
     expect(notices('s')).toEqual(['Noor daagde jou net uit']);
   });
   test('an invite ends when one of them leaves', () => {
@@ -161,7 +163,7 @@ describe('a lost connection', () => {
 describe('choosing a version', () => {
   test('the invite, the game and every next round are that version', () => {
     lobby.handle('n', { t: 'invite', game: 'oxo', type: 'groot', to: 's' });
-    expect(last('s').invite).toEqual({ dir: 'in', game: 'oxo', region: null, type: 'groot', name: 'Noor' });
+    expect(last('s').invite).toMatchObject({ dir: 'in', game: 'oxo', region: null, type: 'groot', name: 'Noor' });
     lobby.handle('s', { t: 'answer', yes: true });
     for (let round = 1; round <= 3; round++) {
       expect(room('n')).toMatchObject({ type: 'groot', round });
@@ -196,7 +198,7 @@ describe('choosing a version', () => {
 describe('choosing a region', () => {
   test('it is shown in the invite and stays for the next round', () => {
     lobby.handle('n', { t: 'invite', game: 'landen', region: 'Europa', to: 's' });
-    expect(last('s').invite).toEqual({ dir: 'in', game: 'landen', region: 'Europa', type: 'klassiek', name: 'Noor' });
+    expect(last('s').invite).toMatchObject({ dir: 'in', game: 'landen', region: 'Europa', type: 'klassiek', name: 'Noor' });
     lobby.handle('s', { t: 'answer', yes: true });
     expect(room('n')!.region).toBe('Europa');
     const europe = REGIONS.Europa.map(countryName);
@@ -227,6 +229,9 @@ test('one answer does not give the other player more time, and still counts when
   duo('vlaggen');
   vi.advanceTimersByTime(15_000);
   lobby.handle('n', { t: 'move', move: { flag: flags('n').flag, pick: 2 } });
+  // The bar of Sam runs on, and who opens the page now sees how long it still takes.
+  expect(room('s')!.timer!.left).toBe(20_000);
+  lobby.connect('s');
   expect(room('s')!.timer!.left).toBe(5_000);
   vi.advanceTimersByTime(5_000);
   expect(flags('s')).toMatchObject({ phase: 'reveal', theirs: 2, mine: null });
@@ -301,16 +306,11 @@ describe('guests', () => {
     lobby.busy(tim, true);
     expect(status('n', tim)).toBe('online');
   });
-  test('a wrong or stopped code and an eleventh guest get no further, unless someone is away', () => {
+  test('a wrong or stopped code gets no further, and there is room for everyone', () => {
     const code = share();
     expect([lobby.join(code === '000000' ? '111111' : '000000', 'Tim', 'x'), lobby.join('', 'Tim', 'x')]).toEqual([null, null]);
-    const ten = Array.from({ length: 10 }, (_, i) => join(`Gast ${i}`));
-    expect(lobby.join(code, 'Tim', 'x')).toBeNull();
-    // Someone who came in twice, or left without a word, makes room.
-    lobby.disconnect(ten[3]);
-    join('Tim');
-    expect(last('n').players.filter((p) => p.guest).map((p) => p.name)).toEqual([0, 1, 2, 4, 5, 6, 7, 8, 9].map((i) => `Gast ${i}`).concat('Tim'));
-    expect(lobby.guest('hash-Gast 3')).toBeUndefined();
+    for (let i = 0; i < 150; i++) join(`Gast ${i}`);
+    expect(last('n').players.filter((p) => p.guest && p.status === 'online')).toHaveLength(150);
     lobby.handle('n', { t: 'unshare' });
     expect([last('n').code, last('n').players.some((p) => p.guest), lobby.join(code, 'Tim', 'x')]).toEqual([null, false, null]);
   });
@@ -395,7 +395,7 @@ describe('planning', () => {
   beforeEach(() => {
     const db = openDb(':memory:', PLAYERS.map((p) => p.email));
     PLAYERS.forEach(db.addPlayer);
-    lobby = new Lobby(() => PLAYERS, (id, msg) => void (inbox[id] ??= []).push(msg), new Plans(db, () => {}));
+    lobby = new Lobby(() => PLAYERS, all.send, new Plans(db, () => {}));
     lobby.connect('n');
     lobby.connect('s');
   });

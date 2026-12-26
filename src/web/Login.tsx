@@ -7,6 +7,9 @@ import { post, Problem, type Session } from './server.ts';
 type Player = NonNullable<Session['player']>;
 type Stage = 'start' | 'guest' | 'email' | 'code' | 'name' | 'busy' | 'done';
 
+/** The game code in a scanned QR code or a shared link. */
+export const linked = () => location.hash.match(/^#(\d{6})$/)?.[1] ?? '';
+
 /** What went wrong while the device asked for a finger, face or PIN. */
 function explain(err: unknown): string {
   if (err instanceof Problem) return err.message;
@@ -17,10 +20,12 @@ function explain(err: unknown): string {
 }
 
 export function Login({ signup, ended, onDone }: { signup: boolean; ended: boolean; onDone: (player: Player) => void }) {
-  const [stage, setStage] = useState<Stage>('start');
+  const [stage, setStage] = useState<Stage>(linked() ? 'guest' : 'start');
   const [error, setError] = useState('');
   const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(linked);
+  /** With a link only the name is left to fill in, unless the code turns out to be wrong. */
+  const [scanned, setScanned] = useState(code !== '');
   const [name, setName] = useState('');
   /** True for a player who already chose a name on another device. */
   const [known, setKnown] = useState(false);
@@ -49,7 +54,20 @@ export function Login({ signup, ended, onDone }: { signup: boolean; ended: boole
     const optionsJSON = await post('/api/login/options');
     finish(await post('/api/login', { response: await startAuthentication({ optionsJSON }) }));
   });
-  const visit = step('guest', async () => finish(await post('/api/guest', { code, name })));
+  const visit = step('guest', async () => {
+    const visitor = await post('/api/guest', { code, name }).catch((err) => {
+      setScanned(false);
+      throw err;
+    });
+    history.replaceState(null, '', '/');
+    finish(visitor);
+  });
+  // A link that opens in a page that was here already does not load it again.
+  useEffect(() => {
+    const changed = () => linked() && location.reload();
+    addEventListener('hashchange', changed);
+    return () => removeEventListener('hashchange', changed);
+  }, []);
   const askCode = step('email', async () => {
     await post('/api/code', { email });
     setCode('');
@@ -95,7 +113,7 @@ export function Login({ signup, ended, onDone }: { signup: boolean; ended: boole
             <p className="text-base-content/80">Log in met je vingerafdruk, je gezicht of je pincode.</p>
             <button type="button" className={main} onClick={login}>Inloggen met passkey</button>
             {problem}
-            <button type="button" className="btn btn-lg mt-2 bg-base-100" onClick={() => { setError(''); setCode(''); setStage('guest'); }}>Ik heb een spelcode</button>
+            <button type="button" className="btn btn-lg mt-2 bg-base-100" onClick={() => { setError(''); setCode(''); setScanned(false); setStage('guest'); }}>Ik heb een spelcode</button>
             {signup ? (
               <button type="button" className="btn btn-lg bg-base-100" onClick={() => { setError(''); setStage('email'); }}>Eerste keer op dit toestel?</button>
             ) : (
@@ -105,8 +123,8 @@ export function Login({ signup, ended, onDone }: { signup: boolean; ended: boole
         )}
         {stage === 'guest' && (
           <Panel title="Speel mee als gast" onSubmit={visit}>
-            <CodeField label="Spelcode van 6 cijfers" autoComplete="off" value={code} onChange={setCode} />
-            <Field label="Je naam" autoFocus={false} autoComplete="given-name" maxLength={20} value={name} onChange={setName} />
+            {!scanned && <CodeField label="Spelcode van 6 cijfers" autoComplete="off" value={code} onChange={setCode} />}
+            <Field label="Je naam" autoFocus={scanned} autoComplete="given-name" maxLength={20} value={name} onChange={setName} />
             {problem}
             <button type="submit" className={main}>Speel mee</button>
             <button type="button" className="btn btn-ghost btn-lg" onClick={() => { setError(''); setStage('start'); }}>Terug</button>
@@ -173,7 +191,7 @@ function Panel({ title, onSubmit, children }: { title: string; onSubmit?: (e: Re
 }
 
 /** Also takes a pasted code with a space in it. */
-const CodeField = ({ onChange, ...input }: { label: string; autoComplete: string; value: string; onChange: (code: string) => void }) => (
+export const CodeField = ({ onChange, ...input }: { label: string; autoComplete: string; value: string; onChange: (code: string) => void }) => (
   <Field {...input} inputMode="numeric" pattern="[0-9]{6}" onChange={(v) => onChange(v.replace(/\D/g, '').slice(0, 6))} className="font-display h-16 text-3xl tracking-[0.4em]" />
 );
 

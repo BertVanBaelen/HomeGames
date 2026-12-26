@@ -97,7 +97,7 @@ test('a player never sees the other hand or the stock', () => {
   const s = uno.start(0, false);
   for (const seat of [0, 1] as const) {
     const seen = JSON.stringify(view(s, seat));
-    expect(view(s, seat).others).toBe(7);
+    expect(view(s, seat).scores).toEqual([7, 7]);
     for (const c of [...s.hands[1 - seat], ...s.stock]) expect(seen).not.toContain(`"id":${c.id},`);
   }
 });

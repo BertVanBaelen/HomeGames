@@ -1,5 +1,7 @@
 import type { Page } from 'playwright-core';
 import { describe, expect, test } from 'vitest';
+import { apply } from '../src/shared/changes.ts';
+import type { SeaView, Snapshot, ToClient } from '../src/shared/protocol.ts';
 import { WORLD } from '../src/shared/regions.ts';
 import { startSolo } from '../src/shared/solo.ts';
 import { button, problems, shot, site } from './site.ts';
@@ -154,8 +156,13 @@ describe.concurrent('at the same time', () => {
   test('together to the end, without ever hearing where the other one hides', async ({ expect }) => {
     const { visit } = await site();
     const [{ page: noor }, { page: sam }] = await Promise.all([visit('noor'), visit('sam')]);
-    const heard: string[] = [];
-    noor.on('websocket', (line) => line.on('framereceived', ({ payload }) => heard.push(String(payload))));
+    /** Everything the page of Noor ever knew. */
+    const heard: Snapshot[] = [];
+    noor.on('websocket', (line) => line.on('framereceived', ({ payload }) => {
+      const msg: ToClient = JSON.parse(String(payload));
+      if (msg.t === 'state') heard.push(msg);
+      if (msg.t === 'change') heard.push(apply(heard.at(-1), msg.change));
+    }));
     await noor.reload();
     await button(noor, 'Zeeslag').click();
     await button(noor, 'Samen met Sam').click();
@@ -184,7 +191,7 @@ describe.concurrent('at the same time', () => {
         await fits(noor, 'the battle');
         await noor.getByRole('img', { name: 'Nog te vinden: schepen van 3, 3, 2 vakken' }).waitFor();
         // Nothing about the ships that still float. Shots are numbers too, so look only at the ships.
-        const { view } = JSON.parse(heard.filter((text) => text.includes('"room":{')).at(-1)!).room;
+        const view = heard.at(-1)!.room!.view as SeaView;
         expect(view.theirs.ships.map((s: number[]) => s.length)).toEqual([5, 4]);
         expect(view.mine.ships).toHaveLength(5);
       }
@@ -198,9 +205,10 @@ describe.concurrent('at the same time', () => {
     await fits(noor, 'the end');
     await fits(sam, 'the end');
     // Before the end, not one message had more ships than those that sank.
-    for (const text of heard) {
-      const room = JSON.parse(text).room;
-      if (room && room.result === null) expect(room.view.theirs.ships.length + room.view.theirs.afloat.length).toBe(5);
+    for (const { room } of heard) {
+      if (!room || room.result) continue;
+      const { theirs } = room.view as SeaView;
+      expect(theirs.ships.length + theirs.afloat.length).toBe(5);
     }
     // Another round starts with getting ready again.
     await button(noor, 'Nog een keer').click();

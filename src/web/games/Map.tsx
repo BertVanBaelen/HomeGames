@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { MapView } from '../../shared/protocol.ts';
 import { CODES, REGIONS } from '../../shared/regions.ts';
-import { opponentName, Status, type BoardProps } from '../ui.tsx';
+import { usePlace, Waiting } from '../Group.tsx';
+import { opponentName, Status, TimeBar, type BoardProps } from '../ui.tsx';
 import { Flag } from './Flag.tsx';
-import { Quiz, TimeBar } from './Quiz.tsx';
+import { Quiz } from './Quiz.tsx';
 import { WorldMap } from './WorldMap.tsx';
 
 const QUESTION: Record<string, string> = { vlag: 'Van welk land is deze vlag?', hoofdstad: 'Van welk land is dit de hoofdstad?' };
@@ -11,11 +12,12 @@ const QUESTION: Record<string, string> = { vlag: 'Van welk land is deze vlag?', 
 export default function Map({ room, view, me, send, settings }: BoardProps<MapView> & { me: string }) {
   const [chosen, setChosen] = useState<string | null>(null);
   useEffect(() => setChosen(null), [view.number, room.round]);
-  const { answer, mine, theirs, names } = view;
+  const { answer, mine, theirs, names, counts } = view, place = usePlace(room, view);
   const asking = view.phase === 'ask' && mine === null;
   const answerWith = (pick: string | null) => send({ t: 'move', move: { at: view.number - 1, pick } });
   const result = mine === null ? 'De tijd is om' : mine === answer ? 'Juist!' : `Jij koos ${names[mine]}`;
-  const other = room.opponent && (theirs === null ? `${room.opponent.name} koos niets` : theirs === answer ? `${room.opponent.name} had het juist` : `${room.opponent.name} koos ${names[theirs]}`);
+  const right = (answer && counts?.[answer]) || 0;
+  const other = counts ? `${right === 0 ? 'Niemand had' : right === 1 ? '1 speler had' : `${right} spelers hadden`} het juist` : room.opponent && (theirs === null ? `${room.opponent.name} koos niets` : theirs === answer ? `${room.opponent.name} had het juist` : `${room.opponent.name} koos ${names[theirs]}`);
   return (
     <Quiz room={room} view={view} me={me} send={send} what="landen">
       <div className="font-display text-center">
@@ -25,9 +27,9 @@ export default function Map({ room, view, me, send, settings }: BoardProps<MapVi
           <h2 className="text-3xl leading-tight font-semibold short:text-2xl">{view.name}{room.type === 'hoofdstad' && answer && ` (${names[answer]})`}</h2>
         </div>
       </div>
-      <TimeBar room={room} view={view} />
+      <TimeBar room={room} running={view.phase === 'ask'} />
       <WorldMap codes={room.region ? REGIONS[room.region] : CODES} turn={`${room.round} ${view.number}`} chosen={mine ?? chosen} answer={answer} theirs={theirs} onChoose={asking ? (settings.confirm ? setChosen : answerWith) : null} />
-      <div className="flex min-h-16 flex-col items-center justify-center">
+      <div className={`flex flex-col items-center justify-center ${room.group ? 'min-h-19' : 'min-h-16'}`}>
         {asking ? (
           <button type="button" disabled={!chosen} className="btn btn-primary push btn-xl w-full max-w-sm border-0 disabled:bg-(--gd) disabled:text-white disabled:[--shade:transparent]" onClick={(e) => {
             answerWith(chosen);
@@ -37,7 +39,7 @@ export default function Map({ room, view, me, send, settings }: BoardProps<MapVi
             {chosen ? 'Dit is het' : 'Tik op de kaart'}
           </button>
         ) : (
-          <Status room={room} send={send}>{answer ? <span className="text-xl">{other}</span> : `Wachten op ${opponentName(room)}`}</Status>
+          <Status room={room} send={send}>{answer ? <span className="text-xl">{other}{place && <span className="block font-sans text-lg font-bold">{place}</span>}</span> : room.group ? <Waiting room={room} view={view} /> : `Wachten op ${opponentName(room)}`}</Status>
         )}
       </div>
     </Quiz>
