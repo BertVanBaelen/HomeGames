@@ -102,7 +102,7 @@ function Harbour({ room, view, send }: Omit<Props, 'me'>) {
 
   return (
     <>
-      <div ref={sea} className="mx-auto w-full max-w-[min(30rem,49dvh)]">
+      <div ref={sea} className="mx-auto w-full max-w-[min(30rem,49dvh,100dvh-19.4rem)]">
         <Waters sea={mine} size={size} ships={ready ? ships : []}>
           {!ready && ships.map((ship, i) => {
             const lifted = held?.ship === i;
@@ -156,7 +156,7 @@ function Battle({ room, view, send, settings }: Omit<Props, 'me'>) {
 
   return (
     <>
-      <div className="mx-auto flex w-full max-w-[min(30rem,49dvh)] flex-col gap-2">
+      <div className="mx-auto flex w-full max-w-[min(30rem,49dvh,100dvh-19.4rem)] flex-col gap-2">
         <div role="img" aria-label={`Nog te vinden: ${theirs.afloat.length ? `schepen van ${theirs.afloat.join(', ')} vakken` : 'niets meer'}`} className="flex h-4 justify-center gap-2">
           {theirs.afloat.map((length, i) => <span key={i} style={{ width: `${length}rem` }}><Ship length={length} /></span>)}
         </div>
@@ -168,7 +168,7 @@ function Battle({ room, view, send, settings }: Omit<Props, 'me'>) {
           </div>
         </Waters>
       </div>
-      <div className="mx-auto flex w-full max-w-[min(30rem,49dvh)] items-center gap-4">
+      <div className="mx-auto flex w-full max-w-[min(30rem,49dvh,100dvh-19.4rem)] items-center gap-4">
         <div role="img" aria-label={`Jouw zee: ${lost} van je ${mine.ships.length} schepen gezonken`} className="w-2/5 shrink-0"><Waters sea={mine} size={size} small /></div>
         <div className="min-w-0 flex-1">
           <Status room={room} send={send}>

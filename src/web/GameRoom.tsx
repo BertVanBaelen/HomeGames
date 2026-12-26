@@ -26,7 +26,7 @@ export function GameRoom({ room, me, guest = false, back = 'Lobby', lost = false
   return (
     <>
     <main className={`game-${room.game} ${room.game === 'uno' ? '' : 'on-dark'} min-h-dvh ${room.game === 'uno' ? 'overflow-clip' : 'overflow-x-clip'} bg-(--g) text-(--gi)`}>
-      <div className={`mx-auto flex min-h-dvh ${room.game === 'landen' ? 'max-w-5xl' : 'max-w-[30rem]'} flex-col gap-5 p-5 short:gap-3 short:p-3`}>
+      <div className={`mx-auto flex min-h-dvh ${room.game === 'landen' ? 'max-w-5xl' : 'max-w-[30rem]'} flex-col gap-5 p-5 short:gap-3 short:p-3 tiny:gap-1.5`}>
         <header className="flex items-center justify-between">
           <button type="button" className="btn btn-ghost -ml-3 text-lg text-(--gi)! hover:bg-black/10" onClick={() => (ends ? setLeaving(true) : send({ t: 'leave' }))}>← {back}</button>
           <div className="flex items-center gap-1 text-right">

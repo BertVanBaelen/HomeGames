@@ -49,8 +49,8 @@ export function Share({ state: { code, players, invite }, online, send }: { stat
   return (
     <>
       {online ? (
-        <button type="button" className="btn btn-secondary btn-lg w-full max-w-md" onClick={show}>
-          {code ? `Gasten: ${guests.length} · code ${spaced(code)}` : 'Delen met gasten'}
+        <button type="button" className="btn btn-secondary btn-lg max-w-md flex-1 px-3" onClick={show}>
+          {code ? `Gasten: ${guests.length} · ${spaced(code)}` : 'Delen met gasten'}
         </button>
       ) : (
         <p role="status" className="w-full max-w-md rounded-3xl bg-neutral px-5 py-3 text-neutral-content"><strong>Geen verbinding.</strong> Alleen spelen kan gewoon. Samen spelen en gasten komen vanzelf terug.</p>
@@ -99,7 +99,7 @@ export function Enter({ state }: { state: Snapshot }) {
   };
   return (
     <>
-      <button type="button" className="btn btn-ghost" onClick={() => { setCode(''); setError(''); setOpen(true); }}>Ik heb een spelcode</button>
+      <button type="button" className="btn btn-ghost btn-lg w-28 px-1 text-base leading-tight whitespace-normal sm:w-auto" onClick={() => { setCode(''); setError(''); setOpen(true); }}>Ik heb een spelcode</button>
       <Modal open={open && !state.invite} label="Speel mee met een code" onClose={() => setOpen(false)}>
         {open && (
           <form className="flex flex-col gap-4" onSubmit={submit}>

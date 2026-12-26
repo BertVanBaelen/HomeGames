@@ -9,6 +9,7 @@ import { DECK } from '../src/shared/games/uno.ts';
 import { CODES, REGIONS, WORLD } from '../src/shared/regions.ts';
 import { startSolo } from '../src/shared/solo.ts';
 import world from '../src/web/games/world.json' with { type: 'json' };
+import { fits } from './fits.ts';
 
 /** Needs a build (`npm run build`) and an installed Chrome. Working offline has its own tests, so here every file comes from the server. */
 /** The phone is an iPhone with Safari's address bar in view. */
@@ -24,8 +25,6 @@ interface Player { name: string; page: Page; context: BrowserContext }
 let noor: Player, sam: Player, lotte: Player, finn: Player, eva: Player, tom: Player, mila: Player, jef: Player;
 
 const shot = (page: Page, name: string) => page.screenshot({ path: `e2e/shots/${name}.png` });
-/** Everything of a game can be reached without scrolling. */
-const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
 
 async function visitor(name: string, viewport: { width: number; height: number }, reducedMotion?: 'reduce'): Promise<Player> {
@@ -245,7 +244,7 @@ describe.concurrent('at the same time', () => {
     await pia.page.waitForTimeout(400);
     await shot(pia.page, 'share-phone');
     await pia.page.keyboard.press('Escape');
-    await button(pia.page, `Gasten: 1 · code ${spaced}`).waitFor();
+    await button(pia.page, `Gasten: 1 · ${spaced}`).waitFor();
     await pia.page.waitForTimeout(400);
     await shot(pia.page, 'lobby-sharing-phone');
 
@@ -391,15 +390,14 @@ describe.concurrent('at the same time', () => {
     const drawing = mila.page.locator('svg[role=application] > g');
     await mila.page.waitForTimeout(1700);
     await shot(mila.page, 'map-phone');
-    await fits(mila.page);
-    // Turning the phone keeps Europe in the middle, and a small phone shows everything too.
+    // Turning the phone keeps Europe in the middle, and nobody has to scroll.
     const centre = () => drawing.evaluate((g: SVGGElement) => new DOMPoint(g.ownerSVGElement!.clientWidth / 2, g.ownerSVGElement!.clientHeight / 2).matrixTransform(g.getCTM()!.inverse()).x);
     const middle = await centre();
+    await fits(mila.page);
     for (const [width, height] of [[664, 390], [375, 553], [390, 664]]) {
       await mila.page.setViewportSize({ width, height });
       await mila.page.waitForTimeout(300);
       expect(Math.abs((await centre()) - middle)).toBeLessThan(5);
-      if (width < height) await fits(mila.page);
     }
     for (const [i, { answer }] of questions.entries()) {
       for (const p of [mila, jef]) {

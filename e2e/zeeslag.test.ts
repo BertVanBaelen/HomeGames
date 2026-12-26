@@ -4,9 +4,9 @@ import { apply } from '../src/shared/changes.ts';
 import type { SeaView, Snapshot, ToClient } from '../src/shared/protocol.ts';
 import { WORLD } from '../src/shared/regions.ts';
 import { startSolo } from '../src/shared/solo.ts';
+import { fits } from './fits.ts';
 import { button, problems, shot, site } from './site.ts';
 
-const fits = async (page: Page, what: string) => expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), `${what} fits`).toBeLessThanOrEqual(0);
 const ships = (page: Page) => button(page, /^Schip van/);
 const labels = (page: Page) => ships(page).evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')!));
 /** The cells of a ship, from its label: "Schip van 3 vakken, A1 tot C1". */
@@ -203,7 +203,7 @@ describe.concurrent('at the same time', () => {
     await shot(noor, 'zeeslag-won');
     await shot(sam, 'zeeslag-lost');
     await fits(noor, 'the end');
-    await fits(sam, 'the end');
+    await fits(sam, 'the end', 629);
     // Before the end, not one message had more ships than those that sank.
     for (const { room } of heard) {
       if (!room || room.result) continue;

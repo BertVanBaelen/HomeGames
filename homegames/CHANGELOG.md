@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.1
+
+- Op een iPhone hoef je niet meer te scrollen, in Safari en in de app. In de lobby zie je alle zes de spelletjes tegelijk, en in Uno al je kaarten.
+- Uno met twee of tegen de computer: wat de ander net deed, staat nu op de stapel, zoals in een groep.
+
 ## 0.8.0
 
 - Speel Uno, Vlaggen raden en Landen raden met de hele groep. Je kiest zelf wie meespeelt en ziet wie ja zegt, wie nog nadenkt en wie niet wil. OXO, 4 op een rij en Zeeslag blijven voor twee.

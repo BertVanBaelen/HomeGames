@@ -4,9 +4,9 @@ import { countryName } from '../src/shared/countries.ts';
 import { games } from '../src/shared/games/index.ts';
 import { DECK } from '../src/shared/games/uno.ts';
 import type { FlagsState } from '../src/shared/games/vlaggen.ts';
+import { fits } from './fits.ts';
 import { button, problems, shot, site } from './site.ts';
 
-const fits = async (page: Page, what: string) => expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), `${what} fits`).toBeLessThanOrEqual(0);
 const card = (colour: string, value: string) => DECK.find((c) => c.colour === colour && c.value === value)!;
 
 test('a host and three guests: scan, gather, Uno, a quiz, and people who leave', async () => {
@@ -218,7 +218,8 @@ test('someone who is logged in comes along with the code, and after three the ho
   await noor.getByRole('alert').waitFor({ state: 'detached' });
   await shot(noor, 'group-uno-pause');
   await shot(sam, 'group-uno-pause-wait');
-  await fits(noor, 'the choice');
+  // On a smaller one the buttons stay in view while the list scrolls.
+  await fits(noor, 'the choice', 664);
   await button(noor, 'Verder spelen').click();
   await sam.getByText('Jouw beurt').waitFor();
   await noor.getByText('Jij bent uit, de rest speelt verder').waitFor();

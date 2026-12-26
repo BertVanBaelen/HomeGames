@@ -67,7 +67,7 @@ export function Lobby({ state, online, notice, send, say, onAlone, onLogout }: P
   }, [notice]);
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-5 p-5 pt-7">
+    <main className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-5 p-5 pt-7 pb-[max(1.25rem,env(safe-area-inset-bottom))] short:gap-3 short:pt-5">
       <header className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-3 text-xl leading-tight font-extrabold"><Avatar name={me.name} /><span className="min-w-0 wrap-anywhere">Hoi {me.name}</span></div>
         <div className="flex shrink-0 items-center gap-1.5">
@@ -76,14 +76,15 @@ export function Lobby({ state, online, notice, send, say, onAlone, onLogout }: P
           {online && <button type="button" className="btn btn-ghost px-2" onClick={onLogout}>Uitloggen</button>}
         </div>
       </header>
-      <h1 className="text-[2.7rem] leading-tight font-bold tracking-tight">Wat spelen we?</h1>
-      <div className="flex flex-col items-center gap-3 sm:flex-row">
+      <h1 className="text-[2.7rem] leading-tight font-bold tracking-tight short:text-4xl">Wat spelen we?</h1>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
         <Share state={state} online={online} send={send} />
         {online && <Enter state={state} />}
         <OfflineReady />
       </div>
       <Appointments plans={state.plans} online={online} send={send} />
-      <div className="grid grid-cols-2 gap-x-4 gap-y-5 lg:grid-cols-3">
+      {/* The games share the height that is left, so all of them are in view at once. */}
+      <div className="grid max-h-160 grow basis-0 auto-rows-[minmax(6rem,1fr)] grid-cols-2 gap-4 lg:max-h-104 lg:grid-cols-3">
         {(Object.keys(GAMES) as GameId[]).map((id, i) => (
           <motion.button
             key={id}
@@ -94,9 +95,9 @@ export function Lobby({ state, online, notice, send, say, onAlone, onLogout }: P
             transition={{ ...pop, delay: i * 0.06 }}
             whileHover={{ y: -5, rotate: -1.5 }}
             whileTap={{ scale: 0.95 }}
-            className={`game-${id} font-display flex h-50 cursor-pointer flex-col items-start justify-between rounded-[1.8rem] bg-(--g) p-4 text-left text-2xl font-semibold text-(--gi) shadow-[0_7px_0_var(--gd)] short:h-42`}
+            className={`game-${id} font-display flex cursor-pointer flex-col items-start gap-1 rounded-[1.8rem] bg-(--g) p-4 text-left text-2xl leading-tight font-semibold max-sm:text-[1.2rem] text-(--gi) shadow-[0_7px_0_var(--gd)] short:px-3 short:py-2.5`}
           >
-            <svg aria-hidden="true" width="132" height="110" viewBox="0 0 132 110">{ART[id]}</svg>
+            <svg aria-hidden="true" viewBox="0 0 132 110" preserveAspectRatio="xMinYMid" className="h-0 w-full grow">{ART[id]}</svg>
             <span>
               {GAMES[id]}
               <span className="flex items-center gap-1.5 font-sans text-sm font-extrabold"><People many={WITH_GROUP.includes(id)} />{WITH_GROUP.includes(id) ? 'Hele groep' : 'Met twee'}</span>

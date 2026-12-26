@@ -26,7 +26,7 @@ export function Oxo({ room, view, me, send, settings }: Props) {
   return (
     <>
       <Scores room={room} me={me} turn={view.turn} marks={[<Mark key="x" seat={0} size={26} />, <Mark key="o" seat={1} size={26} />]} />
-      <div className={`mx-auto grid w-full max-w-[min(30rem,60dvh)] rounded-[2.2rem] bg-(--gd) ${view.width > 3 ? 'gap-2 p-2.5' : 'gap-3 p-3'}`} style={{ gridTemplateColumns: `repeat(${view.width}, 1fr)` }}>
+      <div className={`mx-auto grid w-full max-w-[min(30rem,60dvh,100dvh-18.5rem)] rounded-[2.2rem] bg-(--gd) ${view.width > 3 ? 'gap-2 p-2.5' : 'gap-3 p-3'}`} style={{ gridTemplateColumns: `repeat(${view.width}, 1fr)` }}>
         <AnimatePresence initial={false}>
           {view.board.map((cell, i) => (
             <motion.button key={`${room.round} ${i}`} type="button" whileTap={{ scale: 0.92 }} aria-disabled={!mine || cell !== null} aria-label={`Vak ${i + 1}, ${cell === null ? 'leeg' : owner(room, cell)}${view.fading === i ? ', verdwijnt straks' : ''}${tips.includes(i) ? ', kan het spel beslissen' : ''}`} onClick={() => send({ t: 'move', move: i })} className={`flex aspect-square cursor-pointer items-center justify-center ${view.width > 3 ? 'rounded-2xl' : 'rounded-3xl'} transition-colors ${tips.includes(i) ? 'bg-[#ffd866] inset-ring-4 inset-ring-[#8a5a00]' : 'bg-white'}`}>

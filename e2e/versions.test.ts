@@ -7,9 +7,9 @@ import { DECK } from '../src/shared/games/uno.ts';
 import { GAMES, type GameId } from '../src/shared/protocol.ts';
 import { WORLD } from '../src/shared/regions.ts';
 import { startSolo } from '../src/shared/solo.ts';
+import { fits } from './fits.ts';
 import { button, problems, shot, site } from './site.ts';
 
-const fits = async (page: Page, what: string) => expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), `${what} fits`).toBeLessThanOrEqual(0);
 /** Opens a game in the lobby and picks one of its versions. */
 async function choose(page: Page, game: GameId, version: string) {
   await button(page, GAMES[game]).click();
@@ -23,6 +23,7 @@ const loaded = (page: Page, alt: string | RegExp) => vi.waitUntil(() => page.get
 describe.concurrent('at the same time', () => {
   test.each(Object.keys(GAMES) as GameId[])('every version of %s starts and fits on a phone', async (game) => {
     const { visit } = await site(), { page } = await visit('noor');
+    await fits(page, 'the lobby');
     // What is only for you is in view right away, without scrolling.
     await button(page, GAMES[game]).click();
     await button(page, 'Instellingen').click();
@@ -145,6 +146,7 @@ describe.concurrent('at the same time', () => {
     await expect.poll(() => page.getByRole('group', { name: 'Kaarten in je hand' }).getByRole('list').count()).toBe(3);
     await page.waitForTimeout(700);
     await shot(page, 'version-many-cards');
+    await fits(page, 'Uno with many cards');
     // The right country is never behind the zoom buttons.
     await resume('landen', 'klassiek', { solo: true, questions: [{ answer: 'lc' }], at: 0, phase: 'reveal', picks: ['ly', null], log: [[false], [false]] });
     await page.getByText('Jij koos Libië').waitFor();

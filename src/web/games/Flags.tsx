@@ -19,13 +19,14 @@ export function Flags({ room, view, me, send, settings }: BoardProps<FlagsView> 
   const text = view.phase === 'reveal' ? (right ? 'Juist!' : flags || room.group ? 'Niet juist' : <span className="short:text-xl">Dit is {view.options[view.answer!]}</span>) : !asking ? (room.group ? <Waiting room={room} view={view} /> : `Wachten op ${opponentName(room)}`) : chosen !== null ? 'Tik nog eens' : flags ? 'Welke vlag is het?' : 'Welk land is dit?';
   return (
     <Quiz room={room} view={view} me={me} send={send} what="vlaggen">
-      {flags ? <h2 className="py-2 text-center text-4xl leading-tight font-semibold short:py-0 short:text-3xl">{view.name}</h2> : <motion.div key={view.flag} initial={{ x: 420, rotate: 12 }} animate={{ x: 0, rotate: 0 }} transition={{ type: 'spring', stiffness: 170, damping: 19 }} className={`mx-auto w-full max-w-[min(24rem,45dvh)] ${room.group ? 'short:max-w-[33dvh]' : 'short:max-w-[38dvh]'} overflow-hidden rounded-3xl border-8 border-white bg-white shadow-[0_8px_0_var(--gd)]`}>
+      {/* The flags get the height that the rest leaves, also with the longest names. */}
+      {flags ? <h2 className="py-2 text-center text-4xl leading-tight font-semibold short:py-0 short:text-3xl">{view.name}</h2> : <motion.div key={view.flag} initial={{ x: 420, rotate: 12 }} animate={{ x: 0, rotate: 0 }} transition={{ type: 'spring', stiffness: 170, damping: 19 }} style={{ maxWidth: `clamp(7.5rem, (100dvh - ${room.group ? 31.6 : 29.7}rem) * 4 / 3, 24rem)` }} className="mx-auto w-full overflow-hidden rounded-3xl border-8 border-white bg-white shadow-[0_8px_0_var(--gd)]">
         <Flag view={view} flag={view.flag} alt="De vlag om te raden" grey={room.type === 'grijs' && view.phase === 'ask'} />
       </motion.div>}
       <TimeBar room={room} running={view.phase === 'ask'} />
       {/* In a group there is more to tell, and the answers should not move away under your finger. */}
       <div className={room.group ? 'flex min-h-19 flex-col justify-center' : undefined}><Status room={room} send={send}>{text}{place && <span className="font-sans text-lg font-bold">{place}</span>}{settings.tips && asking && view.area && <span className="text-lg">Tip: {view.area}</span>}</Status></div>
-      <div className="grid grid-cols-2 gap-4">
+      <div className="mx-auto grid w-full grid-cols-2 gap-4" style={{ maxWidth: flags && `calc(100dvh - ${room.group ? 22 : 19}rem)` }}>
         {view.options.map((name, i) => {
           const good = view.answer === i, bad = view.answer !== null && !good && view.mine === i;
           const chose = counts && (counts[i] ?? 0), people = chose === 1 ? '1 speler' : `${chose} spelers`;

@@ -43,8 +43,10 @@
   --color-coral: #ff6b5e;
 }
 
-/* Phones: the address bar leaves only about 660 px on an iPhone. */
-@custom-variant short (@media (max-height: 760px));
+/* Phones: Safari leaves about 660 px on an iPhone, and the installed app at most about 900. */
+@custom-variant short (@media (max-height: 900px));
+/* Safari on the smallest iPhone. */
+@custom-variant tiny (@media (max-height: 600px));
 
 /* Each game has its own colour, the darker shade of it, and the text colour on top. */
 .game-oxo { --g: #d92f38; --gd: #9c1820; --gi: #ffffff; }
