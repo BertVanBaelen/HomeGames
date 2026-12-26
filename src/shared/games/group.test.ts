@@ -128,8 +128,9 @@ describe('Uno with more than two', () => {
           s = Math.random() < 0.8 ? uno.move(s, 0, { more: true })! : uno.timer!(s, new Set())!.next();
           continue;
         }
-        const v = view(s, s.turn), ok = v.hand.filter((c) => c.ok), chance = Math.random();
-        const next = chance < 0.01 ? uno.leave!(s, Math.floor(Math.random() * players)) : chance < 0.03 ? uno.timer!(s, new Set())!.next() : uno.move(s, s.turn, ok.length ? { play: pick(ok).id, colour: pick(v.colours) } : v.drawn ? { pass: true } : { draw: true });
+        // They choose as the computer does: with cards at random the version with many +2 and +4 hardly ever ends.
+        const chance = Math.random(), choice = () => uno.bot!({ ...s, hands: s.hands.with(1, s.hands[s.turn]) });
+        const next = chance < 0.01 ? uno.leave!(s, Math.floor(Math.random() * players)) : chance < 0.03 ? uno.timer!(s, new Set())!.next() : uno.move(s, s.turn, choice());
         s = next!;
         // One check instead of four, because there are hundreds of thousands of moves.
         if (!s || (uno.result(s) === null && !s.hands[s.turn].length) || count() !== all || n++ > 20_000) expect.fail(`game ${g}, ${type}, move ${n}`);
