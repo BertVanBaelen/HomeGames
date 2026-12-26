@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.0
+
+- Speel Uno, Vlaggen raden en Landen raden met de hele groep. Je kiest zelf wie meespeelt en ziet wie ja zegt, wie nog nadenkt en wie niet wil. OXO, 4 op een rij en Zeeslag blijven voor twee.
+- Laat zoveel gasten binnen als je wilt. Ze scannen de QR-code in **Je gasten** en vullen enkel hun naam in.
+- Heb je zelf een account, dan kun je ook met de code van iemand anders meedoen: scan de QR-code of tik in de lobby op **Ik heb een spelcode**.
+- Elk spel toont wie er voorstaat. In een groep zie je ook je eigen plaats, en na een tik die van iedereen.
+- Uno: je kaarten liggen op een wit vlak met "Jouw beurt" als jij aan zet bent. Speelt iemand zijn laatste kaart, dan ziet iedereen dat groot op het scherm.
+- Zijn er in Uno met een groep drie spelers uit, dan kiest wie het spel startte: verder spelen of stoppen. Wie langer dan 30 seconden nadenkt, pakt een kaart en de beurt gaat voort.
+- Het scherm van je telefoon blijft aan zolang je samen speelt of als gast wacht.
+- Rustiger lobby: meldingen aanzetten en de app downloaden zijn nu kleine knopjes rechtsboven. Ze staan er enkel zolang je ze nodig hebt.
+
 ## 0.7.0
 
 - Nodig iemand uit voor later: kies bij een spel **Wanneer?** 5, 15, 30 of 60 minuten. De ander hoeft de site niet open te hebben.

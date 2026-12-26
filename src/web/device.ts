@@ -17,18 +17,18 @@ export function dropSolo(): boolean {
   return saved;
 }
 
-/** The game you play alone. It goes on after closing the page, until it is finished. */
-export function useSolo() {
+/** The game you play alone. It goes on after closing the page, until it is finished. While it `waits` its clock stands still. */
+export function useSolo(waits: boolean) {
   const [solo, setSolo] = useState<Solo | null>(() => readSolo(localStorage.getItem(SOLO)));
   const room = useMemo(() => solo && soloRoom(solo), [solo]);
   useEffect(() => {
     if (!solo || room!.result) return localStorage.removeItem(SOLO);
     localStorage.setItem(SOLO, JSON.stringify(solo));
     const next = nextSolo(solo);
-    if (!next) return;
+    if (!next || waits) return;
     const wait = setTimeout(() => setSolo(next.next()), next.ms);
     return () => clearTimeout(wait);
-  }, [solo]);
+  }, [solo, waits]);
   const start = (choice: Choice) => setSolo(startSolo(choice));
   const play: Send = (msg) => setSolo((s) => s && playSolo(s, msg));
   return { room, start, play };
@@ -52,6 +52,26 @@ export const useUpdates = () =>
     refresh();
     return () => void (mayReload = false);
   }, []);
+
+/** Keeps the screen on, because a phone that goes to sleep loses its connection and holds up the others. */
+export function useAwake(active: boolean) {
+  useEffect(() => {
+    if (!active) return;
+    let lock: WakeLockSentinel | undefined, stopped = false;
+    // The browser lets go by itself when the page is hidden.
+    const hold = () => {
+      if (document.hidden) return;
+      navigator.wakeLock?.request('screen').then((l) => (stopped ? l.release() : void (lock = l))).catch(() => {});
+    };
+    hold();
+    document.addEventListener('visibilitychange', hold);
+    return () => {
+      stopped = true;
+      document.removeEventListener('visibilitychange', hold);
+      void lock?.release().catch(() => {});
+    };
+  }, [active]);
+}
 
 const APP = matchMedia('(display-mode: standalone)');
 /** True inside the installed app. On a computer the open page can become the app. */

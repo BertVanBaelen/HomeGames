@@ -159,7 +159,7 @@ describe.concurrent('at the same time', () => {
     const [{ page: noor }, { page: sam }] = await Promise.all([visit('noor'), visit('sam')]);
     const together = async (game: GameId, version: string) => {
       await choose(noor, game, version);
-      await button(noor, 'Samen met Sam').click();
+      await button(noor, 'Vraag 1 speler').click();
       await sam.getByText(`Noor daagt je uit voor ${GAMES[game]} (${version})`).waitFor();
       await sam.waitForTimeout(400);
       await shot(sam, `version-invite-${game}`);

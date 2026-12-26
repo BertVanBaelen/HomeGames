@@ -11,7 +11,7 @@ export interface Solo extends Choice {
   id: string;
   state: any;
   round: number;
-  wins: [number, number];
+  wins: number[];
 }
 
 const deal = ({ game, region, type }: Choice, round: number) => games[game].start(round % 2 === 0 ? 1 : 0, true, region ? REGIONS[region] : undefined, type);
@@ -42,7 +42,7 @@ export function playSolo(solo: Solo, msg: ToServer): Solo | null {
 /** What happens next by itself: the computer's move, or the next question. */
 export function nextSolo(solo: Solo): { ms: number; next: () => Solo } | null {
   const rules = games[solo.game], { state } = solo;
-  const next = rules.timer ? rules.timer(state) : rules.turn(state) === 1 ? { ms: BOT_MS, next: () => rules.move(state, 1, rules.bot!(state)) } : null;
+  const next = rules.timer?.(state) ?? (rules.turn(state) === 1 ? { ms: BOT_MS, next: () => rules.move(state, 1, rules.bot!(state)) } : null);
   return next && { ms: next.ms, next: () => become(solo, next.next()) };
 }
 
@@ -56,7 +56,8 @@ export function soloRoom(solo: Solo): Room {
     id, game, region, type, round, wins,
     seat: 0,
     opponent: null,
-    result: result === 0 ? 'win' : result === 1 ? 'lose' : result,
+    group: null,
+    result: typeof result !== 'number' ? result : result === 0 ? 'win' : 'lose',
     again: [false, false],
     timer: clock ? { left: clock.ms, total: clock.ms } : null,
     view: rules.flag ? { ...view, codes: Object.fromEntries(pictures) } : view,

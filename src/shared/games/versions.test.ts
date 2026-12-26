@@ -147,7 +147,7 @@ describe('Vlaggen raden', () => {
   test('lightning has a time limit, also alone', () => {
     const s = vlaggen.start(0, true, undefined, 'snel');
     expect([vlaggen.timer!(s)!.ms, vlaggen.timer!(vlaggen.start(0, true))]).toEqual([5000, null]);
-    expect(vlaggen.view(vlaggen.timer!(s)!.next(), 0)).toMatchObject({ phase: 'reveal', mine: null, log: [[false], [false]] });
+    expect(vlaggen.view(vlaggen.timer!(s)!.next(), 0)).toMatchObject({ phase: 'reveal', mine: null, log: [false], scores: [0, 0] });
   });
   test('choose the flag: the names only come with the answer, and nothing tells which flag it is', () => {
     const s = vlaggen.start(0, false, undefined, 'omgekeerd'), q = s.questions[0], v = vlaggen.view(s, 0) as FlagsView;
@@ -156,7 +156,7 @@ describe('Vlaggen raden', () => {
     expect(v.flags!.map((f) => vlaggen.flag!(s, f))).toEqual(q.options);
     expect([vlaggen.flag!(s, v.flag), vlaggen.flag!(s, 'x')]).toEqual([null, null]);
     const done = vlaggen.move(vlaggen.move(s, 0, { flag: v.flag, pick: q.answer })!, 1, { flag: v.flag, pick: q.answer })!;
-    expect(vlaggen.view(done, 0)).toMatchObject({ options: q.options.map(countryName), answer: q.answer, log: [[true], [true]] });
+    expect(vlaggen.view(done, 0)).toMatchObject({ options: q.options.map(countryName), answer: q.answer, log: [true], scores: [1, 1] });
   });
 });
 

@@ -25,7 +25,7 @@ export default defineConfig({
         id: '/',
         name: 'HomeGames',
         short_name: 'HomeGames',
-        description: 'Spelletjes voor alleen of met twee',
+        description: 'Spelletjes voor alleen, met twee of met een groep',
         lang: 'nl',
         theme_color: '#2457d6',
         background_color: '#e9f0ff',

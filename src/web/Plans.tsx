@@ -4,7 +4,7 @@ import { title } from '../shared/games/index.ts';
 import type { PlanState, PlanView } from '../shared/protocol.ts';
 import { usePush } from './push.ts';
 import type { Send } from './server.ts';
-import { Avatar } from './ui.tsx';
+import { Avatar, IconButton } from './ui.tsx';
 
 export const clock = (at: number) => new Date(at).toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' });
 const until = (at: number) => {
@@ -25,19 +25,10 @@ const ENDED: Partial<Record<PlanState, (name: string) => string>> = {
   cancelled: (name) => `${name} heeft geannuleerd`,
 };
 
-export function PushButton() {
-  const { state, failed, toggle } = usePush();
-  if (state === null || state === 'unsupported') return null;
-  if (state === 'install') return <p className="w-full max-w-md font-extrabold">Zet eerst de app op je beginscherm</p>;
-  if (state === 'denied') return <p className="w-full max-w-md font-extrabold">Meldingen zijn geweigerd. Sta ze toe in de instellingen van je browser.</p>;
-  return (
-    <div className="w-full max-w-md">
-      <button type="button" className="btn btn-lg w-full border-0 bg-base-100" onClick={toggle}>
-        {state === 'on' ? 'Meldingen uitzetten' : 'Meldingen aanzetten'}
-      </button>
-      <p role="status" className="text-center empty:hidden">{failed && 'Meldingen lukken nu niet. Probeer het later opnieuw.'}</p>
-    </div>
-  );
+/** Only there while notifications can still be turned on. */
+export function PushButton({ say }: { say: (text: string) => void }) {
+  const turnOn = usePush(say);
+  return turnOn && <IconButton label="Meldingen aanzetten" onClick={turnOn}><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20h4M4 3l16 18" /></IconButton>;
 }
 
 /** Makes the minutes on the cards count down. */

@@ -41,7 +41,8 @@ export async function buildApp({ db, emails, sendCode, push = null, logger = fal
   const app = fastify({ logger, bodyLimit: 64 * 1024 });
 
   // Before our own hook: this plugin hangs up on the connections that hook refuses.
-  await app.register(websocket, { options: { maxPayload: 4096 } });
+  // An invite for hundreds of players is the longest message.
+  await app.register(websocket, { options: { maxPayload: 32 * 1024 } });
   app.addHook('onRequest', async (req, reply) => {
     if (req.url === '/healthz') return;
     const site = siteOf(req);
@@ -71,6 +72,8 @@ export async function buildApp({ db, emails, sendCode, push = null, logger = fal
     busy: boolean;
     /** False once the player logged out, also in another tab, or the session expired. */
     signedIn: () => boolean;
+    /** A page from before version 0.8.0 only understands everything at once. It loads again by itself in a moment. */
+    old: boolean;
   }
   const sockets = new Map<string, Map<WebSocket, Line>>();
   const notify: Notify = (player, message) => {
@@ -79,14 +82,23 @@ export async function buildApp({ db, emails, sendCode, push = null, logger = fal
     for (const device of db.devices(player))
       void push.send(device, message).then(
         (status) => {
-          if (status === 404 || status === 410) db.dropDevice(device.endpoint);
-          else if (status >= 300) app.log.warn(`a push service answered ${status}`);
+          if (status === 404 || status === 410) {
+            db.dropDevice(device.endpoint);
+            lobby.refresh();
+          } else if (status >= 300) app.log.warn(`a push service answered ${status}`);
         },
         // The address of a device is a kind of secret, so it stays out of the log.
         (err: NodeJS.ErrnoException) => app.log.warn(`could not reach a push service: ${err.code ?? err.name}`),
       );
   };
-  const lobby = new Lobby(db.players, (id, msg) => sockets.get(id)?.forEach((_, socket) => socket.send(JSON.stringify(msg))), new Plans(db, notify));
+  const lobby = new Lobby(
+    db.players,
+    (id, msg) => {
+      const text = JSON.stringify(msg);
+      sockets.get(id)?.forEach((line, socket) => (msg.t === 'change' && line.old) || socket.send(text));
+    },
+    new Plans(db, notify),
+  );
   const visitor = (req: FastifyRequest) => sessionPlayer(db, lobby, req);
 
   await app.register(cookies);
@@ -110,7 +122,7 @@ export async function buildApp({ db, emails, sendCode, push = null, logger = fal
   app.get('/api/ws', { websocket: true, preValidation: async (req, reply) => visitor(req) || reply.code(401).send({ error: 'session' }) }, (socket, req) => {
     const { id } = visitor(req)!;
     const mine = sockets.get(id) ?? new Map<WebSocket, Line>();
-    const line: Line = { heard: Date.now(), busy: false, signedIn: () => visitor(req) !== undefined };
+    const line: Line = { heard: Date.now(), busy: false, signedIn: () => visitor(req) !== undefined, old: !('changes' in (req.query as object)) };
     sockets.set(id, mine.set(socket, line));
     const busy = () => lobby.busy(id, [...mine.values()].some((l) => l.busy));
     socket.on('message', (data) => {
@@ -150,11 +162,6 @@ export async function buildApp({ db, emails, sendCode, push = null, logger = fal
     if (!pushService(req.body.endpoint)) return reply.code(400).send({ error: 'request' });
     const { keys } = req.body;
     db.addDevice({ endpoint: req.body.endpoint, player: account(db, req)!.id, p256dh: keys.p256dh, auth: keys.auth, origin: req.site.origin });
-    lobby.refresh();
-    return reply.code(204).send();
-  });
-  app.post<{ Body: { endpoint: string } }>('/api/device/off', { ...members, schema: { body: object({ endpoint }) } }, async (req, reply) => {
-    db.dropDevice(req.body.endpoint, account(db, req)!.id);
     lobby.refresh();
     return reply.code(204).send();
   });

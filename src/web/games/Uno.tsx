@@ -1,7 +1,9 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import type { Card, Colour, UnoView } from '../../shared/protocol.ts';
-import { opponentName, pop, Scores, Status, type BoardProps } from '../ui.tsx';
+import { upcoming } from '../../shared/ranking.ts';
+import { Everyone, OutNow, Podium, Queue, Standing, type Tab } from '../Group.tsx';
+import { nameOf, opponentName, otherSeat, pop, Scores, Status, TimeBar, type BoardProps } from '../ui.tsx';
 
 const HEX: Record<Colour, string> = { rood: '#d92f38', geel: '#ffc831', groen: '#0f7a50', blauw: '#2457d6' };
 const NAMES: Record<string, string> = { skip: 'sla een beurt over', reverse: 'keer om', wild: 'kies een kleur', '+4': 'kies een kleur, plus 4' };
@@ -36,7 +38,12 @@ export function Uno({ room, view, me, send, settings }: BoardProps<UnoView> & { 
     else chooser.current?.close();
   }, [wild]);
 
-  const mine = view.turn === room.seat;
+  const mine = view.turn === room.seat, { group } = room;
+  const [tab, setTab] = useState<Tab | null>(null);
+  // In a group the turn passes by itself after a while.
+  useEffect(() => {
+    if (!mine) setWild(null);
+  }, [mine]);
   /** Why the card that was tapped cannot be played. */
   const [wrong, setWrong] = useState('');
   useEffect(() => setWrong(''), [view]);
@@ -60,29 +67,42 @@ export function Uno({ room, view, me, send, settings }: BoardProps<UnoView> & { 
   };
   const top = /^\d$/.test(view.top.value) ? ` of een ${view.top.value}` : '';
   const { event } = view;
-  const mineEvent = event?.seat === room.seat;
-  const what = !event ? '' : event.kind === 'skip' ? `${mineEvent ? 'Jij slaat' : `${opponentName(room)} slaat`} een beurt over` : `${mineEvent ? 'Jij pakt' : `${opponentName(room)} pakt`} ${event.n === 1 ? 'een kaart' : `${event.n} kaarten`}`;
+  const who = event && nameOf(room, event.seat), taken = event && (event.n === 1 ? 'een kaart' : `${event.n} kaarten`);
+  const what = !event ? '' : { skip: `${who} slaat een beurt over`, reverse: `${who} draait de richting om`, draw: `${who} pakt ${taken}`, late: `${who} dacht te lang na${event.n ? ` en pakt ${taken}` : ''}` }[event.kind];
+  /** How many turns until yours; -1 when you are out. */
+  const until = group ? upcoming(view).indexOf(room.seat) : 0;
+  const others = view.scores[otherSeat(room.seat)];
   const cards = settings.sort ? sorted(view.hand) : view.hand, long = rowOf(cards.length);
   const rows = Array.from({ length: Math.ceil(cards.length / long) }, (_, r) => cards.slice(r * long, (r + 1) * long));
 
-  return (
+  // At the end of a game with a group, or when it waits, nobody has the turn, and the board would look for a name.
+  const board = () => (
     <>
+      {group ? (
+        <>
+          <Standing room={room} view={view} onOpen={() => setTab('ranking')} />
+          <Queue room={room} view={view} onAll={() => setTab('order')} />
+        </>
+      ) : (
+      <>
       <Scores room={room} me={me} turn={view.turn} />
       <div className="flex h-20 items-center justify-between short:h-13">
-        <span className="text-lg">{view.others === 1 ? <UnoBadge /> : `${view.others} kaarten`}</span>
-        <div role="img" aria-label={`${opponentName(room)} heeft nog ${view.others} ${view.others === 1 ? 'kaart' : 'kaarten'}`} className="flex pl-8 short:pl-5">
+        <span className="text-lg">{others === 1 ? <UnoBadge /> : `${others} kaarten`}</span>
+        <div role="img" aria-label={`${opponentName(room)} heeft nog ${others} ${others === 1 ? 'kaart' : 'kaarten'}`} className="flex pl-8 short:pl-5">
           <AnimatePresence initial={false}>
-            {Array.from({ length: Math.min(view.others, 10) }, (_, i) => (
+            {Array.from({ length: Math.min(others, 10) }, (_, i) => (
               <motion.span key={i} initial={{ y: 60, scale: 0.4 }} animate={{ y: 0, scale: 1 }} exit={{ y: 60, opacity: 0 }} transition={pop} className="-ml-8 block h-19 w-13 rounded-xl border-4 short:-ml-5 short:h-12 short:w-9 short:rounded-lg border-white bg-neutral shadow-[0_3px_0_rgb(27_31_59/0.25)]" />
             ))}
           </AnimatePresence>
         </div>
       </div>
-      <div className="flex items-center justify-center gap-7 rounded-[2.4rem] bg-[#f0b411] py-7 short:py-3 short:pb-5">
-        <motion.button type="button" whileTap={{ scale: 0.93 }} aria-disabled={!mine || view.drawn} onClick={() => send({ t: 'move', move: { draw: true } })} className="font-display h-38 w-26 cursor-pointer short:h-28 short:w-20 rounded-[1.4rem] border-[7px] border-white bg-neutral text-2xl font-semibold text-white shadow-[0_5px_0_#fff,0_11px_0_rgb(27_31_59/0.3)]">
+      </>
+      )}
+      <div className={`relative flex items-center justify-center gap-7 rounded-[2.4rem] bg-[#f0b411] py-7 short:py-3 short:pb-5 ${group ? 'short:[--pile:6rem]' : 'short:[--pile:7rem]'}`}>
+        <motion.button type="button" whileTap={{ scale: 0.93 }} aria-disabled={!mine || view.drawn} onClick={() => send({ t: 'move', move: { draw: true } })} className="font-display h-38 w-26 cursor-pointer short:h-(--pile) short:w-20 rounded-[1.4rem] border-[7px] border-white bg-neutral text-2xl font-semibold text-white shadow-[0_5px_0_#fff,0_11px_0_rgb(27_31_59/0.3)]">
           Pak
         </motion.button>
-        <div className="relative h-38 w-26 short:h-28 short:w-20">
+        <div className="relative h-38 w-26 short:h-(--pile) short:w-20">
           <motion.div
             key={`${room.round} ${view.top.id}`}
             layoutId={`${room.round} ${view.top.id}`}
@@ -97,24 +117,36 @@ export function Uno({ room, view, me, send, settings }: BoardProps<UnoView> & { 
             <span className="font-display flex h-[4.6rem] w-[4.6rem] items-center justify-center rounded-full bg-white text-[2.7rem] short:h-13 short:w-13 short:text-3xl font-bold text-base-content"><Symbol value={view.top.value} colours={view.colours} /></span>
           </motion.div>
         </div>
+        {group && !room.result && what && <p className="absolute -bottom-3.5 left-1/2 w-max max-w-full -translate-x-1/2 truncate rounded-full bg-white px-4 py-0.5 font-extrabold">{what}</p>}
       </div>
+      {/* A new card on top is a new turn, also when it is yours again. */}
+      {group && <TimeBar key={view.top.id} room={room} running={mine} />}
       <Status
         room={room}
         send={send}
         extra={
-          !room.result && (
+          !room.result && !group && (
             <div className="flex min-h-12 items-center justify-center">
               {view.drawn ? <button type="button" className="btn btn-secondary btn-lg" onClick={() => send({ t: 'move', move: { pass: true } })}>Kaart houden</button> : <span className="text-lg">{what}</span>}
             </div>
           )
         }
       >
-        {view.drawn ? 'Die past! Leggen?' : wrong ? wrong : mine ? `Speel ${view.colour}${top}` : room.opponent ? `${opponentName(room)} is aan zet` : 'De computer denkt na'}
+        {view.drawn && group ? (
+          <span className="flex items-center gap-3 text-2xl">Die past! Leggen?<button type="button" className="btn btn-secondary btn-lg" onClick={() => send({ t: 'move', move: { pass: true } })}>Houden</button></span>
+        ) : view.drawn ? 'Die past! Leggen?' : wrong ? wrong : mine ? `Speel ${view.colour}${top}` : group ? (
+          <>
+            {nameOf(room, view.turn!)} is aan de beurt
+            <span className="font-sans text-lg font-bold">{until < 0 ? 'Jij bent uit, de rest speelt verder' : until === 1 ? 'Daarna ben jij' : `Nog ${until} beurten, dan jij`}</span>
+          </>
+        ) : room.opponent ? `${opponentName(room)} is aan zet` : 'De computer denkt na'}
       </Status>
-      <div ref={holder} tabIndex={-1} role="group" aria-label="Kaarten in je hand" className="relative mt-auto flex flex-col pt-10 pb-2 outline-none short:pt-7">
-        {view.hand.length === 1 && !room.result && <span className="absolute top-8 right-0 z-10"><UnoBadge /></span>}
+      {/* On a short screen the cards stick out at the bottom, where they only have colour. */}
+      <div ref={holder} tabIndex={-1} role="group" aria-label="Kaarten in je hand" className={`relative -mx-5 mt-auto -mb-5 flex flex-col rounded-t-[2.1rem] px-5 pt-17 pb-7 outline-none transition-colors short:-mx-3 short:-mb-3 short:px-3 short:pt-12 short:pb-0 ${mine ? 'bg-white' : ''}`}>
+        {mine && <motion.p initial={{ scale: 0.6 }} animate={{ scale: 1 }} transition={pop} className="font-display absolute inset-x-0 -top-6 z-10 mx-auto w-fit rounded-full bg-[#d92f38] px-9 py-2 text-2xl font-bold text-white short:-top-5 short:py-1">Jouw beurt</motion.p>}
+        {view.hand.length === 1 && !room.result && <span className="absolute top-10 right-5 z-10"><UnoBadge /></span>}
         {rows.map((row, r) => (
-          <ul key={r} className="flex justify-center pr-12" style={{ marginTop: r ? (rows.length > 2 ? '-5.2rem' : '-3.6rem') : 0 }} aria-label={r ? undefined : 'Jouw kaarten'}>
+          <ul key={r} className="flex justify-center pr-12 short:last:-mb-9" style={{ marginTop: r ? (rows.length > 2 ? '-5.2rem' : '-3.9rem') : 0 }} aria-label={r ? undefined : 'Jouw kaarten'}>
               {row.map((card, i) => {
                 const off = i - (row.length - 1) / 2;
                 return (
@@ -129,7 +161,7 @@ export function Uno({ room, view, me, send, settings }: BoardProps<UnoView> & { 
                       aria-disabled={!card.ok}
                       aria-label={describe(card) + (jumps(card) ? ', speelbaar' : '')}
                       onClick={() => play(card)}
-                      className="relative block h-32 w-22 cursor-pointer rounded-[1.1rem] border-[6px] border-white shadow-[-3px_3px_0_rgb(27_31_59/0.28)]"
+                      className={`relative block h-32 w-22 cursor-pointer rounded-[1.1rem] border-[6px] ${mine ? 'border-base-200' : 'border-white'} shadow-[-3px_3px_0_rgb(27_31_59/0.28)]`}
                       style={{ background: face(card) }}
                     >
                       <span className="font-display absolute top-1 left-1 flex h-9 min-w-9 items-center justify-center rounded-full bg-white px-1 text-2xl font-bold text-base-content"><Symbol value={card.value} colours={view.colours} /></span>
@@ -153,6 +185,13 @@ export function Uno({ room, view, me, send, settings }: BoardProps<UnoView> & { 
         </div>
         <button type="button" className="modal-backdrop" aria-label="Sluiten" onClick={() => setWild(null)} />
       </dialog>
+    </>
+  );
+  return (
+    <>
+      {group && (room.result || view.paused) ? <Podium room={room} view={view} send={send} /> : board()}
+      {group && <Everyone room={room} view={view} tab={tab} onTab={setTab} />}
+      <OutNow room={room} view={view} me={me} />
     </>
   );
 }

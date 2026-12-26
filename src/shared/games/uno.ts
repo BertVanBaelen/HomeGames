@@ -1,5 +1,5 @@
 import type { Card, CardValue, Colour, Seat, UnoView } from '../protocol.ts';
-import { other, pick, shuffle, typeOf, type Game, type Version } from './types.ts';
+import { pick, shuffle, typeOf, type Game, type Result, type Version } from './types.ts';
 
 const COLOURS: Colour[] = ['rood', 'geel', 'groen', 'blauw'];
 const NUMBERS: CardValue[] = ['0', ...(['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const).flatMap((v) => [v, v])];
@@ -30,7 +30,8 @@ const colours = (s: UnoState) => COLOURS.filter((colour) => typeOf(types, s.type
 
 export interface UnoState {
   type?: string;
-  hands: [Card[], Card[]];
+  /** By seat. An empty hand is someone who is out, or who left. */
+  hands: Card[][];
   stock: Card[];
   /** The last card is on top. */
   pile: Card[];
@@ -39,10 +40,35 @@ export interface UnoState {
   /** The card just drawn that may still be played. */
   drawn: number | null;
   event: UnoView['event'];
+  // A game that was saved before version 0.8.0 has none of these.
+  dir?: UnoView['dir'];
+  out?: Seat[];
+  /** How many turns there have been, so the clock knows when the next one starts. */
+  turns?: number;
+  /** Whether the game goes on after the first three, once that is chosen. It does not when whoever started it left. */
+  more?: boolean;
 }
 
-const result = (s: UnoState): Seat | null => (s.hands[0].length === 0 ? 0 : s.hands[1].length === 0 ? 1 : null);
-const turn = (s: UnoState): Seat | null => (result(s) === null ? s.turn : null);
+/** How long someone in a group may think or choose, and how long the others wait for who is away. */
+const TURN_MS = 30_000, AWAY_MS = 2_000;
+/** When this many are out, whoever started the game chooses whether the others go on. */
+const PLACES = 3;
+
+const playing = (s: UnoState) => s.hands.filter((hand) => hand.length).length;
+const enough = (s: UnoState) => (s.out?.length ?? 0) >= PLACES;
+const result = (s: UnoState): Result | null => (playing(s) < 2 || (enough(s) && s.more === false) ? (s.out?.[0] ?? 'done') : null);
+const paused = (s: UnoState) => result(s) === null && enough(s) && s.more === undefined;
+/** Who comes after this seat. */
+function after(s: UnoState, seat: Seat): Seat {
+  const step = s.dir ?? 1, n = s.hands.length;
+  let next = seat;
+  do next = (next + step + n) % n;
+  while (!s.hands[next].length && next !== seat);
+  return next;
+}
+/** The turn goes to whoever comes after this seat. */
+const pass = (s: UnoState, seat: Seat): UnoState => ({ ...s, drawn: null, turn: after(s, seat), turns: (s.turns ?? 0) + 1 });
+const turn = (s: UnoState): Seat | null => (result(s) !== null || paused(s) ? null : s.turn);
 
 function fits(s: UnoState, seat: Seat, card: Card): boolean {
   if (s.drawn !== null && s.drawn !== card.id) return false;
@@ -63,49 +89,59 @@ function draw(s: UnoState, seat: Seat, n: number): UnoState {
     taken.push(stock[0]);
     stock = stock.slice(1);
   }
-  const hands: UnoState['hands'] = [...s.hands];
+  const hands = [...s.hands];
   hands[seat] = [...hands[seat], ...taken];
   return { ...s, stock, pile, hands, event: { seat, kind: 'draw', n: taken.length } };
 }
 
 function play(s: UnoState, seat: Seat, card: Card, colour: Colour): UnoState {
-  const hands: UnoState['hands'] = [...s.hands];
+  const hands = [...s.hands], out = s.out ?? [], dir = s.dir ?? 1;
   hands[seat] = hands[seat].filter((c) => c !== card);
-  const next: UnoState = { ...s, hands, pile: [...s.pile, card], colour, drawn: null, event: null, turn: other(seat) };
-  if (hands[seat].length === 0) return next;
-  // With two players every action card gives the turn back to whoever played it.
-  if (card.value === '+2' || card.value === '+4') return { ...draw(next, other(seat), Number(card.value)), turn: seat };
-  if (card.value === 'skip' || card.value === 'reverse') return { ...next, turn: seat, event: { seat: other(seat), kind: 'skip', n: 0 } };
-  return next;
+  // Between two players turning around gives the turn back, just like skipping.
+  const turned = card.value === 'reverse' && playing(s) > 2;
+  const next: UnoState = { ...s, hands, pile: [...s.pile, card], colour, drawn: null, event: null, dir: turned ? (-dir as UnoView['dir']) : dir, out: hands[seat].length ? out : [...out, seat] };
+  if (result(next) !== null) return next;
+  const victim = after(next, seat);
+  if (card.value === '+2' || card.value === '+4') return pass(draw(next, victim, Number(card.value)), victim);
+  if (card.value === 'skip' || (card.value === 'reverse' && !turned)) return pass({ ...next, event: { seat: victim, kind: 'skip', n: 0 } }, victim);
+  return pass(turned ? { ...next, event: { seat, kind: 'reverse', n: 0 } } : next, seat);
 }
 
 export const uno: Game<UnoState> = {
   types,
-  start(first, _solo, _countries, type) {
-    const { deck: all, hand } = typeOf(types, type), deck = shuffle(all);
-    const top = deck.findIndex((c, i) => i >= 2 * hand && /^\d$/.test(c.value));
+  start(first, _solo, _countries, type, players = 2) {
+    const { deck: pack, hand } = typeOf(types, type), dealt = players * hand;
+    // Enough packs to leave a third of the cards to draw from.
+    const packs = Math.ceil((dealt * 1.5) / pack.length);
+    const deck = shuffle(Array.from({ length: packs }, (_, i) => pack.map((c) => ({ ...c, id: i * pack.length + c.id }))).flat());
+    const top = deck.findIndex((c, i) => i >= dealt && /^\d$/.test(c.value));
     return {
       type,
-      hands: [deck.slice(0, hand), deck.slice(hand, 2 * hand)],
-      stock: deck.slice(2 * hand).filter((c) => c !== deck[top]),
+      hands: Array.from({ length: players }, (_, seat) => deck.slice(seat * hand, (seat + 1) * hand)),
+      stock: deck.slice(dealt).filter((c) => c !== deck[top]),
       pile: [deck[top]],
       colour: deck[top].colour!,
       turn: first,
       drawn: null,
       event: null,
+      dir: 1,
+      out: [],
+      turns: 0,
     };
   },
   turn,
   move(s, seat, move) {
-    if (turn(s) !== seat || typeof move !== 'object' || move === null) return null;
-    const m = move as { play?: unknown; colour?: unknown; draw?: unknown; pass?: unknown };
+    if (typeof move !== 'object' || move === null) return null;
+    const m = move as { play?: unknown; colour?: unknown; draw?: unknown; pass?: unknown; more?: unknown };
+    if (paused(s)) return seat === 0 && typeof m.more === 'boolean' ? { ...s, more: m.more } : null;
+    if (turn(s) !== seat) return null;
     if (m.draw === true) {
       if (s.drawn !== null) return null;
       const next = draw(s, seat, 1);
       const card = next.event!.n ? next.hands[seat].at(-1)! : null;
-      return card && fits(next, seat, card) ? { ...next, drawn: card.id } : { ...next, turn: other(seat) };
+      return card && fits(next, seat, card) ? { ...next, drawn: card.id } : pass(next, seat);
     }
-    if (m.pass === true) return s.drawn === null ? null : { ...s, drawn: null, turn: other(seat) };
+    if (m.pass === true) return s.drawn === null ? null : pass(s, seat);
     const card = s.hands[seat].find((c) => c.id === m.play);
     if (!card || !fits(s, seat, card)) return null;
     const colour = card.colour ?? colours(s).find((c) => c === m.colour);
@@ -113,15 +149,35 @@ export const uno: Game<UnoState> = {
   },
   view: (s, seat): UnoView => ({
     hand: s.hands[seat].map((c) => ({ ...c, ok: turn(s) === seat && fits(s, seat, c) })),
-    others: s.hands[other(seat)].length,
+    scores: s.hands.map((hand) => hand.length),
+    out: s.out ?? [],
+    dir: s.dir ?? 1,
     top: s.pile.at(-1)!,
     colour: s.colour,
     colours: colours(s),
     turn: turn(s),
+    paused: paused(s),
     drawn: s.drawn !== null && s.turn === seat,
     event: s.event,
   }),
   result,
+  timer(s, away) {
+    if (s.hands.length === 2 || result(s) !== null) return null;
+    if (paused(s)) return { key: 'paused', ms: TURN_MS, next: () => ({ ...s, more: false }) };
+    const { turn: seat } = s, gone = away?.has(seat) ?? false;
+    const late = (): UnoState => {
+      // Who drew a card already just keeps it.
+      const next = s.drawn === null ? draw(s, seat, 1) : s;
+      return pass({ ...next, event: { seat, kind: 'late', n: s.drawn === null ? next.event!.n : 0 } }, seat);
+    };
+    return { key: `${s.turns} ${gone}`, ms: gone ? AWAY_MS : TURN_MS, next: gone ? () => pass({ ...s, event: { seat, kind: 'skip', n: 0 } }, seat) : late };
+  },
+  leave(s, seat) {
+    const hands = [...s.hands];
+    hands[seat] = [];
+    const next = { ...s, hands, stock: [...s.stock, ...s.hands[seat]], more: seat === 0 ? (s.more ?? false) : s.more };
+    return s.turn === seat && result(next) === null ? pass(next, seat) : next;
+  },
   bot(s) {
     const ok = s.hands[1].filter((c) => fits(s, 1, c));
     if (ok.length === 0) return { draw: true };

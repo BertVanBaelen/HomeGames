@@ -1,6 +1,6 @@
 # HomeGames
 
-Een website met spelletjes: OXO, Uno, 4 op een rij, Zeeslag, Vlaggen raden en Landen raden. Je speelt alleen, of met twee op twee toestellen.
+Een website met spelletjes: OXO, Uno, 4 op een rij, Zeeslag, Vlaggen raden en Landen raden. Je speelt alleen of met twee. Uno, Vlaggen raden en Landen raden kun je ook met een hele groep spelen, elk op een eigen toestel.
 
 ## Wat je nodig hebt
 
@@ -38,11 +38,26 @@ Tik in de lobby op een spel en dan op **Instellingen**. Je kiest er twee dingen:
 | Vlaggen raden | **Bliksem:** 5 seconden per vlag. **Zwart-wit:** de kleuren komen pas bij het antwoord. **Kies de vlag:** kies uit vier vlaggen. |
 | Landen raden | **Bliksem:** 10 seconden per land. **Vlaggenjacht:** zoek het land bij een vlag. **Hoofdsteden:** zoek het land bij een hoofdstad. |
 
-Speel je samen, dan geldt de versie van wie uitnodigt. De ander ziet ze in de uitnodiging.
+Speel je samen, dan geldt de versie van wie uitnodigt. De anderen zien ze in de uitnodiging.
 
 **Enkel voor jou** gaat over hoe jij speelt, bijvoorbeeld of speelbare Uno-kaarten omhoog springen, of je een tip wilt. Bij een kleine regio is er geen tip over waar het land ligt. Deze keuzes kun je ook tijdens het spel veranderen, met de knop rechts bovenaan. De ander merkt er niets van.
 
 Je keuzes blijven bewaard op dat toestel, voor elke speler apart.
+
+## Met een groep
+
+Uno, Vlaggen raden en Landen raden kun je met zoveel spelers spelen als je wilt. In de lobby staat er **Hele groep** bij. De andere spellen zijn voor twee.
+
+1. Tik op het spel. Iedereen die online is, staat al aangevinkt. Tik op een naam om die speler over te slaan.
+2. Tik op **Vraag … spelers**. Je ziet dan wie meedoet, wie nog nadenkt en wie nu niet wil.
+3. Heeft iedereen geantwoord, dan start het spel vanzelf. Wil je niet wachten, tik dan op **Start met …**. Na een minuut start het in elk geval, met wie ja zei.
+
+Bovenaan staat wie eerste is en welke plaats jij hebt. Tik erop om iedereen te zien.
+
+- **Uno:** bovenaan zie je wie aan de beurt is en wie daarna komt. Zijn er drie uit en hebben er nog minstens twee kaarten, dan kiest wie het spel startte: **Verder spelen**, tot er één overblijft, of **Stoppen**. Kiest die niets, dan stopt het na 30 seconden. Denk je langer dan 30 seconden na, dan pak je een kaart en gaat de beurt voort.
+- **Vlaggen en Landen raden:** iedereen krijgt dezelfde vraag. Zodra iedereen geantwoord heeft, zie je het antwoord en hoeveel spelers wat kozen.
+- **Iemand valt weg:** de rest speelt gewoon verder. Wie binnen een minuut terug is, doet weer mee.
+- **Stoppen:** stopt een speler, dan speelt de rest verder. Stopt wie het spel startte, dan is het voor iedereen gedaan. Die start ook een volgend spel, met **Nog een keer**.
 
 ## Zeeslag
 
@@ -60,28 +75,34 @@ Tussen twee spelers staat er hoogstens één afspraak tegelijk. Met **Annuleren*
 
 ## Meldingen
 
-Tik in de lobby op **Meldingen aanzetten** en sta ze toe. Dat doe je op elk toestel apart.
+Tik in de lobby rechtsboven op het belletje (**Meldingen aanzetten**) en sta ze toe. Dat doe je op elk toestel apart. Staan ze aan, dan verdwijnt het belletje.
 
 - **Android, en de pc met Chrome of Edge:** op de melding van een uitnodiging staan de knoppen **Accepteren** en **Afwijzen**.
-- **iPhone en iPad:** zet eerst de app op je beginscherm (**Download de app**), open ze en zet daar de meldingen aan. Op de melding staan geen knoppen: tik erop en antwoord in de app.
+- **iPhone en iPad:** zet eerst de app op je beginscherm (de pijl rechtsboven, **Download de app**), open ze en zet daar de meldingen aan. Op de melding staan geen knoppen: tik erop en antwoord in de app.
 
 Je krijgt een melding als iemand je uitnodigt, als er op jouw uitnodiging geantwoord is, als er tegen het uur nog geen antwoord is, als de ander afzegt en 5 minuten voor het uur. Die herinnering komt niet als er bij het accepteren al geen 5 minuten meer over waren.
 
-Staat er bij een naam **meldingen uit**, dan kun je die speler toch uitnodigen. Die ziet de vraag pas bij het openen van de site. **Uitloggen** zet de meldingen op dat toestel uit.
+Staat er bij een naam **meldingen uit**, dan kun je die speler toch uitnodigen. Die ziet de vraag pas bij het openen van de site. **Uitloggen** zet de meldingen op dat toestel uit. Wil je ingelogd blijven, weiger ze dan in de instellingen van je browser of toestel.
 
 ## Spelen met gasten
 
 Vrienden die niet op de lijst staan, kunnen even meespelen met een spelcode.
 
-1. Tik in de lobby op **Delen met gasten** en stuur de link en de code door.
-2. Je vrienden openen de site, kiezen **Ik heb een spelcode** en vullen de code en hun naam in.
-3. Kies een spel en daarna **Samen met … (gast)**. Elk spel is voor twee; met meer gasten speel je om de beurt.
+1. Tik in de lobby op **Delen met gasten**.
+2. Je vrienden scannen de QR-code met hun camera en vullen hun naam in. Zijn ze niet bij jou, tik dan op **Deel link en code** en stuur de link door.
+3. Kies een spel en wie er meespeelt.
 
-De code werkt voor hoogstens 10 gasten tegelijk, tot je op **Stoppen met delen** tikt of uitlogt. Ze stopt ook als er een uur geen spel met een gast was en niemand bijkwam. Dan zijn ook je gasten weg. Een gast speelt enkel met jou en ziet alleen jouw naam.
+Lukt de QR-code of de link niet, dan openen je vrienden de site, kiezen ze **Ik heb een spelcode** en vullen ze de code en hun naam in.
+
+**Heb je zelf een account?** Dan werkt de code van een andere speler ook voor jou. Scan de QR-code, of tik in de lobby op **Ik heb een spelcode**. Je blijft ingelogd, houdt je eigen naam en wacht tot die speler een spel kiest. Met **Stoppen** ga je terug naar je eigen lobby.
+
+Wie binnenkomt terwijl je een groep aan het verzamelen bent, doet meteen mee. Loopt het spel al, dan is het wachten op het volgende.
+
+Er is geen maximum aan gasten. De code werkt tot je op **Stoppen met delen** tikt of uitlogt. Ze stopt ook als er een uur geen spel met een gast was en niemand bijkwam. Dan zijn ook je gasten weg. Een gast speelt enkel met jou en je andere gasten, en met de spelers die jij in de groep vraagt. Een gast ziet jouw naam, en de namen van wie in dezelfde groep meespeelt.
 
 ## De app, ook zonder internet
 
-Tik in de lobby op **Download de app**.
+Tik in de lobby rechtsboven op de pijl (**Download de app**).
 
 - **Android, Windows en Mac met Chrome of Edge:** bevestig, en de app staat op je toestel.
 - **iPhone en iPad:** volg de stappen op het scherm, in Safari. Open de app daarna één keer met internet en log in, want ze staat los van Safari.
@@ -98,7 +119,7 @@ Een spel dat je alleen speelt, blijft op dat toestel staan tot je het afmaakt of
 - **Een adres weghalen** wist bij de volgende start ook de naam, de passkeys, de afspraken en de aangemelde toestellen van die speler. Alleen spelen in de app kan nog tot dat toestel weer verbinding heeft. Zet je het adres terug, dan begint die speler opnieuw.
 - **Een andere domeinnaam** betekent dat iedereen een nieuwe passkey moet maken, met een nieuwe code. Een passkey hoort bij één domein.
 - **De e-mailadressen** gaan naar Resend om de code te versturen. Andere spelers zien alleen je naam.
-- **De add-on stopt even** tijdens een back-up van Home Assistant. Lopende spelletjes met twee gaan dan verloren, en gasten hebben een nieuwe code nodig. Afspraken voor later blijven staan.
+- **De add-on stopt even** tijdens een back-up van Home Assistant. Lopende spelletjes met anderen gaan dan verloren, en gasten hebben een nieuwe code nodig. Afspraken voor later blijven staan.
 
 ## Als het niet lukt
 
@@ -108,5 +129,5 @@ Een spel dat je alleen speelt, blijft op dat toestel staan tot je het afmaakt of
 | "Een passkey maken kan nog niet" | De Resend-sleutel of de afzender is nog leeg. |
 | Een foutmelding over https | Open de site via je domeinnaam, niet via het ip-adres. |
 | "Download de app" installeert niet meteen | Volg de uitleg in het venster, of open de site in Chrome of Edge. |
-| Geen meldingen | Staan ze in de lobby aan, en laat je browser of toestel ze toe? Op een iPhone werkt het alleen in de app op het beginscherm. Kijk anders in het logboek van de add-on. |
+| Geen meldingen | Zie je in de lobby nog een belletje, tik er dan op. Zie je er geen, kijk dan of je browser of toestel ze toelaat. Op een iPhone werkt het alleen in de app op het beginscherm. Kijk anders in het logboek van de add-on. |
 | De add-on start niet | Kijk in het logboek. |

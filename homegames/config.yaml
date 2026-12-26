@@ -1,8 +1,8 @@
 # The release workflow uses this version as the image tag.
 name: HomeGames
-version: "0.7.0"
+version: "0.8.0"
 slug: homegames
-description: Playful website with games for one or two players, with passkey sign-in.
+description: Playful website with games to play alone, with two or with a group, with passkey sign-in.
 url: https://github.com/BertVanBaelen/HomeGames
 arch:
   - amd64

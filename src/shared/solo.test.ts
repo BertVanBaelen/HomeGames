@@ -91,7 +91,7 @@ test('only against the clock there is a time limit alone', () => {
 });
 
 test.each(Object.keys(GAMES) as GameId[])('%s saved by version 0.4.0, which knew no versions, goes on as a classic game', (game) => {
-  const { type: _, state, ...old } = start(game, 'Europa'), { type: _t, order: _o, ...before } = state;
+  const { type: _, state, ...old } = start(game, 'Europa'), { type: _t, order: _o, dir: _d, out: _u, turns: _n, ...before } = state;
   for (const q of before.questions ?? []) for (const key of ['area', 'flags']) delete q[key];
   const solo = readSolo(JSON.stringify({ ...old, state: before }))!;
   expect(soloRoom(solo).type).toBe('klassiek');
@@ -100,8 +100,8 @@ test.each(Object.keys(GAMES) as GameId[])('%s saved by version 0.4.0, which knew
 });
 
 test('the cards of the computer stay out of sight', () => {
-  const solo = start('uno'), { hand, others } = soloRoom(solo).view as UnoView;
-  expect([hand.length, others, DECK.length]).toEqual([7, 7, 108]);
+  const solo = start('uno'), { hand, scores } = soloRoom(solo).view as UnoView;
+  expect([hand.length, scores, DECK.length]).toEqual([7, [7, 7], 108]);
   expect(JSON.stringify(soloRoom(solo).view)).not.toContain('hands');
 });
 

@@ -40,7 +40,7 @@ test('the question is a name; where it lies is only told afterwards', () => {
   const one = landen.move(s, 0, wrong(s))!;
   expect(view(one, 1)).toMatchObject({ theirs: null, answer: null, names: {}, answered: [true, false] });
   const { pick } = wrong(s), both = view(landen.move(one, 1, right(s))!, 1);
-  expect(both).toMatchObject({ phase: 'reveal', mine: answer, theirs: pick, answer, log: [[false], [true]] });
+  expect(both).toMatchObject({ phase: 'reveal', mine: answer, theirs: pick, answer, log: [true], scores: [0, 1] });
   expect(both.names).toEqual({ [answer]: countryName(answer), [pick]: countryName(pick) });
 });
 
