@@ -73,9 +73,19 @@ export function Uno({ room, view, me, send, settings }: BoardProps<UnoView> & { 
   const until = group ? upcoming(view).indexOf(room.seat) : 0;
   const others = view.scores[otherSeat(room.seat)];
   const cards = settings.sort ? sorted(view.hand) : view.hand, long = rowOf(cards.length);
-  const rows = Array.from({ length: Math.ceil(cards.length / long) }, (_, r) => cards.slice(r * long, (r + 1) * long));
-  /** The height of everything except the pile. The pile gets what is left, and after that the last cards stick out further at the bottom. */
-  const rest = `${(group ? 31 : 29.5) + (rows.length - 1) * 2.8 + (room.result ? 5 : 0)}rem`;
+  const rows = Array.from({ length: Math.ceil(cards.length / long) }, (_, r) => cards.slice(r * long, (r + 1) * long)), below = rows.length - 1;
+  /** The least height of everything except the pile. The pile and the hand share what is left; without enough, the last cards stick out at the bottom. */
+  const rest = `${(group ? 31 : 29.5) + below * 2.8 + (room.result ? 5 : 0)}rem`;
+  /** The space for "Jouw beurt". In a group the status of someone else's turn takes a line more, so then the cards stay where they are. */
+  const above = room.result ? 1 : mine || !group ? 3 : 1.5, gaps = Math.max(1, Math.min(long, cards.length) - 1);
+  /** The cards fill their part of the screen (cqh, cqw), but every card keeps enough width to read and tap it. */
+  const sizes = {
+    '--above': `${above}rem`,
+    minHeight: `calc(${above + 8 + below * 2.8}rem - clamp(2.25rem, 6.75rem + ${rest} - 100dvh, 5.5rem))`,
+    '--card': `clamp(8rem, min((100cqh - 1.4rem) / ${1 + below * 0.55}, (100cqw - ${gaps * 2.7}rem) / 0.66), 12rem)`,
+    '--row': `clamp(2.8rem, (100cqh - 1.4rem - var(--card)) / ${Math.max(1, below)}, var(--card) * 0.75)`,
+    '--sign': `clamp(2.25rem, min(var(--card) * 0.28, (100cqw - var(--card) * 0.66) / ${gaps} - 0.6rem), 3.25rem)`,
+  } as CSSProperties;
 
   // At the end of a game with a group, or when it waits, nobody has the turn, and the board would look for a name.
   const board = () => (
@@ -100,7 +110,7 @@ export function Uno({ room, view, me, send, settings }: BoardProps<UnoView> & { 
       </div>
       </>
       )}
-      <div className="relative flex items-center justify-center gap-7 rounded-[2.4rem] bg-[#f0b411] py-7 short:py-3 short:pb-5" style={{ '--pile': `clamp(4.5rem, 100dvh - ${rest}, 9.5rem)` } as CSSProperties}>
+      <div className="relative flex items-center justify-center gap-7 rounded-[2.4rem] bg-[#f0b411] py-7 short:py-3 short:pb-5" style={{ '--pile': `clamp(4.5rem, 2.25rem + (100dvh - ${rest}) / 2, 9.5rem)` } as CSSProperties}>
         <motion.button type="button" whileTap={{ scale: 0.93 }} aria-disabled={!mine || view.drawn} onClick={() => send({ t: 'move', move: { draw: true } })} className="font-display h-(--pile) w-[calc(var(--pile)*0.7)] cursor-pointer rounded-[1.4rem] border-[7px] border-white bg-neutral text-[calc(var(--pile)*0.2)] font-semibold text-white shadow-[0_5px_0_#fff,0_11px_0_rgb(27_31_59/0.3)]">
           Pak
         </motion.button>
@@ -133,30 +143,30 @@ export function Uno({ room, view, me, send, settings }: BoardProps<UnoView> & { 
           </>
         ) : room.opponent ? `${opponentName(room)} is aan zet` : 'De computer denkt na'}
       </Status>
-      {/* On a short screen the cards stick out at the bottom, where they only have colour. */}
-      <div ref={holder} tabIndex={-1} role="group" aria-label="Kaarten in je hand" className={`relative -mx-5 mt-auto -mb-5 flex flex-col rounded-t-[2.1rem] px-5 pt-17 pb-7 outline-none transition-colors short:-mx-3 short:-mb-3 short:px-3 short:pb-0 ${mine ? 'bg-white short:pt-12' : 'short:pt-4'}`} style={{ '--cut': `clamp(2.25rem, 6.75rem + ${rest} - 100dvh, 4.75rem)` } as CSSProperties}>
+      {/* Without basis-0 Chrome takes 0 for the height of the container. */}
+      <div ref={holder} tabIndex={-1} role="group" aria-label="Kaarten in je hand" className={`relative -mx-5 mt-3 -mb-5 flex grow basis-0 flex-col rounded-t-[2.1rem] px-5 pt-17 pb-[max(0.75rem,env(safe-area-inset-bottom))] outline-none transition-colors [container-type:size] short:-mx-3 short:-mb-3 short:px-3 short:pt-(--above) ${mine ? 'bg-white' : ''}`} style={sizes}>
         {mine && <motion.p initial={{ scale: 0.6 }} animate={{ scale: 1 }} transition={pop} className="font-display absolute inset-x-0 -top-6 z-10 mx-auto w-fit rounded-full bg-[#d92f38] px-9 py-2 text-2xl font-bold text-white short:-top-5 short:py-1">Jouw beurt</motion.p>}
         {view.hand.length === 1 && !room.result && <span className="absolute top-10 right-5 z-10"><UnoBadge /></span>}
         {rows.map((row, r) => (
-          <ul key={r} className="flex justify-center pr-12 [ul+&]:-mt-[5.2rem] short:last:-mb-(--cut)" aria-label={r ? undefined : 'Jouw kaarten'}>
+          <ul key={r} className="flex justify-center first-of-type:mt-auto last:mb-auto [ul+&]:mt-[calc(var(--row)-var(--card))]" aria-label={r ? undefined : 'Jouw kaarten'}>
               {row.map((card, i) => {
                 const off = i - (row.length - 1) / 2;
                 return (
-                  <li key={card.id} className="max-w-16 min-w-0 flex-1">
+                  <li key={card.id} className="max-w-[calc(var(--card)*0.56)] min-w-0 flex-1 last:max-w-none last:flex-none">
                     <motion.button
                       type="button"
                       layoutId={`${room.round} ${card.id}`}
                       initial={{ y: -220, scale: 0.5 }}
-                      animate={{ y: Math.abs(off) * 4 - (jumps(card) ? 30 : 0), rotate: off * 3.5, scale: 1 }}
+                      animate={{ y: Math.abs(off) * 4 - (jumps(card) ? (below ? 18 : 30) : 0), rotate: off * 3.5, scale: 1 }}
                       transition={{ type: 'spring', stiffness: 380, damping: 26 }}
                       whileTap={{ scale: 0.94 }}
                       aria-disabled={!card.ok}
                       aria-label={describe(card) + (jumps(card) ? ', speelbaar' : '')}
                       onClick={() => play(card)}
-                      className={`relative block h-32 w-22 cursor-pointer rounded-[1.1rem] border-[6px] ${mine ? 'border-base-200' : 'border-white'} shadow-[-3px_3px_0_rgb(27_31_59/0.28)]`}
+                      className={`relative block h-(--card) w-[calc(var(--card)*0.66)] cursor-pointer rounded-[1.1rem] border-[6px] ${mine ? 'border-base-200' : 'border-white'} shadow-[-3px_3px_0_rgb(27_31_59/0.28)]`}
                       style={{ background: face(card) }}
                     >
-                      <span className="font-display absolute top-1 left-1 flex h-9 min-w-9 items-center justify-center rounded-full bg-white px-1 text-2xl font-bold text-base-content"><Symbol value={card.value} colours={view.colours} /></span>
+                      <span className="font-display absolute top-1 left-1 flex h-(--sign) min-w-(--sign) items-center justify-center rounded-full bg-white px-1 text-[calc(var(--sign)*0.67)] font-bold text-base-content"><Symbol value={card.value} colours={view.colours} /></span>
                     </motion.button>
                   </li>
                 );

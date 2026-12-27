@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.2
+
+- Uno: je kaarten zijn groter en staan meer in het midden. Ze gebruiken de ruimte die vroeger leeg bleef.
+
 ## 0.8.1
 
 - Op een iPhone hoef je niet meer te scrollen, in Safari en in de app. In de lobby zie je alle zes de spelletjes tegelijk, en in Uno al je kaarten.

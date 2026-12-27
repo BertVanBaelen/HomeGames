@@ -335,7 +335,8 @@ describe.concurrent('at the same time', () => {
         const card = button(p.page, /, speelbaar$/).first();
         if (await card.count()) {
           const label = await card.getAttribute('aria-label');
-          await card.click({ position: { x: 14, y: 14 } });
+          // On the number, the part that no other card covers.
+          await card.locator('span').first().click();
           if (label!.startsWith('kies')) {
             const colour = p.page.getByRole('button', { name: 'groen', exact: true });
             await colour.waitFor();

@@ -147,6 +147,20 @@ describe.concurrent('at the same time', () => {
     await page.waitForTimeout(700);
     await shot(page, 'version-many-cards');
     await fits(page, 'Uno with many cards');
+    // On a taller phone the hand starts right below the turn, with larger cards that are all in view.
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: 390, height: 797 });
+    await resume('uno', 'klassiek', { hands: [pile.slice(0, 7), pile.slice(7, 14)], stock: pile.slice(14), pile: [top], colour: 'rood', turn: 0, drawn: null, event: null });
+    await expect.poll(() => hand.count()).toBe(7);
+    await page.waitForTimeout(700);
+    const [above, height, under] = await page.getByRole('group', { name: 'Kaarten in je hand' }).evaluate((h) => {
+      const all = [...h.querySelectorAll<HTMLElement>('li button')];
+      return [h.getBoundingClientRect().top - h.previousElementSibling!.getBoundingClientRect().bottom, all[0].offsetHeight, innerHeight - Math.max(...all.map((c) => c.getBoundingClientRect().bottom))];
+    });
+    expect(above).toBeLessThan(40);
+    expect(height).toBeGreaterThan(150);
+    expect(under).toBeGreaterThan(0);
+    await page.setViewportSize(size);
     // The right country is never behind the zoom buttons.
     await resume('landen', 'klassiek', { solo: true, questions: [{ answer: 'lc' }], at: 0, phase: 'reveal', picks: ['ly', null], log: [[false], [false]] });
     await page.getByText('Jij koos Libië').waitFor();
