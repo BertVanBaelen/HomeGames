@@ -23,6 +23,7 @@ const types: Record<string, Rules> = {
   door: { name: 'Doorschieten', about: 'Raak? Dan mag je nog eens.', ...large, again: true },
   salvo: { name: 'Salvo', about: 'Per beurt heb je zoveel schoten als je nog schepen hebt.', ...large, salvo: true },
   sonar: { name: 'Sonar', about: 'Bij een misser zie je hoeveel vakken eromheen een schip hebben.', ...large, sonar: true },
+  realistisch: { name: 'Realistisch', about: 'Klassiek, maar op een echte zee met echte oorlogsschepen. Het laden duurt iets langer.', ...large },
 };
 
 export interface SeaState {

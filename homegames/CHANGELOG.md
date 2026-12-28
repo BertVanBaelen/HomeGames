@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.0
+
+- Zeeslag: elk schot is nu spannend. De zee kantelt, een raket valt, en je ziet groot of het raak, mis of gezonken is. Schiet de ander, dan komt jouw zee groot in beeld.
+- Nieuwe versie van Zeeslag: Realistisch, op een echte zee met een vliegdekschip, een slagschip, torpedobootjagers en een onderzeeër. Elke raket vertrekt uit een lanceertube op een schip, en de camera volgt hem tot de inslag. Enkel deze versie laadt iets langer.
+
 ## 0.8.2
 
 - Uno: je kaarten zijn groter en staan meer in het midden. Ze gebruiken de ruimte die vroeger leeg bleef.

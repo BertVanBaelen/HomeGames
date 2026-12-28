@@ -34,7 +34,7 @@ Tik in de lobby op een spel en dan op **Instellingen**. Je kiest er twee dingen:
 | OXO | **Groot bord:** 5 op 5, vier op een rij wint. **Omgekeerd:** wie drie op een rij maakt, verliest. **Verdwijnen:** bij je vierde teken verdwijnt je oudste. |
 | Uno | **Gek:** vier keer zoveel +2 en +4. **Drie kleuren:** zonder geel. **Snel:** beginnen met 4 kaarten. **Rustig:** enkel cijfers en "kies een kleur". |
 | 4 op een rij | **Vijf op een rij:** op een groter bord. **Omgekeerd:** wie vier op een rij maakt, verliest. |
-| Zeeslag | **Klein:** 7 op 7 met drie schepen. **Doorschieten:** na een treffer mag je nog eens. **Salvo:** per beurt zoveel schoten als je nog schepen hebt. **Sonar:** een misser toont hoeveel vakken eromheen een schip hebben. |
+| Zeeslag | **Klein:** 7 op 7 met drie schepen. **Doorschieten:** na een treffer mag je nog eens. **Salvo:** per beurt zoveel schoten als je nog schepen hebt. **Sonar:** een misser toont hoeveel vakken eromheen een schip hebben. **Realistisch:** Klassiek op een echte zee met echte oorlogsschepen, die iets langer laadt. |
 | Vlaggen raden | **Bliksem:** 5 seconden per vlag. **Zwart-wit:** de kleuren komen pas bij het antwoord. **Kies de vlag:** kies uit vier vlaggen. |
 | Landen raden | **Bliksem:** 10 seconden per land. **Vlaggenjacht:** zoek het land bij een vlag. **Hoofdsteden:** zoek het land bij een hoofdstad. |
 
@@ -64,6 +64,8 @@ Bovenaan staat wie eerste is en welke plaats jij hebt. Tik erop om iedereen te z
 Je vloot ligt al willekeurig klaar. Sleep een schip om het te verplaatsen, tik erop om het te draaien, of tik op **Door elkaar**. Met **Vaar uit** ligt je vloot vast. Zijn jullie allebei klaar, dan begint het spel.
 
 De grote zee is die van de ander: tik een vak aan om te schieten. De kleine zee is die van jou. Boven de grote zee staat welke schepen je nog moet vinden. Een gezonken schip wordt zichtbaar. Wie de hele vloot van de ander laat zinken, wint. Schepen mogen elkaar raken.
+
+Schiet de ander, dan komt jouw zee even groot in beeld, met een rode rand. Duurt een schot je te lang, tik dan op de zee. Heb je op je toestel ingesteld dat je minder beweging wilt, dan zie je enkel wat het schot deed. Kan je toestel de echte zee niet tonen, dan speel je op de gewone zee.
 
 ## Uitnodigen voor later
 

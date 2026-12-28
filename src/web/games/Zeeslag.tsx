@@ -1,14 +1,21 @@
-import { AnimatePresence, motion } from 'motion/react';
-import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { createContext, lazy, Suspense, useContext, useEffect, useMemo, useRef, useState, type ComponentType, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { chances, moveShip, scatter } from '../../shared/games/zeeslag.ts';
 import type { Sea, SeaView, Seat } from '../../shared/protocol.ts';
 import { opponentName, pop, Scores, Status, type BoardProps } from '../ui.tsx';
+import { Leaning } from './Blow.tsx';
+import { isSunk, useReplay, type Strike } from './replay.ts';
+import type { World } from './Sea3d.tsx';
 
 type Props = BoardProps<SeaView> & { me: string };
+// The real sea is large, so it only comes along in its own version. Without it you play on the flat sea.
+const load = (): Promise<{ default: ComponentType<World>; pictures?: () => Record<string, string> }> => import('./Sea3d.tsx').catch(() => ({ default: ({ flat }) => flat }));
+const Sea3d = lazy(load);
+/** What the real ships look like from above, by length, with an x behind those that sank. */
+const Pictures = createContext<Record<string, string>>({});
 const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const placeName = (cell: number, size: number) => 'ABCDEFGHIJ'[cell % size] + (Math.floor(cell / size) + 1);
 const isDown = (ship: number[], size: number) => ship[1] - ship[0] === size;
-const isSunk = (ship: number[], sea: Sea) => ship.every((c) => sea.shots.some((s) => s.at === c));
 /** Where a ship or a single cell lies on a sea. */
 function box(cells: number[], size: number) {
   const [first] = cells, down = isDown(cells, size), part = (n: number) => `${(n * 100) / size}%`;
@@ -16,12 +23,14 @@ function box(cells: number[], size: number) {
 }
 
 function Ship({ length, down = false, sunk = false }: { length: number; down?: boolean; sunk?: boolean }) {
-  const w = length * 40;
+  const w = length * 40, picture = useContext(Pictures)[length + (sunk ? 'x' : '')];
   return (
     <svg aria-hidden="true" viewBox={down ? `0 0 40 ${w}` : `0 0 ${w} 40`} className="block h-full w-full">
       <g transform={down ? 'rotate(90) translate(0 -40)' : undefined}>
+        {picture ? <image href={picture} width={w} height="40" /> : <>
         <path d={`M12 5 H${w - 24} Q${w - 6} 8 ${w - 3} 20 Q${w - 6} 32 ${w - 24} 35 H12 Q4 35 4 27 V13 Q4 5 12 5Z`} fill={sunk ? '#3b4266' : '#f4f6fb'} stroke="#1b1f3b" strokeWidth="3" />
         {Array.from({ length }, (_, i) => <circle key={i} cx={i * 40 + 20} cy="20" r="6" fill={sunk ? '#1b1f3b' : '#8fb3ff'} />)}
+        </>}
       </g>
     </svg>
   );
@@ -56,14 +65,20 @@ function Waters({ sea, size, ships = sea.ships, small = false, children }: { sea
   );
 }
 
-export function Zeeslag({ me, ...props }: Props) {
-  const { room, view } = props, waiting = view.turn === null && !room.result;
+export function Zeeslag({ me, ...live }: Props) {
+  const calm = useReducedMotion() ?? false, { type } = live.room, real = type === 'realistisch', [pictures, setPictures] = useState({});
+  const [fly, stay] = calm ? [0, 900] : real ? [3500, 1900] : type === 'salvo' ? [800, 650] : [1200, 1100];
+  // From here on everything looks at the game as far as the shots have landed.
+  const { seen: room, strike, landed, skip } = useReplay(live.room, fly, stay);
+  const view = room.view as SeaView, props = { ...live, room, view }, waiting = view.turn === null && !room.result;
+  // Getting ready takes a while, so by then the real sea is there. A device that cannot draw it keeps the simple ships.
+  useEffect(() => void (real && load().then((sea) => sea.pictures && setPictures(sea.pictures())).catch(() => {})), []);
   const check = (seat: Seat) => waiting && view.ready[seat] && <span aria-hidden="true" className="text-2xl font-extrabold text-success">✓</span>;
   return (
-    <>
+    <Pictures value={pictures}>
       <Scores room={room} me={me} turn={view.turn} marks={[check(0), check(1)]} />
-      {waiting ? <Harbour key={room.round} {...props} /> : <Battle {...props} />}
-    </>
+      {waiting ? <Harbour key={room.round} {...props} /> : <Battle {...props} {...{ strike, landed, skip, calm, real }} fly={fly / 1000} />}
+    </Pictures>
   );
 }
 
@@ -128,14 +143,27 @@ function Harbour({ room, view, send }: Omit<Props, 'me'>) {
   );
 }
 
-function Battle({ room, view, send, settings }: Omit<Props, 'me'>) {
-  const { size, mine, theirs, left, last } = view, turn = view.turn === room.seat;
-  const [aim, setAim] = useState<number | null>(null), [focus, setFocus] = useState(0);
-  const shots = new Map(theirs.shots.map((s) => [s.at, s])), odds = settings.tips && !room.result ? chances(theirs, size) : null;
+interface Shooting {
+  strike: Strike | null;
+  landed: boolean;
+  skip: () => void;
+  /** In seconds. */
+  fly: number;
+  calm: boolean;
+  real: boolean;
+}
+function Battle({ room, view, send, settings, strike, landed, skip, fly, calm, real }: Omit<Props, 'me'> & Shooting) {
+  const { size, mine, theirs, left, last } = view, flying = strike !== null && !landed, turn = view.turn === room.seat && !flying;
+  /** The other one shoots, so your own sea is on the large screen. */
+  const under = strike !== null && strike.by !== room.seat;
+  const [aim, setAim] = useState<number | null>(null), [focus, setFocus] = useState(0), [keys, setKeys] = useState(false);
+  const shots = new Map(theirs.shots.map((s) => [s.at, s])), tips = settings.tips && !room.result;
+  const odds = useMemo(() => (tips ? chances(theirs, size) : null), [tips, view]);
   function shoot(cell: number) {
     if (!turn || shots.has(cell)) return;
     if (settings.confirm && aim !== cell) return setAim(cell);
     setAim(null);
+    skip();
     send({ t: 'move', move: cell });
   }
   function steer(e: KeyboardEvent) {
@@ -154,29 +182,64 @@ function Battle({ room, view, send, settings }: Omit<Props, 'me'>) {
   const outcome = shot && (!shot.hit ? 'mis' : target.ships.some((ship) => ship.includes(shot.at) && isSunk(ship, target)) ? 'gezonken!' : 'raak!');
   const lost = mine.ships.length - mine.afloat.length;
 
+  const cells = (
+    <div role="group" aria-label={`De zee van ${room.opponent?.name ?? 'de computer'}`} className="absolute inset-0 grid" style={{ gridTemplateColumns: `repeat(${size}, 1fr)` }} onKeyDown={steer} onBlur={() => setKeys(false)}>
+      {Array.from({ length: size * size }, (_, cell) => (
+        <button key={cell} type="button" tabIndex={cell === focus ? 0 : -1} onFocus={(e) => { setFocus(cell); setKeys(e.target.matches(':focus-visible')); }} aria-disabled={!turn || shots.has(cell)} aria-label={`${placeName(cell, size)}, ${what(cell)}`} onClick={() => shoot(cell)} className={`cursor-pointer transition-colors focus-visible:-outline-offset-4 ${aim === cell && turn ? 'rounded-lg inset-ring-4 inset-ring-primary' : odds?.[cell] === 0 && !shots.has(cell) ? 'bg-black/45' : 'hover:bg-white/20'}`} />
+      ))}
+    </div>
+  );
+  const leaning = (own: boolean) => {
+    const here = under === own ? strike : null;
+    return {
+      strike: here, landed, fly, calm, away: !own,
+      cell: here && box([here.at], size),
+      ship: here?.sunk ? { place: box(here.sunk, size), down: isDown(here.sunk, size), picture: <Ship length={here.sunk.length} down={isDown(here.sunk, size)} /> } : null,
+    };
+  };
+  const flat = (
+    <>
+      <div className={`transition-opacity ${under ? 'opacity-0' : ''}`}><Leaning {...leaning(false)}><Waters sea={theirs} size={size}>{cells}</Waters></Leaning></div>
+      {under && <div aria-hidden="true" className="absolute inset-0"><Leaning {...leaning(true)}><Waters sea={mine} size={size} /></Leaning></div>}
+    </>
+  );
+
   return (
     <>
       <div className="mx-auto flex w-full max-w-[min(30rem,49dvh,100dvh-19.4rem)] flex-col gap-2">
         <div role="img" aria-label={`Nog te vinden: ${theirs.afloat.length ? `schepen van ${theirs.afloat.join(', ')} vakken` : 'niets meer'}`} className="flex h-4 justify-center gap-2">
           {theirs.afloat.map((length, i) => <span key={i} style={{ width: `${length}rem` }}><Ship length={length} /></span>)}
         </div>
-        <Waters sea={theirs} size={size}>
-          <div role="group" aria-label={`De zee van ${room.opponent?.name ?? 'de computer'}`} className="absolute inset-0 grid" style={{ gridTemplateColumns: `repeat(${size}, 1fr)` }} onKeyDown={steer}>
-            {Array.from({ length: size * size }, (_, cell) => (
-              <button key={cell} type="button" tabIndex={cell === focus ? 0 : -1} onFocus={() => setFocus(cell)} aria-disabled={!turn || shots.has(cell)} aria-label={`${placeName(cell, size)}, ${what(cell)}`} onClick={() => shoot(cell)} className={`cursor-pointer transition-colors focus-visible:-outline-offset-4 ${aim === cell && turn ? 'rounded-lg inset-ring-4 inset-ring-primary' : odds?.[cell] === 0 && !shots.has(cell) ? 'bg-black/45' : 'hover:bg-white/20'}`} />
-            ))}
-          </div>
-        </Waters>
+        <div className="relative z-10 aspect-square">
+          {real ? (
+            <Suspense fallback={<div className="flex h-full items-center justify-center"><span className="loading loading-dots loading-xl" role="status" aria-label="Laden" /></div>}>
+              <Sea3d {...{ view, strike, landed, under, fly, calm, odds, cells, flat }} aim={turn ? (aim ?? (keys ? focus : null)) : null} onCell={shoot} />
+            </Suspense>
+          ) : flat}
+          {under && <span aria-hidden="true" className="pointer-events-none absolute -inset-1 rounded-3xl border-4 border-coral"><span className="absolute top-2 left-2 rounded-full bg-coral px-3 font-extrabold text-neutral">Jouw zee</span></span>}
+          {strike && (flying || under) && <div className="absolute inset-0" onClick={skip} />}
+          <AnimatePresence>{strike && landed && <Shout key={`${strike.by} ${strike.at}`} strike={strike} under={under} low={strike.at < (size * size) / 2} />}</AnimatePresence>
+        </div>
       </div>
       <div className="mx-auto flex w-full max-w-[min(30rem,49dvh,100dvh-19.4rem)] items-center gap-4">
         <div role="img" aria-label={`Jouw zee: ${lost} van je ${mine.ships.length} schepen gezonken`} className="w-2/5 shrink-0"><Waters sea={mine} size={size} small /></div>
         <div className="min-w-0 flex-1">
           <Status room={room} send={send}>
-            {!turn ? `${opponentName(room)} schiet` : aim !== null ? 'Tik nog eens' : left > 1 ? `Nog ${left} schoten` : 'Jouw schot'}
-            {outcome && <span className="font-sans text-lg font-extrabold">{last === room.seat ? 'Jij' : (room.opponent?.name ?? 'Computer')}: {outcome}<span className="sr-only">, {placeName(shot!.at, size)}</span></span>}
+            {flying && !under ? 'Daar gaat hij!' : !turn ? `${opponentName(room)} schiet` : aim !== null ? 'Tik nog eens' : left > 1 ? `Nog ${left} schoten` : 'Jouw schot'}
+            {outcome && !flying && <span className="font-sans text-lg font-extrabold">{last === room.seat ? 'Jij' : (room.opponent?.name ?? 'Computer')}: {outcome}<span className="sr-only">, {placeName(shot!.at, size)}</span></span>}
           </Status>
         </div>
       </div>
     </>
+  );
+}
+
+/** What the shot did, in large letters and away from where it landed. The status says it too. */
+function Shout({ strike: { hit, sunk }, under, low }: { strike: Strike; under: boolean; low: boolean }) {
+  const text = under ? (sunk ? 'Je schip zinkt!' : hit ? 'Je bent geraakt!' : 'Oef, mis!') : sunk ? 'Gezonken!' : hit ? 'Raak!' : 'Mis';
+  return (
+    <motion.div aria-hidden="true" className={`font-display pointer-events-none absolute inset-x-0 text-center leading-none font-bold [-webkit-text-stroke:10px_#1b1f3b] [paint-order:stroke] ${low ? 'bottom-[8%]' : 'top-[12%]'} ${under ? 'text-[2.6rem]' : 'text-6xl'} ${!hit ? 'text-white' : under ? 'text-coral' : 'text-primary'}`} initial={{ scale: hit ? 3 : 0.3, opacity: 0, rotate: hit ? -5 : 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ opacity: 0 }} transition={pop}>
+      {text}
+    </motion.div>
   );
 }

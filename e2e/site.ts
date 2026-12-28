@@ -41,7 +41,7 @@ export async function site({ push }: { push?: Push } = {}) {
   const listen = (page: Page) => {
     page.setDefaultTimeout(20_000);
     page.on('pageerror', (e) => problems.push(e.message));
-    page.on('console', (m) => m.type() === 'error' && !/Failed to load resource|WebSocket (connection|is closed)/.test(m.text()) && problems.push(m.text()));
+    page.on('console', (m) => m.type() === 'error' && !/Failed to load resource|WebGLRenderer|WebSocket (connection|is closed)/.test(m.text()) && problems.push(m.text()));
   };
   /** Someone who was never here before and opens a link. */
   const stranger = async (link: string) => {

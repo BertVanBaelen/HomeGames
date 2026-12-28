@@ -24,6 +24,8 @@ describe.concurrent('at the same time', () => {
   test.each(Object.keys(GAMES) as GameId[])('every version of %s starts and fits on a phone', async (game) => {
     const { visit } = await site(), { page } = await visit('noor');
     await fits(page, 'the lobby');
+    // The shots of Zeeslag take their time, and have a test of their own.
+    if (game === 'zeeslag') await page.emulateMedia({ reducedMotion: 'reduce' });
     // What is only for you is in view right away, without scrolling.
     await button(page, GAMES[game]).click();
     await button(page, 'Instellingen').click();
@@ -51,7 +53,9 @@ describe.concurrent('at the same time', () => {
         await button(page, 'Vaar uit').click();
         for (const cell of ['A1', 'D4', 'G7']) {
           await page.getByText(/^(Jouw schot|Nog \d schoten)/).waitFor();
-          await button(page, new RegExp(`^${cell},`)).click();
+          // On the real sea the buttons are only for the keyboard and screen readers.
+          if (id === 'realistisch') await button(page, new RegExp(`^${cell},`)).press('Enter');
+          else await button(page, new RegExp(`^${cell},`)).click();
           await button(page, new RegExp(`^${cell}, (mis|raak)`)).waitFor();
         }
       }
@@ -67,7 +71,8 @@ describe.concurrent('at the same time', () => {
       await button(page, 'Klaar').click();
       await button(page, '← Lobby').click();
     }
-  }, 60_000);
+    // The real sea of Zeeslag is slow on a computer without a graphics card, like the one that tests every push.
+  }, 120_000);
 
   test('every player has settings of their own, which stay', async ({ expect }) => {
     const { visit } = await site(), { page } = await visit('noor');
