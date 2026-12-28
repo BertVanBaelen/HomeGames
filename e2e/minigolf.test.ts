@@ -51,13 +51,13 @@ async function flat(page: Page) {
     return Math.max(...colours.values()) / all.length;
   }, png.toString('base64'));
 }
-/** A race against the computer on these holes, which goes on when the page opens. */
-async function race(page: Page, holes: string[], change?: (state: GolfState) => Partial<GolfState>) {
-  const solo = startSolo({ game: 'minigolf', region: null, type: 'klassiek' }), state: GolfState = { ...solo.state, holes, balls: solo.state.balls.map((b: object) => ({ ...b, at: lie(HOLES[holes[0]], ...HOLES[holes[0]].start) })) };
+/** A race on these holes, which goes on when the page opens. The computer has left: it can end a hole after 12 seconds, and a slow device needs longer for a test. */
+async function race(page: Page, holes: string[]) {
+  const solo = startSolo({ game: 'minigolf', region: null, type: 'klassiek' }), state: GolfState = { ...solo.state, holes, balls: solo.state.balls.map((b: object, seat: number) => ({ ...b, at: lie(HOLES[holes[0]], ...HOLES[holes[0]].start), gone: seat === 1 })) };
   await page.evaluate(([solo, settings]) => {
     localStorage.setItem('solo', solo);
     localStorage.setItem('settings:noor', settings);
-  }, [JSON.stringify({ ...solo, state: { ...state, ...change?.(state) } }), JSON.stringify({ minigolf: { calm: true } })]);
+  }, [JSON.stringify({ ...solo, state }), JSON.stringify({ minigolf: { calm: true } })]);
   await page.reload();
 }
 
@@ -119,8 +119,7 @@ test('a tap is no shot, and pulling back to the start neither', async () => {
 
 test('the keyboard hits, and the ball stays there after a reload and while nobody looks', async () => {
   const [{ page }] = await players('noor');
-  // Without the computer, which could end the hole first.
-  await race(page, ['heuvel', 'molen', 'brug'], (s) => ({ balls: s.balls.map((b, i) => (i ? { ...b, gone: true } : b)) }));
+  await race(page, ['heuvel', 'molen', 'brug']);
   await free(page);
   // The focus is on the button of the settings now, which does not stop the arrows.
   await button(page, 'Instellingen').click();

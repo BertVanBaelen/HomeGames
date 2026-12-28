@@ -14,7 +14,7 @@
     "build": "vite build",
     "typecheck": "tsc",
     "test": "vitest run src",
-    "e2e": "vitest run e2e --exclude e2e/minigolf.test.ts --exclude e2e/zeeslag.test.ts && vitest run e2e/minigolf.test.ts e2e/zeeslag.test.ts"
+    "e2e": "vitest run e2e --exclude e2e/minigolf.test.ts --exclude e2e/zeeslag.test.ts --maxConcurrency=2 && vitest run e2e/minigolf.test.ts e2e/zeeslag.test.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.6",
