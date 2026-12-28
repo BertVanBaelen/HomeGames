@@ -30,6 +30,8 @@ export interface Game<S> {
   timer?(s: S, away?: ReadonlySet<Seat>): { key: string; ms: number; next: () => S } | null;
   /** The game without this player, for good, who can no longer win. Only for the games in WITH_GROUP. */
   leave?(s: S, seat: Seat): S;
+  /** The clock starts again after everything stood still. */
+  resume?(s: S): S;
   /** The country behind a flag that is on screen now. */
   flag?(s: S, flag: string): string | null;
 }

@@ -48,6 +48,8 @@ interface Room {
   again: boolean[];
   clock: { key: string; due: number; ms: number; timeout: NodeJS.Timeout } | null;
   away: Map<string, NodeJS.Timeout>;
+  /** Its clock stands still because of who is away. */
+  still: boolean;
   /** Who left a group. The seat stays empty until the next game. */
   gone: Set<string>;
   /** There while a group heard something just now, with whether there is more to tell. */
@@ -55,6 +57,9 @@ interface Room {
 }
 const isGroup = (room: Room) => room.seats.length > 2;
 const present = (room: Room) => room.seats.filter((id) => !room.gone.has(id));
+const absent = (room: Room) => new Set(room.seats.flatMap((id, seat) => (room.away.has(id) || room.gone.has(id) ? [seat] : [])));
+/** With two a game waits for who is away, and a group only when nobody is there. */
+const waits = (room: Room) => { const { size } = absent(room); return size > 0 && (!isGroup(room) || size === room.seats.length); };
 
 /** Who is here, who invites whom and which games are running. Knows nothing about sockets. */
 export class Lobby {
@@ -219,7 +224,8 @@ export class Lobby {
         this.#settle(invite);
         break;
       case 'move':
-        if (room) this.#update(room, this.#rules(room).move(room.state, room.seats.indexOf(id), m.move), id);
+        // A game that starts again after a stop would forget what happened during it.
+        if (room && !(room.still && this.#rules(room).resume)) this.#update(room, this.#rules(room).move(room.state, room.seats.indexOf(id), m.move), id);
         break;
       case 'again':
         if (room) this.#again(room, id);
@@ -443,6 +449,7 @@ export class Lobby {
       again: seats.map(() => false),
       clock: null,
       away: new Map(),
+      still: false,
       gone: new Set(),
       bundle: null,
     };
@@ -513,15 +520,14 @@ export class Lobby {
     this.#tell(room, id);
   }
 
-  /** What the game does next by itself. With two it waits for who is away, and a group only when nobody is there. */
-  #next(room: Room) {
-    const absent = new Set(room.seats.flatMap((id, seat) => (room.away.has(id) || room.gone.has(id) ? [seat] : [])));
-    if (absent.size && (!isGroup(room) || absent.size === room.seats.length)) return null;
-    return this.#rules(room).timer?.(room.state, absent) ?? null;
-  }
+  /** What the game does next by itself. */
+  #next = (room: Room) => (waits(room) ? null : (this.#rules(room).timer?.(room.state, absent(room)) ?? null));
 
   /** Sets the clock for what comes next, or leaves it running when that has not changed. */
   #wind(room: Room) {
+    const was = room.still;
+    room.still = waits(room);
+    if (was && !room.still) room.state = this.#rules(room).resume?.(room.state) ?? room.state;
     const next = this.#next(room);
     if (next && next.key === room.clock?.key) return;
     clearTimeout(room.clock?.timeout);

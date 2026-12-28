@@ -13,8 +13,8 @@ const servers: App[] = [];
 type App = Awaited<ReturnType<typeof buildApp>>;
 let browser: Browser;
 
-// These belong to whichever file with tests uses this one.
-beforeAll(async () => void (browser = await chromium.launch({ channel: 'chrome' })));
+// These belong to whichever file with tests uses this one. Minigolf is also drawn without a graphics card.
+beforeAll(async () => void (browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })));
 afterAll(async () => {
   await browser?.close();
   await Promise.all(servers.map((app) => app.close()));
@@ -41,7 +41,7 @@ export async function site({ push }: { push?: Push } = {}) {
   const listen = (page: Page) => {
     page.setDefaultTimeout(20_000);
     page.on('pageerror', (e) => problems.push(e.message));
-    page.on('console', (m) => m.type() === 'error' && !/Failed to load resource|WebGLRenderer|WebSocket (connection|is closed)/.test(m.text()) && problems.push(m.text()));
+    page.on('console', (m) => m.type() === 'error' && !/Failed to load resource|Error creating WebGL context|WebSocket (connection|is closed)/.test(m.text()) && problems.push(m.text()));
   };
   /** Someone who was never here before and opens a link. */
   const stranger = async (link: string) => {

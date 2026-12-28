@@ -66,7 +66,7 @@ async function signUp(name: string, viewport = PHONE, reducedMotion?: 'reduce') 
 async function together(game: string, a: Player, b: Player, region?: string) {
   await button(a.page, game).click();
   if (region) await a.page.getByLabel('Welke landen?').selectOption(region);
-  if (['Uno', 'Vlaggen raden', 'Landen raden'].includes(game)) {
+  if (['Uno', 'Minigolf', 'Vlaggen raden', 'Landen raden'].includes(game)) {
     // Others are here as well, for their own test.
     await button(a.page, 'Niemand').click();
     await a.page.getByRole('group', { name: 'Wie speelt mee?' }).getByRole('button', { name: b.name }).click();

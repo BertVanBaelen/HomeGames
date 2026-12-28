@@ -1,6 +1,6 @@
 # HomeGames
 
-Een website met spelletjes: OXO, Uno, 4 op een rij, Zeeslag, Vlaggen raden en Landen raden. Je speelt alleen of met twee. Uno, Vlaggen raden en Landen raden kun je ook met een hele groep spelen, elk op een eigen toestel.
+Een website met spelletjes: OXO, Uno, 4 op een rij, Zeeslag, Minigolf, Vlaggen raden en Landen raden. Je speelt alleen of met twee. Uno, Minigolf, Vlaggen raden en Landen raden kun je ook met een hele groep spelen, elk op een eigen toestel.
 
 ## Wat je nodig hebt
 
@@ -35,6 +35,7 @@ Tik in de lobby op een spel en dan op **Instellingen**. Je kiest er twee dingen:
 | Uno | **Gek:** vier keer zoveel +2 en +4. **Drie kleuren:** zonder geel. **Snel:** beginnen met 4 kaarten. **Rustig:** enkel cijfers en "kies een kleur". |
 | 4 op een rij | **Vijf op een rij:** op een groter bord. **Omgekeerd:** wie vier op een rij maakt, verliest. |
 | Zeeslag | **Klein:** 7 op 7 met drie schepen. **Doorschieten:** na een treffer mag je nog eens. **Salvo:** per beurt zoveel schoten als je nog schepen hebt. **Sonar:** een misser toont hoeveel vakken eromheen een schip hebben. **Realistisch:** Klassiek op een echte zee met echte oorlogsschepen, die iets langer laadt. |
+| Minigolf | **Lang:** vijf holes in plaats van drie. **IJs:** de bal glijdt veel verder door. **Maan:** de bal springt hoger en verder. |
 | Vlaggen raden | **Bliksem:** 5 seconden per vlag. **Zwart-wit:** de kleuren komen pas bij het antwoord. **Kies de vlag:** kies uit vier vlaggen. |
 | Landen raden | **Bliksem:** 10 seconden per land. **Vlaggenjacht:** zoek het land bij een vlag. **Hoofdsteden:** zoek het land bij een hoofdstad. |
 
@@ -42,11 +43,13 @@ Speel je samen, dan geldt de versie van wie uitnodigt. De anderen zien ze in de 
 
 **Enkel voor jou** gaat over hoe jij speelt, bijvoorbeeld of speelbare Uno-kaarten omhoog springen, of je een tip wilt. Bij een kleine regio is er geen tip over waar het land ligt. Deze keuzes kun je ook tijdens het spel veranderen, met de knop rechts bovenaan. De ander merkt er niets van.
 
+Bij Minigolf kies je of je een richtlijn ziet, die toont waar je bal eerst naartoe rolt. Die staat aan. Je kunt ook een rustige camera kiezen, die van bovenaf kijkt. Vraagt je toestel om minder beweging, dan kijkt de camera altijd zo.
+
 Je keuzes blijven bewaard op dat toestel, voor elke speler apart.
 
 ## Met een groep
 
-Uno, Vlaggen raden en Landen raden kun je met zoveel spelers spelen als je wilt. In de lobby staat er **Hele groep** bij. De andere spellen zijn voor twee.
+Uno, Minigolf, Vlaggen raden en Landen raden kun je met zoveel spelers spelen als je wilt. In de lobby staat er **Hele groep** bij. De andere spellen zijn voor twee.
 
 1. Tik op het spel. Iedereen die online is, staat al aangevinkt. Tik op een naam om die speler over te slaan.
 2. Tik op **Vraag … spelers**. Je ziet dan wie meedoet, wie nog nadenkt en wie nu niet wil.
@@ -56,6 +59,7 @@ Bovenaan staat wie eerste is en welke plaats jij hebt. Tik erop om iedereen te z
 
 - **Uno:** bovenaan zie je wie aan de beurt is en wie daarna komt. Zijn er drie uit en hebben er nog minstens twee kaarten, dan kiest wie het spel startte: **Verder spelen**, tot er één overblijft, of **Stoppen**. Kiest die niets, dan stopt het na 30 seconden. Denk je langer dan 30 seconden na, dan pak je een kaart en gaat de beurt voort.
 - **Vlaggen en Landen raden:** iedereen krijgt dezelfde vraag. Zodra iedereen geantwoord heeft, zie je het antwoord en hoeveel spelers wat kozen.
+- **Minigolf:** iedereen speelt tegelijk op dezelfde hole. Hoe dat gaat, lees je bij [Minigolf](#minigolf).
 - **Iemand valt weg:** de rest speelt gewoon verder. Wie binnen een minuut terug is, doet weer mee.
 - **Stoppen:** stopt een speler, dan speelt de rest verder. Stopt wie het spel startte, dan is het voor iedereen gedaan. Die start ook een volgend spel, met **Nog een keer**.
 
@@ -66,6 +70,18 @@ Je vloot ligt al willekeurig klaar. Sleep een schip om het te verplaatsen, tik e
 De grote zee is die van de ander: tik een vak aan om te schieten. De kleine zee is die van jou. Boven de grote zee staat welke schepen je nog moet vinden. Een gezonken schip wordt zichtbaar. Wie de hele vloot van de ander laat zinken, wint. Schepen mogen elkaar raken.
 
 Schiet de ander, dan komt jouw zee even groot in beeld, met een rode rand. Duurt een schot je te lang, tik dan op de zee. Heb je op je toestel ingesteld dat je minder beweging wilt, dan zie je enkel wat het schot deed. Kan je toestel de echte zee niet tonen, dan speel je op de gewone zee.
+
+## Minigolf
+
+Een race in 3D: iedereen speelt tegelijk op dezelfde hole, elk op een eigen toestel. Sleep op het veld naar achter en laat los: de bal gaat de andere kant op, en harder naarmate je verder sleept. Sleep je terug naar het begin, dan sla je niet. Met het toetsenbord: links en rechts om te richten, omhoog en omlaag voor de kracht, spatie om te slaan.
+
+Je slaat pas opnieuw als je bal stilligt. Hoe vaak je slaat, maakt niet uit. Komt je bal in het water of van de baan, dan ligt hij na 2 seconden terug waar je sloeg. Ballen botsen niet.
+
+Je krijgt een punt voor elke speler die je achter je laat. Zodra de eerste binnen is, heeft de rest nog 20 seconden. Wie dan niet binnen is, krijgt niets. De hole stopt ook zodra er nog maar één speler onderweg is, dus met twee zodra iemand binnen is.
+
+Een race heeft drie holes, bij **Lang** vijf. Ze stopt eerder als niemand de eerste nog kan inhalen. De meeste punten wint. Bij gelijke punten wint wie op de laatste hole eerder binnen was. Was geen van hen daar binnen, dan winnen ze samen.
+
+Speel je met twee en is de ander even weg, dan staat het spel stil, hoogstens een minuut. Komt de ander op tijd terug, dan gaat de hole verder na een nieuwe 3-2-1, en anders stopt het spel. Een bal die nog rolde en in het gat valt, telt gewoon.
 
 ## Uitnodigen voor later
 
@@ -116,6 +132,7 @@ Een spel dat je alleen speelt, blijft op dat toestel staan tot je het afmaakt of
 ## Goed om te weten
 
 - **Elke speler op de lijst** kan gasten binnenlaten. Van een gast wordt niets bewaard.
+- **Spelen in 3D:** Minigolf en de versie Realistisch van Zeeslag vragen meer batterij dan de rest. Op een trager toestel wordt hun beeld vanzelf eenvoudiger.
 - **Een nieuwe versie** komt vanzelf op elk toestel zodra het verbinding heeft. De pagina laadt dan één keer opnieuw.
 - **Meldingen** gaan versleuteld via de dienst van de browser, van Google, Apple, Mozilla of Microsoft. De add-on moet die over https kunnen bereiken.
 - **Een adres weghalen** wist bij de volgende start ook de naam, de passkeys, de afspraken en de aangemelde toestellen van die speler. Alleen spelen in de app kan nog tot dat toestel weer verbinding heeft. Zet je het adres terug, dan begint die speler opnieuw.
@@ -132,4 +149,5 @@ Een spel dat je alleen speelt, blijft op dat toestel staan tot je het afmaakt of
 | Een foutmelding over https | Open de site via je domeinnaam, niet via het ip-adres. |
 | "Download de app" installeert niet meteen | Volg de uitleg in het venster, of open de site in Chrome of Edge. |
 | Geen meldingen | Zie je in de lobby nog een belletje, tik er dan op. Zie je er geen, kijk dan of je browser of toestel ze toelaat. Op een iPhone werkt het alleen in de app op het beginscherm. Kijk anders in het logboek van de add-on. |
+| "3D lukt niet op dit toestel." bij Minigolf | Tik op **Opnieuw proberen**. Helpt dat niet, sluit dan andere tabbladen of apps, of gebruik een recente browser. |
 | De add-on start niet | Kijk in het logboek. |

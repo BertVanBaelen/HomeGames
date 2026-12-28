@@ -2,9 +2,9 @@ import { expect, test } from 'vitest';
 import { countryName } from './countries.ts';
 import { games } from './games/index.ts';
 import { DECK } from './games/uno.ts';
-import { GAMES, type FlagsView, type GameId, type GridView, type MapView, type SeaView, type UnoView } from './protocol.ts';
+import { GAMES, type FlagsView, type GameId, type GolfView, type GridView, type MapView, type SeaView, type UnoView } from './protocol.ts';
 import { REGIONS, WORLD } from './regions.ts';
-import { nextSolo, playSolo, readSolo, soloRoom, startSolo, type Solo } from './solo.ts';
+import { nextSolo, playSolo, readSolo, resumeSolo, soloRoom, startSolo, type Solo } from './solo.ts';
 
 const start = (game: GameId, region: string | null = WORLD, type = 'klassiek') => startSolo({ game, region, type });
 const board = (solo: Solo) => (soloRoom(solo).view as GridView).board;
@@ -108,4 +108,24 @@ test('the cards of the computer stay out of sight', () => {
 test('something saved that is no game is forgotten', () => {
   const solo = start('oxo');
   for (const text of [null, '', '{', 'null', '1', '[]', '{}', JSON.stringify({ ...solo, game: 'toString' }), JSON.stringify({ ...solo, state: null }), JSON.stringify({ ...start('vlaggen'), state: {} })]) expect(readSolo(text)).toBeNull();
+});
+
+test('after a stop a race counts down again, and every other game is still the same', () => {
+  const race = (solo: Solo) => soloRoom(solo).view as GolfView;
+  // Loading, counting down, and then the computer hits.
+  let solo = start('minigolf');
+  for (let i = 0; i < 3; i++) solo = nextSolo(solo)!.next();
+  expect(race(solo)).toMatchObject({ phase: 'play', number: 1 });
+  expect(race(solo).balls[1].shot).not.toBeNull();
+  // The computer sometimes hits it in at once.
+  const stopped = (done: boolean) => { const { state } = structuredClone(solo); state.balls[1].shot.in = done; return resumeSolo(readSolo(JSON.stringify({ ...solo, state }))!); };
+  expect(race(stopped(true))).toMatchObject({ phase: 'score', number: 1, scores: [0, 1] });
+  const on = stopped(false);
+  expect(race(on)).toMatchObject({ phase: 'count', number: 1, hole: race(solo).hole, scores: [0, 0] });
+  expect(race(on).balls[1].shot).toBeNull();
+  expect([on.id, on.round, nextSolo(on)!.ms > 2900]).toEqual([solo.id, 1, true]);
+  for (const game of (Object.keys(GAMES) as GameId[]).filter((id) => id !== 'minigolf')) {
+    const other = start(game);
+    expect(resumeSolo(other)).toBe(other);
+  }
 });

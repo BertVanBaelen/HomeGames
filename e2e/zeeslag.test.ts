@@ -31,9 +31,9 @@ const shoot = async (page: Page, cell: string) => {
 };
 
 /** Goes on with a game against the computer, whose ships lie in the first five rows from D on. */
-async function resume(page: Page, type: string, shots: [number[], number[]] = [[], []]) {
+async function resume(page: Page, type: string, shots: [number[], number[]] = [[], []], now = {}) {
   const rows = (y: number) => [5, 4, 3, 3, 2].map((n, i) => Array.from({ length: n }, (_, x) => (y + i) * 10 + x + 3));
-  const state = { type, ships: [rows(5), rows(0)], ready: [true, true], shots, turn: 0, left: 1, last: null };
+  const state = { type, ships: [rows(5), rows(0)], ready: [true, true], shots, turn: 0, left: 1, last: null, ...now };
   await page.evaluate((solo) => localStorage.setItem('solo', solo), JSON.stringify({ ...startSolo({ game: 'zeeslag', region: WORLD, type }), state }));
   await page.reload();
 }
@@ -120,6 +120,18 @@ describe.concurrent('at the same time', () => {
     await button(page, 'A1, mis').waitFor();
     expect(await page.locator('canvas').count()).toBe(0);
   }, 60_000);
+
+  test('what the other one did fits next to your small sea, also with a long name', async () => {
+    const { visit } = await site(), { page } = await visit('noor');
+    // The computer thinks for a second. Now it never stops.
+    await page.addInitScript(() => { const wait = setTimeout; Object.assign(window, { setTimeout: (what: () => void, ms: number, ...more: any[]) => (ms === 1000 ? 0 : wait(what, ms, ...more)) }); });
+    await resume(page, 'door', [[], [93, 94]], { turn: 1, last: 1 });
+    await page.getByText(/^De computer schiet.*Computer: gezonken!/).waitFor();
+    await fits(page, 'what the computer did');
+    // The names are cut off, so they do not lie over the sea.
+    expect(await page.locator('[role=status] .truncate').evaluateAll((names) => names.map((name) => { name.textContent = 'Christophe-Alexander'; return name.scrollWidth > name.clientWidth; }))).toEqual([true, true]);
+    await fits(page, 'what someone with a long name did');
+  });
 
   test('getting ready: drag, turn, keyboard and shuffle', async ({ expect }) => {
     const { visit } = await site(), { page } = await visit('noor');

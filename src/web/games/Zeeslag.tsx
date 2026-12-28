@@ -152,6 +152,8 @@ interface Shooting {
   calm: boolean;
   real: boolean;
 }
+/** A long name stays on one line, or the text gets higher than the small sea next to it. */
+const short = (name: string) => <span className="inline-block truncate align-bottom">{name}</span>;
 function Battle({ room, view, send, settings, strike, landed, skip, fly, calm, real }: Omit<Props, 'me'> & Shooting) {
   const { size, mine, theirs, left, last } = view, flying = strike !== null && !landed, turn = view.turn === room.seat && !flying;
   /** The other one shoots, so your own sea is on the large screen. */
@@ -223,10 +225,10 @@ function Battle({ room, view, send, settings, strike, landed, skip, fly, calm, r
       </div>
       <div className="mx-auto flex w-full max-w-[min(30rem,49dvh,100dvh-19.4rem)] items-center gap-4">
         <div role="img" aria-label={`Jouw zee: ${lost} van je ${mine.ships.length} schepen gezonken`} className="w-2/5 shrink-0"><Waters sea={mine} size={size} small /></div>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 **:max-w-full">
           <Status room={room} send={send}>
-            {flying && !under ? 'Daar gaat hij!' : !turn ? `${opponentName(room)} schiet` : aim !== null ? 'Tik nog eens' : left > 1 ? `Nog ${left} schoten` : 'Jouw schot'}
-            {outcome && !flying && <span className="font-sans text-lg font-extrabold">{last === room.seat ? 'Jij' : (room.opponent?.name ?? 'Computer')}: {outcome}<span className="sr-only">, {placeName(shot!.at, size)}</span></span>}
+            <span className="text-xl sm:text-2xl">{flying && !under ? 'Daar gaat hij!' : !turn ? <>{short(opponentName(room))} schiet</> : aim !== null ? 'Tik nog eens' : left > 1 ? `Nog ${left} schoten` : 'Jouw schot'}</span>
+            {outcome && !flying && <span className="font-sans text-lg font-extrabold">{last === room.seat ? 'Jij:' : short(`${room.opponent?.name ?? 'Computer'}:`)} {outcome}<span className="sr-only">, {placeName(shot!.at, size)}</span></span>}
           </Status>
         </div>
       </div>

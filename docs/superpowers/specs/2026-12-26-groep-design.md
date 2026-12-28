@@ -2,6 +2,8 @@
 
 Aanvulling op [het ontwerp van HomeGames](2026-12-23-homegames-design.md) en [gasten met een spelcode](2026-12-23-gasten-design.md). Wat hier niet staat, blijft zoals daar.
 
+Minigolf gebruikt dit systeem ook, zie [het ontwerp van Minigolf](2026-12-27-minigolf-design.md).
+
 ## Bedoeling
 
 Bert heeft bezoek en wil met iedereen tegelijk spelen, niet om de beurt met twee. Het scherm moet ook met veel mensen duidelijk maken wie meedoet, wie aan de beurt is en wie aan het winnen is.

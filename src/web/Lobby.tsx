@@ -15,9 +15,13 @@ const ART: Record<GameId, ReactNode> = {
   uno: <g stroke="#fff" strokeWidth="5"><rect x="22" y="18" width="52" height="78" rx="9" fill="#2457d6" transform="rotate(-20 48 96)" /><rect x="40" y="12" width="52" height="78" rx="9" fill="#0f7a50" /><rect x="58" y="18" width="52" height="78" rx="9" fill="#d92f38" transform="rotate(20 84 96)" /></g>,
   vier: <>{['....r', '.yr.y', 'yrr.r'].flatMap((row, y) => [...row].map((c, x) => <circle key={`${x}${y}`} cx={16 + x * 25} cy={20 + y * 33} r="11" fill={{ r: '#ff6b5e', y: '#ffc831' }[c] ?? '#163a96'} />))}</>,
   zeeslag: <><path d="M56 34 V18 M80 40 V26" stroke="#1b1f3b" strokeWidth="6" strokeLinecap="round" /><path d="M58 8 L82 16 L58 24Z" fill="#ffc831" /><path d="M34 34 H72 V46 H94 V62 H34Z" fill="#fff" /><path d="M8 60 H124 L108 90 H26Z" fill="#ff6b5e" /><g fill="#fff"><circle cx="42" cy="74" r="5" /><circle cx="66" cy="74" r="5" /><circle cx="90" cy="74" r="5" /></g><path d="M4 92 Q17 80 30 92 T56 92 T82 92 T108 92 T134 92 V106 H4Z" fill="#8fb3ff" /></>,
+  minigolf: <><path d="M0 110 C50 66 90 70 130 74 S180 74 200 70 V110Z" fill="#7cd4b4" /><ellipse cx="140" cy="83" rx="17" ry="5" fill="#1b1f3b" /><path d="M140 82 V14" stroke="#fff" strokeWidth="7" strokeLinecap="round" /><path d="M143 13 L180 27 L143 42Z" fill="#ffc831" /><circle cx="82" cy="72" r="12" fill="#fff" /></>,
   vlaggen: <><path d="M16 10 V104" stroke="#fff" strokeWidth="9" strokeLinecap="round" /><path d="M22 14 H52 V74 H22Z" fill="#1b1f3b" /><path d="M52 14 H82 V74 H52Z" fill="#ffc831" /><path d="M82 14 H112 V74 H82Z" fill="#ff6b5e" /></>,
   landen: <><circle cx="52" cy="62" r="42" fill="#8fb3ff" /><path d="M22 34 Q40 26 52 36 T48 58 T26 66 T11 56 Q12 42 22 34Z M58 70 Q76 60 90 74 Q84 94 66 100 Q52 88 58 70Z" fill="#7cd4b4" /><path d="M92 74 Q70 46 72 30 A20 20 0 0 1 112 30 Q114 46 92 74Z" fill="#ff6b5e" stroke="#fff" strokeWidth="5" /><circle cx="92" cy="31" r="8" fill="#fff" /></>,
 };
+
+/** Seven games leave a hole in the grid, so this one takes two places. Its drawing fills the right side. */
+const WIDE: GameId = 'minigolf';
 
 /** How many can play. */
 const People = ({ many }: { many: boolean }) => (
@@ -67,7 +71,7 @@ export function Lobby({ state, online, notice, send, say, onAlone, onLogout }: P
   }, [notice]);
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-5 p-5 pt-7 pb-[max(1.25rem,env(safe-area-inset-bottom))] short:gap-3 short:pt-5">
+    <main className="mx-auto flex min-h-dvh max-w-5xl flex-col gap-5 p-5 pt-7 pb-[max(1.25rem,env(safe-area-inset-bottom))] short:gap-3 short:pt-5 tiny:gap-2 tiny:pt-3">
       <header className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-3 text-xl leading-tight font-extrabold"><Avatar name={me.name} /><span className="min-w-0 wrap-anywhere">Hoi {me.name}</span></div>
         <div className="flex shrink-0 items-center gap-1.5">
@@ -76,7 +80,7 @@ export function Lobby({ state, online, notice, send, say, onAlone, onLogout }: P
           {online && <button type="button" className="btn btn-ghost px-2" onClick={onLogout}>Uitloggen</button>}
         </div>
       </header>
-      <h1 className="text-[2.7rem] leading-tight font-bold tracking-tight short:text-4xl">Wat spelen we?</h1>
+      <h1 className="text-[2.7rem] leading-tight font-bold tracking-tight short:text-4xl tiny:text-3xl">Wat spelen we?</h1>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
         <Share state={state} online={online} send={send} />
         {online && <Enter state={state} />}
@@ -84,7 +88,7 @@ export function Lobby({ state, online, notice, send, say, onAlone, onLogout }: P
       </div>
       <Appointments plans={state.plans} online={online} send={send} />
       {/* The games share the height that is left, so all of them are in view at once. */}
-      <div className="grid max-h-160 grow basis-0 auto-rows-[minmax(6rem,1fr)] grid-cols-2 gap-4 lg:max-h-104 lg:grid-cols-3">
+      <div className="grid max-h-160 grow basis-0 auto-rows-[minmax(6rem,1fr)] grid-cols-2 gap-4 short:auto-rows-[minmax(4.5rem,1fr)] short:gap-3 lg:max-h-104 lg:grid-cols-4">
         {(Object.keys(GAMES) as GameId[]).map((id, i) => (
           <motion.button
             key={id}
@@ -95,10 +99,10 @@ export function Lobby({ state, online, notice, send, say, onAlone, onLogout }: P
             transition={{ ...pop, delay: i * 0.06 }}
             whileHover={{ y: -5, rotate: -1.5 }}
             whileTap={{ scale: 0.95 }}
-            className={`game-${id} font-display flex cursor-pointer flex-col items-start gap-1 rounded-[1.8rem] bg-(--g) p-4 text-left text-2xl leading-tight font-semibold max-sm:text-[1.2rem] text-(--gi) shadow-[0_7px_0_var(--gd)] short:px-3 short:py-2.5`}
+            className={`game-${id} ${id === WIDE ? 'relative col-span-2 justify-end overflow-hidden' : ''} font-display flex cursor-pointer flex-col items-start gap-1 rounded-[1.8rem] bg-(--g) p-4 text-left text-2xl leading-tight font-semibold max-sm:text-[1.2rem] text-(--gi) shadow-[0_7px_0_var(--gd)] short:gap-0.5 short:px-3 short:py-2`}
           >
-            <svg aria-hidden="true" viewBox="0 0 132 110" preserveAspectRatio="xMinYMid" className="h-0 w-full grow">{ART[id]}</svg>
-            <span>
+            <svg aria-hidden="true" {...(id === WIDE ? { viewBox: '0 0 200 110', preserveAspectRatio: 'xMaxYMax', className: 'absolute inset-0 h-full w-full' } : { viewBox: '0 0 132 110', preserveAspectRatio: 'xMinYMid', className: 'h-0 w-full grow' })}>{ART[id]}</svg>
+            <span className="relative">
               {GAMES[id]}
               <span className="flex items-center gap-1.5 font-sans text-sm font-extrabold"><People many={WITH_GROUP.includes(id)} />{WITH_GROUP.includes(id) ? 'Hele groep' : 'Met twee'}</span>
             </span>

@@ -48,6 +48,13 @@ describe.concurrent('at the same time', () => {
     await page.getByText(/^Jouw schot.*Computer: /).waitFor();
     await button(page, '← Lobby').click();
 
+    await button(page, 'Minigolf').click();
+    await button(page, 'Tegen de computer').click();
+    await page.locator('canvas[data-can=true]').waitFor();
+    await page.waitForTimeout(500);
+    await shot(page, 'offline-minigolf-phone');
+    await button(page, '← Lobby').click();
+
     await button(page, 'Vlaggen raden').click();
     await page.getByLabel('Welke landen?').selectOption('Europa');
     await button(page, 'Alleen spelen').click();
@@ -91,7 +98,7 @@ describe.concurrent('at the same time', () => {
     await again.getByRole('button', { name: 'Delen met gasten' }).waitFor();
     await sam.context.close();
     await context.close();
-  });
+  }, 120_000);
 
   test('without a connection you can leave a game for two right away and play alone', async ({ expect }) => {
     const { visit } = await site();

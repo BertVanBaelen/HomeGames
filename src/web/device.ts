@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { games } from '../shared/games/index.ts';
 import type { Choice, Snapshot } from '../shared/protocol.ts';
-import { nextSolo, playSolo, readSolo, soloRoom, startSolo, type Solo } from '../shared/solo.ts';
+import { nextSolo, playSolo, readSolo, resumeSolo, soloRoom, startSolo, type Solo } from '../shared/solo.ts';
 import type { Send } from './server.ts';
 
 /** What this device keeps, so you can play here without a connection. */
@@ -17,18 +18,33 @@ export function dropSolo(): boolean {
   return saved;
 }
 
-/** The game you play alone. It goes on after closing the page, until it is finished. While it `waits` its clock stands still. */
+const useHidden = () =>
+  useSyncExternalStore((changed) => {
+    document.addEventListener('visibilitychange', changed);
+    return () => document.removeEventListener('visibilitychange', changed);
+  }, () => document.hidden);
+
+/** The game you play alone. It goes on after closing the page, until it is finished. While it `waits` its clock stands still, and that of a race also while nobody can see it. */
 export function useSolo(waits: boolean) {
-  const [solo, setSolo] = useState<Solo | null>(() => readSolo(localStorage.getItem(SOLO)));
+  const [solo, setSolo] = useState<Solo | null>(() => {
+    const saved = readSolo(localStorage.getItem(SOLO));
+    return saved && resumeSolo(saved);
+  });
+  const hidden = useHidden(), still = waits || (hidden && solo !== null && !!games[solo.game].resume);
   const room = useMemo(() => solo && soloRoom(solo), [solo]);
   useEffect(() => {
     if (!solo || room!.result) return localStorage.removeItem(SOLO);
     localStorage.setItem(SOLO, JSON.stringify(solo));
     const next = nextSolo(solo);
-    if (!next || waits) return;
-    const wait = setTimeout(() => setSolo(next.next()), next.ms);
+    if (!next || still) return;
+    const wait = setTimeout(() => {
+      const then = next.next();
+      // Starting again after a stop goes first.
+      setSolo((s) => (s === solo ? then : s));
+    }, next.ms);
     return () => clearTimeout(wait);
-  }, [solo, waits]);
+  }, [solo, still]);
+  useEffect(() => (still ? () => setSolo((s) => s && resumeSolo(s)) : undefined), [still]);
   const start = (choice: Choice) => setSolo(startSolo(choice));
   const play: Send = (msg) => setSolo((s) => s && playSolo(s, msg));
   return { room, start, play };

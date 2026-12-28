@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.0
+
+- Nieuw spel: Minigolf, een race in 3D. Sleep naar achter, laat los en probeer als eerste binnen te zijn.
+- Speel met twee of met de hele groep. Tegen de computer kan ook, zelfs zonder internet.
+- Minigolf heeft vier versies: Klassiek, Lang, IJs en Maan.
+- Je kiest zelf of je een richtlijn ziet en of de camera rustig van bovenaf kijkt.
+
 ## 0.9.0
 
 - Zeeslag: elk schot is nu spannend. De zee kantelt, een raket valt, en je ziet groot of het raak, mis of gezonken is. Schiet de ander, dan komt jouw zee groot in beeld.

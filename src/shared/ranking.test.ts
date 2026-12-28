@@ -24,3 +24,8 @@ test('who has a turn when, both ways around and without who has no cards', () =>
   expect(upcoming({ scores: [7, 7, 0, 7, 7], turn: 3, dir: -1 })).toEqual([3, 1, 0, 4]);
   expect(upcoming({ scores: [7, 0], turn: null, dir: 1 })).toEqual([]);
 });
+test('a second look tells equal scores apart, and only those; equal there too is the same place', () => {
+  const none = Number.MAX_SAFE_INTEGER;
+  expect(places('hhhhh', { scores: [3, 5, 5, 3, 3], ties: [2, none, 4, none, none] })).toEqual([[2, 1], [1, 2], [0, 3], [3, 4], [4, 4]]);
+  expect(places('hgh', { scores: [0, 0, 0], ties: [none, 1, none] })).toEqual([[0, 1], [2, 1]]);
+});

@@ -1,13 +1,14 @@
 import type { Change } from './changes.ts';
+import type { Push, Spot } from './games/golf/ball.ts';
 
 /** A place in a game, counted from 0. Whoever starts a game together has the first one. */
 export type Seat = number;
-export type GameId = 'oxo' | 'uno' | 'vier' | 'zeeslag' | 'vlaggen' | 'landen';
-export const GAMES: Record<GameId, string> = { oxo: 'OXO', uno: 'Uno', vier: '4 op een rij', zeeslag: 'Zeeslag', vlaggen: 'Vlaggen raden', landen: 'Landen raden' };
+export type GameId = 'oxo' | 'uno' | 'vier' | 'zeeslag' | 'minigolf' | 'vlaggen' | 'landen';
+export const GAMES: Record<GameId, string> = { oxo: 'OXO', uno: 'Uno', vier: '4 op een rij', zeeslag: 'Zeeslag', minigolf: 'Minigolf', vlaggen: 'Vlaggen raden', landen: 'Landen raden' };
 /** Games where you choose which part of the world the countries come from. */
 export const WITH_REGION: readonly GameId[] = ['vlaggen', 'landen'];
 /** Games for more than two. The others are always for two. */
-export const WITH_GROUP: readonly GameId[] = ['uno', 'vlaggen', 'landen'];
+export const WITH_GROUP: readonly GameId[] = ['uno', 'minigolf', 'vlaggen', 'landen'];
 
 /** What someone picks before a game starts. */
 export interface Choice {
@@ -143,6 +144,31 @@ export interface MapView extends QuizView<string> {
   flag?: string;
   /** What the countries in the answers are called; empty until they are revealed. */
   names: Record<string, string>;
+}
+
+export interface GolfBall {
+  at: Spot; // where it lies, or will lie once the shot is over
+  /** The last shot. `t` is when, in ms since play began. */
+  shot: { from: Spot; push: Push; t: number; ms: number; in: boolean; lost: boolean } | null;
+  place: number | null; // 1 for who was first in this hole
+  gone: boolean;
+}
+export interface GolfView {
+  phase: 'load' | 'count' | 'play' | 'score' | 'done';
+  /** Goes up every time the clock starts again. */
+  run: number;
+  hole: string;
+  number: number;
+  total: number;
+  /** How long this phase already lasts. */
+  ms: number;
+  /** Of the 20 seconds. */
+  left: number | null;
+  balls: GolfBall[];
+  /** Points by seat, 0 for who left. */
+  scores: number[];
+  /** By seat, for equal points: the place in this hole, `Number.MAX_SAFE_INTEGER` without one. */
+  ties: number[];
 }
 
 export type Presence = 'online' | 'playing' | 'offline';

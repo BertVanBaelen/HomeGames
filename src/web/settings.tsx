@@ -8,6 +8,7 @@ interface Switches {
   tips: boolean;
   sort: boolean;
   confirm: boolean;
+  calm: boolean;
 }
 /** What a player chose for a game: the version to start, and what only this player notices. */
 export interface Settings extends Switches {
@@ -22,6 +23,7 @@ const OPTIONS: Record<GameId, Options> = {
   uno: { tips: { name: 'Speelbare kaarten springen omhoog', on: true }, sort: { name: 'Kaarten sorteren op kleur', on: false } },
   vier: { tips: DECIDE },
   zeeslag: { tips: { name: 'Vakken waar geen schip meer past, worden donker', on: false }, confirm: { name: 'Twee keer tikken om te schieten', on: false } },
+  minigolf: { tips: { name: 'Richtlijn: waar je bal eerst naartoe rolt', on: true }, calm: { name: 'Rustige camera van bovenaf', on: false } },
   vlaggen: { tips: AREA, confirm: { name: 'Twee keer tikken om te antwoorden', on: false } },
   landen: { tips: AREA, confirm: { name: 'Eerst bevestigen met “Dit is het”', on: true } },
 };
@@ -32,9 +34,9 @@ export function useSettings(who: string) {
   const [saved, setSaved] = useState<Partial<Record<GameId, Partial<Settings>>>>(() => JSON.parse(localStorage.getItem(key) ?? '{}'));
   return {
     of(game: GameId): Settings {
-      const { tips, sort, confirm } = OPTIONS[game], mine = saved[game];
+      const { tips, sort, confirm, calm } = OPTIONS[game], mine = saved[game];
       const type = mine?.type && Object.hasOwn(games[game].types, mine.type) ? mine.type : CLASSIC;
-      return { tips: tips?.on ?? false, sort: sort?.on ?? false, confirm: confirm?.on ?? false, ...mine, type };
+      return { tips: tips?.on ?? false, sort: sort?.on ?? false, confirm: confirm?.on ?? false, calm: calm?.on ?? false, ...mine, type };
     },
     change(game: GameId, change: Partial<Settings>) {
       const next = { ...saved, [game]: { ...saved[game], ...change } };

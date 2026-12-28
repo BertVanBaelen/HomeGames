@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type ComponentType } from 'react';
 import { special } from '../shared/games/index.ts';
 import { GAMES, type GameId, type Room, type Snapshot } from '../shared/protocol.ts';
 import { Flags } from './games/Flags.tsx';
@@ -10,13 +10,18 @@ import type { Send } from './server.ts';
 import { Sliders, SettingsModal, useSettings } from './settings.tsx';
 import { Avatar, Bar, Lost, Modal, NotLoaded, type BoardProps } from './ui.tsx';
 
-// The world map is large, so it only comes along when someone plays with it.
+// The world map and everything in 3D are large, so they only come along when someone plays with them.
 const Map = lazy<ComponentType<any>>(() => import('./games/Map.tsx').catch(() => ({ default: () => <NotLoaded text="De kaart kon niet laden." /> })));
+const Minigolf = lazy<ComponentType<any>>(() => import('./games/Minigolf.tsx').catch(() => ({ default: () => <NotLoaded text="Minigolf kon niet laden." /> })));
+const WIDE: readonly GameId[] = ['minigolf', 'landen'];
 
-const BOARDS: Record<GameId, ComponentType<BoardProps<any> & { me: string }>> = { oxo: Oxo, uno: Uno, vier: Vier, zeeslag: Zeeslag, vlaggen: Flags, landen: Map };
+/** `arrived` is what `performance.now()` said when the view came in. */
+const BOARDS: Record<GameId, ComponentType<BoardProps<any> & { me: string; arrived: number; lost: boolean }>> = { oxo: Oxo, uno: Uno, vier: Vier, zeeslag: Zeeslag, minigolf: Minigolf, vlaggen: Flags, landen: Map };
 
 export function GameRoom({ room, me, guest = false, back = 'Lobby', lost = false, send }: { room: Room; me: Snapshot['me']; guest?: boolean; back?: string; lost?: boolean; send: Send }) {
   const Board = BOARDS[room.game], { game } = room;
+  // Here, because the board may still have to load.
+  const arrived = useMemo(() => performance.now(), [room.view]);
   // A guest has another id with every visit.
   const settings = useSettings(guest ? 'guest' : me.id), [adjusting, setAdjusting] = useState(false);
   /** Whoever started a group ends it for everyone, so that takes a second tap. */
@@ -26,7 +31,7 @@ export function GameRoom({ room, me, guest = false, back = 'Lobby', lost = false
   return (
     <>
     <main className={`game-${room.game} ${room.game === 'uno' ? '' : 'on-dark'} min-h-dvh ${room.game === 'uno' ? 'overflow-clip' : 'overflow-x-clip'} bg-(--g) text-(--gi)`}>
-      <div className={`mx-auto flex min-h-dvh ${room.game === 'landen' ? 'max-w-5xl' : 'max-w-[30rem]'} flex-col gap-5 p-5 short:gap-3 short:p-3 tiny:gap-1.5`}>
+      <div className={`mx-auto flex min-h-dvh ${WIDE.includes(room.game) ? 'max-w-5xl' : 'max-w-[30rem]'} flex-col gap-5 p-5 short:gap-3 short:p-3 tiny:gap-1.5`}>
         <header className="flex items-center justify-between">
           <button type="button" className="btn btn-ghost -ml-3 text-lg text-(--gi)! hover:bg-black/10" onClick={() => (ends ? setLeaving(true) : send({ t: 'leave' }))}>← {back}</button>
           <div className="flex items-center gap-1 text-right">
@@ -39,7 +44,7 @@ export function GameRoom({ room, me, guest = false, back = 'Lobby', lost = false
         </header>
         {lost ? <Lost /> : room.opponent?.away && <Bar>{room.opponent.name} is even weg. Het spel wacht een minuut.</Bar>}
         <Suspense fallback={<span className="loading loading-dots loading-xl m-auto" role="status" aria-label="Laden" />}>
-          <Board room={room} view={room.view} me={me.name} send={send} settings={settings.of(game)} />
+          <Board room={room} view={room.view} arrived={arrived} lost={lost} me={me.name} send={send} settings={settings.of(game)} />
         </Suspense>
       </div>
       {room.opponent && room.round === 1 && room.type !== 'snel' && <Versus me={me.name} other={room.opponent.name} />}

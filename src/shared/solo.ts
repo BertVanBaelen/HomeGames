@@ -64,6 +64,12 @@ export function soloRoom(solo: Solo): Room {
   };
 }
 
+/** The game after everything stood still, for example because the page was closed. Only a game with a clock of its own notices. */
+export function resumeSolo(solo: Solo): Solo {
+  const { resume } = games[solo.game];
+  return resume ? { ...solo, state: resume(solo.state) } : solo;
+}
+
 /** A saved game, or null when it is not one we can continue. */
 export function readSolo(text: string | null): Solo | null {
   try {

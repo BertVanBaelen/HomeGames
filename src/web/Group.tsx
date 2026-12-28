@@ -1,17 +1,17 @@
 import { motion } from 'motion/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { special } from '../shared/games/index.ts';
-import { GAMES, type Invite, type QuizView, type Room, type Seat, type UnoView } from '../shared/protocol.ts';
+import { GAMES, type GolfView, type Invite, type QuizView, type Room, type Seat, type UnoView } from '../shared/protocol.ts';
 import { ranking, upcoming } from '../shared/ranking.ts';
 import type { Send } from './server.ts';
 import { Avatar, celebrate, Crown, GameButton, Lost, Modal, nameOf, pop, TimeBar } from './ui.tsx';
 
-/** What the games for a group have in common. Only Uno has turns, and players who are out. */
-type Scored = { scores: number[] } & Partial<Pick<UnoView, 'out' | 'turn' | 'dir' | 'paused'>>;
+/** What the games for a group have in common. Only Uno has turns, and players who are out, and only minigolf tells equal points apart. */
+type Scored = { scores: number[] } & Partial<Pick<UnoView, 'out' | 'turn' | 'dir' | 'paused'> & Pick<GolfView, 'ties'>>;
 type Of<V = Scored> = { room: Room; view: V };
 
 const players = (n: number) => (n === 1 ? '1 speler' : `${n} spelers`);
-const has = ({ scores, out }: Scored, seat: Seat) => (!out ? `${scores[seat]} juist` : out.includes(seat) ? 'is uit' : scores[seat] === 1 ? '1 kaart' : `${scores[seat]} kaarten`);
+const has = ({ game }: Room, { scores, out }: Scored, seat: Seat) => (game === 'minigolf' ? (scores[seat] === 1 ? '1 punt' : `${scores[seat]} punten`) : !out ? `${scores[seat]} juist` : out.includes(seat) ? 'is uit' : scores[seat] === 1 ? '1 kaart' : `${scores[seat]} kaarten`);
 
 /** Who leads and where you are. A tap opens the whole ranking. */
 export function Standing({ room, view, onOpen }: Of & { onOpen: () => void }) {
@@ -25,7 +25,7 @@ export function Standing({ room, view, onOpen }: Of & { onOpen: () => void }) {
         <>
           <Crown />
           {first.length === 1 && <Avatar name={room.group![first[0].seat].name} size={32} />}
-          <span className="min-w-0 flex-1 truncate"><strong className="font-extrabold">{first.length === 1 ? nameOf(room, first[0].seat) : `${players(first.length)} met`}</strong> {has(view, first[0].seat)}</span>
+          <span className="min-w-0 flex-1 truncate"><strong className="font-extrabold">{first.length === 1 ? nameOf(room, first[0].seat) : `${players(first.length)} met`}</strong> {has(room, view, first[0].seat)}</span>
         </>
       )}
       <span className="shrink-0">Jij <strong className="font-display text-xl">{mine.place}e</strong> van {rank.length}</span>
@@ -60,7 +60,7 @@ export function Everyone({ room, view, tab, onTab }: Of & { tab: Tab | null; onT
                 {place > 0 && <span className="font-display absolute top-1.5 left-2 text-lg leading-none font-bold">{place}<span className="sr-only">e plaats</span></span>}
                 <span className={place ? 'ml-4' : ''}><Avatar name={room.group![seat].name} size={40} /></span>
                 <span className="line-clamp-2 w-full text-[0.95rem] font-extrabold wrap-anywhere">{nameOf(room, seat)}</span>
-                <span className={`text-sm ${last && !now ? 'rounded-full bg-[#d92f38] px-2 font-extrabold text-white' : ''}`}>{room.group![seat].presence === 'away' ? 'even weg' : now ? 'aan zet' : last ? 'Uno!' : has(view, seat)}</span>
+                <span className={`text-sm ${last && !now ? 'rounded-full bg-[#d92f38] px-2 font-extrabold text-white' : ''}`}>{room.group![seat].presence === 'away' ? 'even weg' : now ? 'aan zet' : last ? 'Uno!' : has(room, view, seat)}</span>
               </li>
             );
           })}
@@ -118,7 +118,7 @@ export function OutNow({ room, view, me: own }: Of<UnoView> & { me: string }) {
       </motion.span>
       <p className="text-5xl leading-tight font-bold wrap-anywhere">{me ? 'Jij bent uit!' : `${name} is uit!`}</p>
       <p className="rounded-field bg-white px-6 py-2 text-3xl font-bold text-base-content">{count}e plaats</p>
-      {mine && !room.result && !view.paused && <p className="font-sans text-xl font-bold">De rest speelt verder.{!view.out.includes(room.seat) && <><br />Jij staat {mine.place}e met {has(view, room.seat)}.</>}</p>}
+      {mine && !room.result && !view.paused && <p className="font-sans text-xl font-bold">De rest speelt verder.{!view.out.includes(room.seat) && <><br />Jij staat {mine.place}e met {has(room, view, room.seat)}.</>}</p>}
     </motion.div>
   );
 }
@@ -166,7 +166,7 @@ export function Podium({ room, view, send, children }: Of & { send: Send; childr
             <li key={r.seat} className={`flex min-w-0 flex-1 flex-col items-center gap-1.5 ${['order-2', 'order-1', 'order-3'][i]}`}>
               <span className="rounded-full border-4 border-white"><Avatar name={group![r.seat].name} size={i ? 52 : 68} /></span>
               <span className="w-full truncate text-center text-lg leading-tight font-extrabold">{nameOf(room, r.seat)}</span>
-              <span className={`flex w-full flex-col items-center rounded-t-field pt-2 leading-tight text-base-content ${STEP[r.place]}`}><strong className="font-display text-4xl leading-none">{r.place}<span className="sr-only">e plaats</span></strong>{has(view, r.seat)}</span>
+              <span className={`flex w-full flex-col items-center rounded-t-field pt-2 leading-tight text-base-content ${STEP[r.place]}`}><strong className="font-display text-4xl leading-none">{r.place}<span className="sr-only">e plaats</span></strong>{has(room, view, r.seat)}</span>
             </li>
           ))}
         </ol>
@@ -177,7 +177,7 @@ export function Podium({ room, view, send, children }: Of & { send: Send; childr
                 <span className="font-display w-7 text-xl font-bold">{r.place}</span>
                 <Avatar name={group![r.seat].name} size={34} />
                 <span className="min-w-0 flex-1 truncate font-extrabold">{nameOf(room, r.seat)}</span>
-                {has(view, r.seat)}
+                {has(room, view, r.seat)}
               </li>
             ))}
           </ol>
