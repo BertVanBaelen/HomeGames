@@ -39,7 +39,7 @@ async function visitor(name: string, viewport: { width: number; height: number }
     } as any;
   });
   const page = await context.newPage();
-  page.setDefaultTimeout(8000);
+  page.setDefaultTimeout(20_000);
   page.on('pageerror', (e) => problems.push(`${name}: ${e.message}`));
   // Refused codes and the line we cut on purpose are also reported as errors.
   page.on('console', (m) => m.type() === 'error' && !/status of 400|ERR_INTERNET_DISCONNECTED/.test(m.text()) && problems.push(`${name}: ${m.text()}`));

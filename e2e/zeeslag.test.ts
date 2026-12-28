@@ -38,70 +38,79 @@ async function resume(page: Page, type: string, shots: [number[], number[]] = [[
   await page.reload();
 }
 
+/** Writes down everything the page shows and when, because some words are gone again before a slow computer looks. */
+async function listen(page: Page) {
+  await page.addInitScript(() => {
+    const said: [string | null, number][] = ((window as any).said = []);
+    new MutationObserver((all) => {
+      for (const { type, target, addedNodes } of all) {
+        if (type === 'attributes') said.push([(target as Element).getAttribute('aria-label'), performance.now()]);
+        else for (const node of type === 'childList' ? addedNodes : [target]) said.push([node.textContent, performance.now()]);
+      }
+    }).observe(document, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['aria-label'] });
+  });
+  /** When it was said for the first time. */
+  return async (text: RegExp) => (await page.waitForFunction((text) => (window as any).said.find(([said]: [string]) => new RegExp(text).test(said))?.[1], text.source, { timeout: 40_000, polling: 100 })).jsonValue() as Promise<number>;
+}
+
 describe.concurrent('at the same time', () => {
   test('a shot stays exciting: nothing tells what it did before it lands', async ({ expect }) => {
-    const { visit } = await site(), { page } = await visit('noor'), loaded: string[] = [];
+    const { visit } = await site(), { page } = await visit('noor'), loaded: string[] = [], said = await listen(page);
     page.on('request', (r) => loaded.push(r.url()));
     await resume(page, 'klassiek', [[43], []]);
     await button(page, /^E5,/).click();
-    await page.getByText('Daar gaat hij!').waitFor();
-    await button(page, 'E5, nog niet beschoten').waitFor();
-    await page.waitForTimeout(500);
+    const away = await said(/^Daar gaat hij!$/);
     await shot(page, 'zeeslag-flying');
-    await page.getByText('Gezonken!', { exact: true }).waitFor();
-    await button(page, 'E5, gezonken').waitFor();
-    await page.waitForTimeout(250);
+    const landed = await said(/^Gezonken!$/);
+    expect(landed - away).toBeGreaterThan(900);
+    expect(await said(/^E5, gezonken$/) - away).toBeGreaterThan(900);
     await shot(page, 'zeeslag-sunk');
     // Then the computer shoots at your sea, which comes on the large screen.
-    await page.getByText('Jouw zee', { exact: true }).waitFor();
-    await page.waitForTimeout(600);
+    const under = await said(/^Jouw zee$/);
     await shot(page, 'zeeslag-under-fire');
-    await page.getByText(/^(Oef, mis!|Je bent geraakt!)$/).waitFor();
-    await page.waitForTimeout(200);
+    expect(await said(/^(Oef, mis!|Je bent geraakt!)$/) - under).toBeGreaterThan(900);
     await shot(page, 'zeeslag-under-fire-landed');
     await fits(page, 'under fire');
-    // A tap skips a shot.
-    await shoot(page, 'A9');
-    const sea = (await page.getByRole('group', { name: 'De zee van de computer' }).boundingBox())!;
-    await page.mouse.click(sea.x + sea.width / 2, sea.y + sea.height / 2);
-    await button(page, 'A9, mis').waitFor({ timeout: 700 });
+    // A tap skips a shot. Both taps happen inside the page, so a slow computer does not let it land by itself.
+    await page.getByText(/^Jouw schot/).waitFor();
+    await button(page, 'A9, nog niet beschoten').click({ trial: true });
+    expect(await button(page, /^A9,/).evaluate(async (cell: HTMLElement) => {
+      const { left, top, width, height } = cell.parentElement!.getBoundingClientRect(), wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+      cell.click();
+      await wait(50);
+      (document.elementFromPoint(left + width / 2, top + height / 2) as HTMLElement).click();
+      await wait(50);
+      return cell.getAttribute('aria-label');
+    })).toBe('A9, mis');
     expect(loaded.filter((url) => url.includes('Sea3d'))).toEqual([]);
   }, 60_000);
 
   test('the real sea: aim with a finger or the keyboard', async ({ expect }) => {
-    const { visit } = await site(), { page } = await visit('noor');
+    const { visit } = await site(), { page } = await visit('noor'), said = await listen(page);
     await resume(page, 'realistisch', [[43, 0, 3, 4], [83, 84, 99, 53, 0]]);
-    const sea = page.locator('canvas').first(), missed = () => button(page, /, (mis|raak|gezonken)$/).count();
+    const sea = page.locator('canvas').first(), shots = () => button(page, /, (mis|raak|gezonken)$/).count();
     await sea.waitFor();
     await page.waitForTimeout(1500);
     await shot(page, 'zeeslag-real');
     const box = (await sea.boundingBox())!;
     // Just next to the middle: E5 or its neighbour, depending on the camera.
     await page.mouse.click(box.x + box.width * 0.45, box.y + box.height * 0.5);
-    await page.getByText('Daar gaat hij!').waitFor();
-    await button(page, /^E[56], nog niet beschoten$/).first().waitFor();
-    for (const i of [1, 2, 3]) {
-      await page.waitForTimeout(350);
-      await shot(page, `zeeslag-real-flying-${i}`);
-    }
-    await page.getByText(/^(Raak!|Mis|Gezonken!)$/).waitFor();
-    await page.waitForTimeout(250);
+    const away = await said(/^Daar gaat hij!$/);
+    await shot(page, 'zeeslag-real-launch');
+    expect(await said(/^(Raak!|Mis|Gezonken!)$/) - away).toBeGreaterThan(3000);
     await shot(page, 'zeeslag-real-landed');
-    expect(await missed()).toBe(5);
-    await button(page, /^E[56], (mis|raak|gezonken)$/).waitFor();
-    await page.getByText('Jouw zee', { exact: true }).waitFor();
-    await page.waitForTimeout(900);
+    expect(await said(/^E[56], (mis|raak|gezonken)$/) - away).toBeGreaterThan(3000);
+    expect(await shots()).toBe(5);
+    const under = await said(/^Jouw zee$/);
     await shot(page, 'zeeslag-real-under-fire');
-    await page.getByText(/^(Oef, mis!|Je bent geraakt!|Je schip zinkt!)$/).waitFor();
-    await page.waitForTimeout(250);
+    expect(await said(/^(Oef, mis!|Je bent geraakt!|Je schip zinkt!)$/) - under).toBeGreaterThan(3000);
     await shot(page, 'zeeslag-real-under-fire-landed');
     await fits(page, 'the real sea');
     await page.getByText(/^Jouw schot/).waitFor();
     await button(page, /^D2,/).press('Enter');
-    await button(page, 'D2, raak').waitFor();
-    await page.waitForTimeout(300);
+    await said(/^D2, raak$/);
     await shot(page, 'zeeslag-real-hit');
-  }, 60_000);
+  }, 120_000);
 
   test('a device without 3D plays Realistisch on the flat sea', async ({ expect }) => {
     const { visit } = await site(), { page } = await visit('noor');
@@ -298,7 +307,7 @@ describe.concurrent('at the same time', () => {
     await button(sam, 'Nog een keer').click();
     await Promise.all([noor, sam].map((page) => page.getByText('Sleep je schepen').waitFor()));
     expect((await labels(noor)).length).toBe(5);
-  }, 60_000);
+  }, 120_000);
 });
 
 test('there were no errors in any browser', () => expect(problems).toEqual([]));

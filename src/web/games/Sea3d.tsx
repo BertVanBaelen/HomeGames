@@ -431,19 +431,24 @@ function build(canvas: HTMLCanvasElement, size: number) {
     renderer.render(scene, camera);
   }
 
-  // A slower device gets a simpler picture instead of a slow one.
+  // A slower device gets a simpler picture instead of a slow one, and one that cannot keep up at all gets the simplest right away.
   let simpler = 0, frames = 0, spent = 0;
-  function adapt(passed: number) {
-    spent += passed;
-    if (++frames < 24) return;
-    const slow = spent / frames > 0.036;
-    frames = spent = 0;
-    if (!slow || simpler === 3) return;
-    simpler++;
-    if (simpler === 1) renderer.setPixelRatio(1);
-    if (simpler === 2) sun.castShadow = false;
+  const steps = [
+    () => renderer.setPixelRatio(1),
+    () => (sun.castShadow = false),
     // The last picture in the water stays.
-    if (simpler === 3) water.onBeforeRender = () => void wet.uniforms.eye.value.copy(camera.position);
+    () => (water.onBeforeRender = () => void wet.uniforms.eye.value.copy(camera.position)),
+    () => renderer.setPixelRatio(0.5),
+  ];
+  function adapt(passed: number) {
+    // The very first pictures are slow everywhere.
+    if (time < 1) return;
+    spent += passed;
+    if (++frames < 24 && spent < 0.8) return;
+    const average = spent / frames, until = average > 0.1 ? steps.length : average > 0.036 ? simpler + 1 : 0;
+    frames = spent = 0;
+    if (simpler >= Math.min(until, steps.length)) return;
+    while (simpler < until) steps[simpler++]();
     fitNow();
   }
 
