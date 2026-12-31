@@ -48,8 +48,8 @@ interface Room {
   again: boolean[];
   clock: { key: string; due: number; ms: number; timeout: NodeJS.Timeout } | null;
   away: Map<string, NodeJS.Timeout>;
-  /** Its clock stands still because of who is away. */
-  still: boolean;
+  /** Since when its clock stands still because of who is away. */
+  still: number | null;
   /** Who left a group. The seat stays empty until the next game. */
   gone: Set<string>;
   /** There while a group heard something just now, with whether there is more to tell. */
@@ -225,7 +225,7 @@ export class Lobby {
         break;
       case 'move':
         // A game that starts again after a stop would forget what happened during it.
-        if (room && !(room.still && this.#rules(room).resume)) this.#update(room, this.#rules(room).move(room.state, room.seats.indexOf(id), m.move), id);
+        if (room && (room.still === null || !this.#rules(room).resume)) this.#update(room, this.#rules(room).move(room.state, room.seats.indexOf(id), m.move), id);
         break;
       case 'again':
         if (room) this.#again(room, id);
@@ -449,7 +449,7 @@ export class Lobby {
       again: seats.map(() => false),
       clock: null,
       away: new Map(),
-      still: false,
+      still: null,
       gone: new Set(),
       bundle: null,
     };
@@ -479,7 +479,7 @@ export class Lobby {
     const rules = this.#rules(room);
     if (rules.result(room.state) === null) {
       for (const other of rest) this.#notice(other, `${room.names.get(id)} ${away ? 'is weg' : 'is gestopt met spelen'}`, true);
-      this.#update(room, rules.leave!(room.state, room.seats.indexOf(id)));
+      this.#update(room, rules.leave!(room.state, room.seats.indexOf(id), room.still));
     } else this.#tell(room);
     this.#sync(this.#watchers(id));
   }
@@ -526,8 +526,8 @@ export class Lobby {
   /** Sets the clock for what comes next, or leaves it running when that has not changed. */
   #wind(room: Room) {
     const was = room.still;
-    room.still = waits(room);
-    if (was && !room.still) room.state = this.#rules(room).resume?.(room.state) ?? room.state;
+    room.still = waits(room) ? (was ?? Date.now()) : null;
+    if (was !== null && room.still === null) room.state = this.#rules(room).resume?.(room.state, was) ?? room.state;
     const next = this.#next(room);
     if (next && next.key === room.clock?.key) return;
     clearTimeout(room.clock?.timeout);

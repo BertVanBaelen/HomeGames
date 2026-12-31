@@ -6,17 +6,20 @@ import { aim, wobble } from './golf/aim.ts';
 import { FEELS, HOLES } from './golf/holes.ts';
 import { shuffle, typeOf, type Game, type Version } from './types.ts';
 
-const LOAD_MS = 10_000, SCORE_MS = 4_000, LAST_MS = 20_000, LATE_MS = 500;
+const LOAD_MS = 10_000, SCORE_MS = 4_000, LAST_MS = 60_000, LATE_MS = 500;
+/** At most this many in a hole, which is also what a hole costs without getting in. */
+export const STROKES = 10;
 export const COUNT_MS = 3_000, WET_MS = 2_000;
 /** Below what a finger or a key can give, or somebody could flood the others with shots that hardly move the ball. */
 const SOFTEST = 0.05;
 const COMPUTER = 1;
 
-const TYPES: Record<string, Version & { holes: number }> = {
-  klassiek: { name: 'Klassiek', about: 'Drie holes. Wie eerst binnen is, krijgt de meeste punten.', holes: 3 },
-  lang: { name: 'Lang', about: 'Vijf holes, voor een langere race.', holes: 5 },
-  ijs: { name: 'IJs', about: 'Drie holes van ijs. De bal glijdt veel verder door.', holes: 3 },
-  maan: { name: 'Maan', about: 'Drie holes op de maan. De bal springt hoger en verder.', holes: 3 },
+/** `long`: at least this many of the holes are long. */
+const TYPES: Record<string, Version & { holes: number; long: number }> = {
+  klassiek: { name: 'Klassiek', about: 'Drie holes. Wie de minste slagen nodig heeft, wint.', holes: 3, long: 1 },
+  lang: { name: 'Lang', about: 'Vijf holes, voor een langere race.', holes: 5, long: 3 },
+  ijs: { name: 'IJs', about: 'Drie holes van ijs. De bal glijdt veel verder door.', holes: 3, long: 1 },
+  maan: { name: 'Maan', about: 'Drie holes op de maan. De bal springt hoger en verder.', holes: 3, long: 1 },
 };
 
 export interface GolfState {
@@ -30,9 +33,14 @@ export interface GolfState {
   since: number;
   ready: boolean[];
   balls: GolfBall[];
-  /** Points by seat. */
+  /** Strokes by seat, and ms by seat, of the holes that are over. */
   scores: number[];
-  /** When the 20 seconds end; null until someone is in. */
+  times: number[];
+  /** Of this hole before the last stop, in ms. */
+  played: number;
+  /** When each player was done with this hole, in ms with what was `played`: in, or out of strokes. */
+  ended: (number | null)[];
+  /** When the 60 seconds end; null until someone is done. */
   cut: number | null;
   /** When the computer hits next. */
   think: number;
@@ -43,10 +51,8 @@ const thinking = () => 2000 + Math.floor(Math.random() * 2000);
 const put = (s: GolfState, seat: Seat, ball: Partial<GolfBall>): GolfState => ({ ...s, balls: s.balls.map((b, i) => (i === seat ? { ...b, ...ball } : b)) });
 /** From when its ball can be hit again. */
 const free = ({ shot }: GolfBall) => (shot ? shot.t + shot.ms + (shot.lost ? WET_MS : 0) : 0);
-/** Equal points are told apart by the place in this hole. Not Infinity, which JSON does not have. */
-const tie = ({ place }: GolfBall) => place ?? Number.MAX_SAFE_INTEGER;
-/** The balls on their way into the cup, and when they fall in. */
-const falling = (s: GolfState) => s.balls.flatMap(({ gone, place, shot }, seat) => (gone || place !== null || !shot?.in ? [] : [{ seat, t: shot.t + shot.ms }]));
+/** Whose shot is the last one in this hole, because it goes in or was the tenth, and when that is over. */
+const ending = (s: GolfState) => s.balls.flatMap((b, seat) => (b.gone || s.ended[seat] !== null || !(b.shot?.in || b.strokes >= STROKES) ? [] : [{ seat, t: free(b) }]));
 const playersIn = (s: GolfState) => s.balls.filter((b) => !b.gone).length;
 
 /** A hole with every ball at the start. */
@@ -56,14 +62,16 @@ function tee(s: GolfState, at: number, since: number): GolfState {
     ...go(s, 'load', since),
     at,
     cut: null,
+    played: 0,
+    ended: s.balls.map(() => null),
     ready: s.balls.map((_, i) => s.solo && i === COMPUTER),
-    balls: s.balls.map((b) => ({ ...b, at: start, shot: null, place: null })),
+    balls: s.balls.map((b) => ({ ...b, at: start, shot: null, place: null, strokes: 0 })),
   };
 }
 
 function hit(s: GolfState, seat: Seat, push: Push, t: number): GolfState {
-  const from = s.balls[seat].at, { ms, end, in: done, lost } = roll(HOLES[s.holes[s.at]], typeOf(FEELS, s.type), from, push, t);
-  return put(s, seat, { at: end, shot: { from, push, t, ms, in: done, lost } });
+  const { at: from, strokes } = s.balls[seat], { ms, end, in: done, lost } = roll(HOLES[s.holes[s.at]], typeOf(FEELS, s.type), from, push, t);
+  return put(s, seat, { at: end, shot: { from, push, t, ms, in: done, lost }, strokes: strokes + 1 });
 }
 
 function computer(s: GolfState, t: number): GolfState {
@@ -72,29 +80,26 @@ function computer(s: GolfState, t: number): GolfState {
   return { ...next, think: free(next.balls[COMPUTER]) + thinking() };
 }
 
-/** Points go out when the hole is over, so someone who left during it counts for nobody. */
 function score(s: GolfState, since: number): GolfState {
-  const scores = s.balls.map((b, i) => (b.gone || b.place === null ? s.scores[i] : s.scores[i] + s.balls.filter((o) => !o.gone && tie(o) > tie(b)).length));
-  return go({ ...s, scores }, 'score', since);
+  // A shot dated back can fall in before someone else was done.
+  const end = Math.max(s.played + since - s.since, ...s.ended.map((t, i) => (s.balls[i].gone ? 0 : (t ?? 0))));
+  const scores = s.balls.map((b, i) => (b.gone ? 0 : s.scores[i] + (b.place === null ? STROKES : b.strokes)));
+  const times = s.balls.map((b, i) => (b.gone ? 0 : s.times[i] + (b.place === null ? end : s.ended[i]!)));
+  // They show once every ball lies still, which may be after the 60 seconds.
+  return go({ ...s, scores, times }, 'score', Math.max(since, ...s.balls.map((b) => (b.gone ? 0 : s.since + free(b)))));
 }
 
 /** Goes on when nobody has to be waited for. */
 function settle(s: GolfState, since: number): GolfState {
   if (s.phase === 'load' && s.balls.every((b, i) => b.gone || s.ready[i])) return go(s, 'count', since);
-  if (s.phase === 'play' && s.balls.filter((b) => !b.gone && b.place === null).length <= 1) return score(s, since);
+  if (s.phase === 'play' && s.balls.every((b, i) => b.gone || s.ended[i] !== null)) return score(s, since);
   return s;
 }
 
-function fall(s: GolfState, seat: Seat, t: number): GolfState {
-  const place = s.balls.filter((b) => b.place !== null).length + 1;
-  return settle({ ...put(s, seat, { place }), cut: s.cut ?? t + LAST_MS }, s.since + t);
-}
-
-/** After the scores: the next hole, unless the race is decided. */
-function further(s: GolfState, since: number): GolfState {
-  const left = s.holes.length - s.at - 1, [first, second] = s.scores.filter((_, i) => !s.balls[i].gone).sort((a, b) => b - a);
-  const decided = first - second > (playersIn(s) - 1) * left;
-  return left === 0 || decided ? go(s, 'done', since) : tee(s, s.at + 1, since);
+/** The last shot of this player is over. */
+function end(s: GolfState, seat: Seat, t: number): GolfState {
+  const place = s.balls[seat].shot!.in ? s.balls.filter((b) => b.place !== null).length + 1 : null;
+  return settle({ ...put(s, seat, { place }), ended: s.ended.with(seat, s.played + t), cut: s.cut ?? t + LAST_MS }, s.since + t);
 }
 
 interface Event {
@@ -108,19 +113,19 @@ function soonest(s: GolfState): Event | null {
   const at = (time: number, name: string, apply: (since: number) => GolfState): Event => ({ time, name, apply: () => apply(s.since + time) });
   if (s.phase === 'load') return at(LOAD_MS, 'load', (since) => go(s, 'count', since));
   if (s.phase === 'count') return at(COUNT_MS, 'count', (since) => ({ ...go(s, 'play', since), think: thinking() }));
-  if (s.phase === 'score') return at(SCORE_MS, 'score', (since) => further(s, since));
+  if (s.phase === 'score') return at(SCORE_MS, 'score', (since) => (s.at + 1 < s.holes.length ? tee(s, s.at + 1, since) : go(s, 'done', since)));
   if (s.phase === 'done') return null;
-  // In this order, so a ball that falls as the 20 seconds end still counts.
-  const events = falling(s).map(({ seat, t }) => at(t, `in ${seat}`, () => fall(s, seat, t)));
+  // In this order, so a ball that falls as the 60 seconds end still counts.
+  const events = ending(s).map(({ seat, t }) => at(t, `end ${seat}`, () => end(s, seat, t)));
   if (s.cut !== null) events.push(at(s.cut, 'cut', (since) => score(s, since)));
   const bot = s.solo ? s.balls[COMPUTER] : null;
-  if (bot && !bot.gone && bot.place === null && !bot.shot?.in) events.push(at(s.think, 'computer', () => computer(s, s.think)));
+  if (bot && !bot.gone && bot.place === null && !bot.shot?.in && bot.strokes < STROKES) events.push(at(s.think, 'computer', () => computer(s, s.think)));
   return events.length ? events.reduce((a, b) => (b.time < a.time ? b : a)) : null;
 }
 
 function shoot(s: GolfState, seat: Seat, { hole, push, t }: Record<string, unknown>): GolfState | null {
   const ball = s.balls[seat], now = Date.now() - s.since;
-  if (s.phase !== 'play' || hole !== s.at || ball.place !== null || ball.shot?.in || now < free(ball)) return null;
+  if (s.phase !== 'play' || hole !== s.at || ball.place !== null || ball.shot?.in || ball.strokes >= STROKES || now < free(ball)) return null;
   if (!Array.isArray(push) || push.length !== 2 || !push.every(Number.isFinite) || !Number.isFinite(t)) return null;
   const [x, z] = push as Push, force = Math.sqrt(x * x + z * z);
   if (!(force >= SOFTEST && force <= 1 + 1e-9)) return null;
@@ -128,12 +133,17 @@ function shoot(s: GolfState, seat: Seat, { hole, push, t }: Record<string, unkno
   return s.cut !== null && when >= s.cut ? null : hit(s, seat, [x, z], when);
 }
 
+/** Enough long ones, and the rest can be any. */
+function draw(type: string | undefined) {
+  const { holes, long } = typeOf(TYPES, type), all = shuffle(Object.keys(HOLES)), sure = all.filter((key) => HOLES[key].long).slice(0, long);
+  return shuffle([...new Set([...sure, ...all])].slice(0, holes));
+}
+
 export const minigolf: Game<GolfState> = {
   types: TYPES,
   start(_first, solo, _countries, type, players = 2) {
-    const balls: GolfBall[] = Array.from({ length: players }, () => ({ at: [0, 0, 0], shot: null, place: null, gone: false }));
-    const holes = shuffle(Object.keys(HOLES)).slice(0, typeOf(TYPES, type).holes);
-    return tee({ type, solo, holes, at: 0, phase: 'load', run: 0, since: 0, ready: [], balls, scores: Array(players).fill(0), cut: null, think: 0 }, 0, Date.now());
+    const balls: GolfBall[] = Array.from({ length: players }, () => ({ at: [0, 0, 0], shot: null, place: null, gone: false, strokes: 0 }));
+    return tee({ type, solo, holes: draw(type), at: 0, phase: 'load', run: 0, since: 0, ready: [], balls, scores: Array(players).fill(0), times: Array(players).fill(0), played: 0, ended: [], cut: null, think: 0 }, 0, Date.now());
   },
   turn: () => null,
   move(s, seat, move) {
@@ -143,27 +153,26 @@ export const minigolf: Game<GolfState> = {
     if (s.phase !== 'load' || m.ready !== s.at || s.ready[seat]) return null;
     return settle({ ...s, ready: s.ready.map((r, i) => r || i === seat) }, Date.now());
   },
-  leave(s, seat) {
+  leave(s, seat, stopped) {
     // A race that is over keeps its result.
     if (s.phase === 'done' || !s.balls[seat] || s.balls[seat].gone) return s;
-    const next = { ...put(s, seat, { gone: true }), scores: s.scores.with(seat, 0) };
-    return playersIn(next) < 2 ? go(next, 'done', Date.now()) : settle(next, Date.now());
+    const next = { ...put(s, seat, { gone: true }), scores: s.scores.with(seat, 0), times: s.times.with(seat, 0) };
+    return playersIn(next) < 2 ? go(next, 'done', Date.now()) : settle(next, stopped ?? Date.now());
   },
-  resume(s) {
+  resume(s, stopped) {
     if (s.phase === 'done') return s;
     // The scores wait for a ball that still rolls to the cup, also when this is another stop on its way.
     if (s.phase === 'score') return go(s, 'score', Math.max(Date.now(), s.since));
     if (s.phase !== 'play') return go(s, s.phase, Date.now());
-    const now = Date.now() - s.since;
-    // Nobody hits during a stop, so a ball on its way into the cup was hit before it and counts, unless the 20 seconds end first.
-    for (const { seat, t } of falling(s).sort((a, b) => a.t - b.t)) if (s.phase === 'play' && (s.cut === null || t <= s.cut)) s = fall(s, seat, t);
+    const { cut, ended, played } = s, now = Date.now() - s.since;
+    // Without `stopped`: up to the last shot or fall.
+    const more = stopped === null ? Math.max(...s.balls.map((b, i) => Math.max(b.shot?.t ?? 0, (ended[i] ?? 0) - played))) : stopped - s.since;
+    // shortcut: whether a ball that missed still rolls is judged now and not at `stopped`, so after a long stop it stays where it went. Judge it at `stopped` when that feels unfair. One that still rolls, or would fall in after the 60 seconds, goes back and costs nothing.
+    s = { ...s, balls: s.balls.map((b) => (b.shot && b.place === null && (b.shot.in ? cut !== null && free(b) > cut : now < b.shot.t + b.shot.ms) ? { ...b, at: b.shot.from, shot: null, strokes: b.strokes - 1 } : b)) };
+    // Nobody hits during a stop, so a ball on its way into the cup was hit before it and counts. A tenth stroke that misses ends with the 60 seconds at the latest.
+    for (const { seat, t } of ending(s).sort((a, b) => a.t - b.t)) s = end(s, seat, Math.min(t, s.cut ?? t));
     if (s.phase !== 'play') return { ...s, since: Math.max(Date.now(), s.since) };
-    // shortcut: when the stop began is not known, so a ball that missed and had time to stop during it stays where it went. One that would fall in too late goes back.
-    const balls = s.balls.map((b) => {
-      const under = b.shot && (b.shot.in ? b.place === null : now < b.shot.t + b.shot.ms);
-      return { ...b, at: under ? b.shot!.from : b.at, shot: null };
-    });
-    return go({ ...s, balls, cut: balls.some((b) => b.place !== null) ? LAST_MS : null }, 'count', Date.now());
+    return go({ ...s, balls: s.balls.map((b) => ({ ...b, shot: null })), played: played + Math.max(0, more), cut: s.cut === null ? null : LAST_MS }, 'count', Date.now());
   },
   view(s): GolfView {
     const ms = Math.max(0, Date.now() - s.since);
@@ -177,12 +186,14 @@ export const minigolf: Game<GolfState> = {
       left: s.phase === 'play' && s.cut !== null ? Math.max(0, s.cut - ms) : null,
       balls: s.balls,
       scores: s.scores,
-      ties: s.balls.map(tie),
+      // A race saved before strokes counted has no times, and must fail here to be forgotten.
+      ties: [...s.times],
+      fewest: true,
     };
   },
   result(s) {
     if (s.phase !== 'done') return null;
-    const [first, second] = ranking(s.balls.map((b) => ({ name: '', presence: b.gone ? 'gone' : 'here' })), { scores: s.scores, ties: s.balls.map(tie) });
+    const [first, second] = ranking(s.balls.map((b) => ({ name: '', presence: b.gone ? 'gone' : 'here' })), { scores: s.scores, ties: s.times, fewest: true });
     return second?.place === 1 ? 'draw' : first.seat;
   },
   timer(s, away) {

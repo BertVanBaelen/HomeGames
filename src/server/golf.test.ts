@@ -54,6 +54,19 @@ describe('minigolf', () => {
     }
     expect(golf(id).balls[seat].place).not.toBeNull();
   };
+  /** This player hits until a ball is on its way into the cup. Gives when it falls in. */
+  const sink = (id: string) => {
+    const { seat } = room(id);
+    for (let i = 0; i < 60; i++) {
+      const { hole, balls, ms } = golf(id);
+      hit(id, aim(HOLES[hole], FEELS.klassiek, balls[seat].at, ms));
+      if (golf(id).balls[seat].shot!.in) break;
+      vi.advanceTimersByTime(10_300);
+    }
+    const { shot } = golf(id).balls[seat];
+    expect(shot).toMatchObject({ in: true });
+    return shot!.t + shot!.ms;
+  };
   /** This player wins every hole. */
   const win = (id: string, ...here: string[]) => {
     while (!room(id).result) {
@@ -86,26 +99,43 @@ describe('minigolf', () => {
     vi.advanceTimersByTime(30_000);
     expect([last('n').room, notices('n').at(-1)]).toEqual([null, 'Tim is weg, het spel is gestopt']);
   });
-  test('with two a ball on its way into the cup counts when the other one goes away, also when that happens twice', () => {
+  test('with two a ball on its way into the cup counts when the other one is in and goes away, also when that happens twice', () => {
     race(tim);
-    // Until it is on its way in.
-    for (let i = 0; i < 60; i++) {
-      const { hole, balls, ms } = golf('n');
-      hit('n', aim(HOLES[hole], FEELS.klassiek, balls[0].at, ms));
-      if (golf('n').balls[0].shot!.in) break;
-      vi.advanceTimersByTime(10_300);
-    }
-    const { run, balls: [{ at, shot }] } = golf('n');
-    expect(shot).toMatchObject({ in: true });
+    finish(tim);
+    sink('n');
+    const { run, balls: [{ at, strokes }, other] } = golf('n'), scores = [strokes, other.strokes];
     for (const again of [1, 2]) {
       lobby.disconnect(tim);
       vi.advanceTimersByTime(10_000);
       lobby.connect(tim);
-      for (const id of ['n', tim]) expect(golf(id)).toMatchObject({ phase: 'score', run: run + again, ms: 0, scores: [1, 0], balls: [{ at, place: 1 }, { place: null }] });
+      for (const id of ['n', tim]) expect(golf(id)).toMatchObject({ phase: 'score', run: run + again, ms: 0, scores, balls: [{ at, place: 2 }, { place: 1 }] });
       vi.advanceTimersByTime(1_000);
     }
     vi.advanceTimersByTime(3_000);
-    expect(golf('n')).toMatchObject({ phase: 'load', number: 2, scores: [1, 0] });
+    expect(golf('n')).toMatchObject({ phase: 'load', number: 2, scores });
+  });
+  test('the time of a hole stands still while one of two is away, also when that happens twice', () => {
+    race(tim);
+    for (const id of [tim, 'n']) {
+      vi.advanceTimersByTime(2_000);
+      lobby.disconnect(id);
+      vi.advanceTimersByTime(50_000);
+      lobby.connect(id);
+      // Counting down does not count either.
+      vi.advanceTimersByTime(1_000);
+      lobby.disconnect(id);
+      vi.advanceTimersByTime(50_000);
+      lobby.connect(id);
+      vi.advanceTimersByTime(3_300);
+      expect(golf('n').phase).toBe('play');
+    }
+    const ties = ['n', tim].map((id) => {
+      const fell = sink(id);
+      vi.advanceTimersByTime(10_300);
+      // Before each of the two long stops it was played for 2.3 seconds.
+      return 4_600 + fell;
+    });
+    expect(golf('n').ties).toEqual(ties);
   });
   test('someone who said yes and is away at the start is waited for, with the whole time to load', () => {
     invite('minigolf', tim, jan);
@@ -165,19 +195,37 @@ describe('minigolf', () => {
   test('who stops is out of the ranking and the others play on, until the one who started stops', () => {
     race(tim, jan, eva);
     finish(tim);
-    vi.advanceTimersByTime(22_000);
-    const { scores } = golf('n');
-    expect([scores[1], scores.reduce((a, b) => a + b)]).toEqual([3, 3]);
+    const { strokes } = golf('n').balls[1];
+    vi.advanceTimersByTime(62_000);
+    expect(golf('n').scores).toEqual([10, strokes, 10, 10]);
     const places = () => ranking(room('n').group!, golf('n')).map((r) => r.seat);
     expect(places()[0]).toBe(1);
     hit('n');
     lobby.handle(tim, { t: 'leave' });
     settle();
-    expect([last(tim).room, places().sort(), golf('n').balls.map((b) => b.gone), golf('n').scores]).toEqual([null, [0, 2, 3], [false, true, false, false], [0, 0, 0, 0]]);
+    expect([last(tim).room, places().sort(), golf('n').balls.map((b) => b.gone), golf('n').scores]).toEqual([null, [0, 2, 3], [false, true, false, false], [10, 0, 10, 10]]);
     vi.advanceTimersByTime(20_000);
     expect(golf(jan).phase).toBe('play');
     lobby.handle('n', { t: 'leave' });
     expect([last('n').room, last(jan).room, last(eva).room, notices(jan).at(-1)]).toEqual([null, null, null, 'Noor is gestopt met spelen']);
+  });
+  test('someone who is dropped while nobody is there ends the hole at the moment everything stood still', () => {
+    race(tim, jan, eva);
+    const began = Date.now() - 300;
+    // As long as a soft shot can roll.
+    for (let i = 0; i < 10; i++) {
+      for (const id of ['n', tim, jan]) hit(id);
+      vi.advanceTimersByTime(i < 9 ? 8_300 : 0);
+    }
+    lobby.disconnect(eva);
+    vi.advanceTimersByTime(20_000);
+    expect(golf('n').phase).toBe('play');
+    const stopped = Date.now() - began;
+    for (const id of ['n', tim, jan]) lobby.disconnect(id);
+    vi.advanceTimersByTime(50_000);
+    for (const id of ['n', tim, jan]) lobby.connect(id);
+    settle();
+    expect(golf('n')).toMatchObject({ phase: 'score', scores: [10, 10, 10, 0], ties: [stopped, stopped, stopped, 0] });
   });
   test('another race starts for everyone, and the wins stay', () => {
     race(tim, jan);

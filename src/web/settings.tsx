@@ -23,7 +23,7 @@ const OPTIONS: Record<GameId, Options> = {
   uno: { tips: { name: 'Speelbare kaarten springen omhoog', on: true }, sort: { name: 'Kaarten sorteren op kleur', on: false } },
   vier: { tips: DECIDE },
   zeeslag: { tips: { name: 'Vakken waar geen schip meer past, worden donker', on: false }, confirm: { name: 'Twee keer tikken om te schieten', on: false } },
-  minigolf: { tips: { name: 'Richtlijn: waar je bal eerst naartoe rolt', on: true }, calm: { name: 'Rustige camera van bovenaf', on: false } },
+  minigolf: { tips: { name: 'Richtlijn: een paar stippen voor je pijl', on: true }, calm: { name: 'Rustige camera van bovenaf', on: false } },
   vlaggen: { tips: AREA, confirm: { name: 'Twee keer tikken om te antwoorden', on: false } },
   landen: { tips: AREA, confirm: { name: 'Eerst bevestigen met “Dit is het”', on: true } },
 };

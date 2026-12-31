@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { games } from '../shared/games/index.ts';
 import type { Choice, Snapshot } from '../shared/protocol.ts';
-import { nextSolo, playSolo, readSolo, resumeSolo, soloRoom, startSolo, type Solo } from '../shared/solo.ts';
+import { nextSolo, playSolo, readSolo, resumeSolo, soloRoom, startSolo, stopSolo, type Solo } from '../shared/solo.ts';
 import type { Send } from './server.ts';
 
 /** What this device keeps, so you can play here without a connection. */
@@ -34,7 +34,8 @@ export function useSolo(waits: boolean) {
   const room = useMemo(() => solo && soloRoom(solo), [solo]);
   useEffect(() => {
     if (!solo || room!.result) return localStorage.removeItem(SOLO);
-    localStorage.setItem(SOLO, JSON.stringify(solo));
+    // Right here and not through another render, because the page may be gone after this.
+    localStorage.setItem(SOLO, JSON.stringify(still ? stopSolo(solo) : solo));
     const next = nextSolo(solo);
     if (!next || still) return;
     const wait = setTimeout(() => {
@@ -44,7 +45,11 @@ export function useSolo(waits: boolean) {
     }, next.ms);
     return () => clearTimeout(wait);
   }, [solo, still]);
-  useEffect(() => (still ? () => setSolo((s) => s && resumeSolo(s)) : undefined), [still]);
+  useEffect(() => {
+    if (!still) return;
+    const stopped = Date.now();
+    return () => setSolo((s) => s && resumeSolo(stopSolo(s, stopped)));
+  }, [still]);
   const start = (choice: Choice) => setSolo(startSolo(choice));
   const play: Send = (msg) => setSolo((s) => s && playSolo(s, msg));
   return { room, start, play };

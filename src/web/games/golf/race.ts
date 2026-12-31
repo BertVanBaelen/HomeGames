@@ -2,7 +2,7 @@
 import { togo } from '../../../shared/games/golf/aim.ts';
 import { roll, type Push, type Spot } from '../../../shared/games/golf/ball.ts';
 import { FEELS, HOLES } from '../../../shared/games/golf/holes.ts';
-import { COUNT_MS, WET_MS } from '../../../shared/games/minigolf.ts';
+import { COUNT_MS, STROKES, WET_MS } from '../../../shared/games/minigolf.ts';
 import { typeOf } from '../../../shared/games/types.ts';
 import type { GolfBall, GolfView, Room, Seat } from '../../../shared/protocol.ts';
 import { smooth } from './scenery.ts';
@@ -21,22 +21,24 @@ export interface Told {
   count: number | null;
   can: boolean;
   mine: Ball['now'];
-  /** Your place, once your ball is in. */
-  place: number | null;
-  /** Seconds. */
+  /** Yours in this hole, with a shot that nobody confirmed yet. */
+  strokes: number;
+  /** Seconds, once somebody is done. */
   left: number | null;
   scores: number[];
-  /** What tells equal points apart, once the race is done. */
-  ties?: number[];
-  /** The hole is over. */
+  ties: number[];
+  fewest: true;
+  /** The hole is over, and every ball lies still. */
   over: boolean;
+  /** Who then had the fewest strokes in it, and of those who was in first. Null when nobody is in. */
+  best: Seat | null;
 }
 
 export function createRace() {
-  let room: Room, view: GolfView, hole = '', phase = '', scores: number[] = [];
+  let room: Room, view: GolfView, hole = '', phase = '', counted: Pick<GolfView, 'scores' | 'ties'>;
   /** When this phase and when play began, on the clock of this page. Play is null when this page was not there. */
   let began = 0, play: number | null = null;
-  /** When the 20 seconds end, counted from `began`. */
+  /** When the 60 seconds end, counted from `began`. */
   let cut: number | null = null;
   /** `before` is when the last shot was that the server knew of. */
   let own: { ball: GolfBall; before: number | undefined; until: number } | null = null;
@@ -69,7 +71,7 @@ export function createRace() {
   const since = ({ t }: Shot, now: number) => Math.max(0, now - play! - t);
   function state(seat: Seat, now: number): Ball['now'] {
     const { shot, place } = last(seat, now);
-    if (!shot || play === null) return place === null ? 'lies' : 'in';
+    if (!shot || play === null) return place !== null || (view.phase === 'score' && shot?.in) ? 'in' : 'lies';
     const ms = since(shot, now) - shot.ms;
     if (ms < 0) return 'rolls';
     if (shot.lost && ms < WET_MS) return 'wet';
@@ -84,7 +86,12 @@ export function createRace() {
     return { spot: b ? [a[0] + (b[0] - a[0]) * (step - i), a[1] + (b[1] - a[1]) * (step - i), a[2] + (b[2] - a[2]) * (step - i)] : spots.at(-1)!, now: is };
   }
 
-  const can = (now: number) => state(room.seat, now) === 'lies' && view.phase === 'play' && !own && !room.opponent?.away && (cut === null || now - began < cut);
+  /** Nothing left to do in this hole. */
+  function done(seat: Seat, now: number) {
+    const is = state(seat, now);
+    return is === 'in' || (is === 'lies' && last(seat, now).strokes >= STROKES);
+  }
+  const can = (now: number) => state(room.seat, now) === 'lies' && !done(room.seat, now) && view.phase === 'play' && !own && !room.opponent?.away && (cut === null || now - began < cut);
 
   return {
     /** `arrived` is when this view came in: how long something already lasts is counted from there. */
@@ -98,7 +105,7 @@ export function createRace() {
       [room, view] = [next, golf];
       const now = `${same} ${view.run} ${view.phase}`, start = arrived - view.ms;
       if (same !== hole || view.phase === 'load' || view.phase === 'count') play = own = null;
-      if (same !== hole) [scores, watched] = [view.scores, room.seat];
+      if (same !== hole) [counted, watched] = [view, room.seat];
       // Of all messages about a phase the fastest one is right.
       began = now === phase ? Math.min(began, start) : start;
       [hole, phase] = [same, now];
@@ -112,10 +119,9 @@ export function createRace() {
     above: (now: number) => (view.phase === 'load' ? 1 : view.phase === 'count' ? 1 - smooth(COUNT_MS - 1000, COUNT_MS, now - began) : 0),
     ball,
     can,
-    /** With two always your own ball, because the hole ends with the first one in. In a group your own ball, also when it is put back after it looked in, and once that is in the one nearest to the cup of who still plays, until it is in or gone as well. When the hole is over it stays where it is. */
+    /** Your own ball, also when it is put back after you looked done, and once you are done the one nearest to the cup of who still plays, until that one is done or gone as well. When the hole is over it stays where it is. */
     follow(now: number) {
-      if (!room.group) return room.seat;
-      const out = (seat: Seat) => view.balls[seat].gone || state(seat, now) === 'in';
+      const out = (seat: Seat) => view.balls[seat].gone || done(seat, now);
       if (view.phase === 'score' || view.phase === 'done') return watched;
       if (!out(room.seat)) watched = room.seat;
       if (!out(watched)) return watched;
@@ -130,23 +136,28 @@ export function createRace() {
     shoot(push: Push, now: number) {
       if (!can(now)) return null;
       const { at: from, shot: before } = view.balls[room.seat], t = now - began, shot: Shot = { from, push, t, ms: 0, in: false, lost: false }, { end, ...rolled } = work(shot);
-      own = { ball: { at: end, shot: Object.assign(shot, rolled), place: null, gone: false }, before: before?.t, until: now + ANSWER_MS };
+      own = { ball: { at: end, shot: Object.assign(shot, rolled), place: null, gone: false, strokes: view.balls[room.seat].strokes + 1 }, before: before?.t, until: now + ANSWER_MS };
       return { hole: view.number - 1, push, t };
     },
     data: (now: number) => ({ hole: view.hole, phase: view.phase, ball: [0, 2].map((k) => ball(room.seat, now).spot[k]).join(), t: now - began, can: can(now) }),
     told(now: number): Told {
-      const balls = view.balls.map((_, seat) => state(seat, now)), placed = view.balls.map((b) => b.place !== null);
-      const there = placed.every((is, seat) => !is || balls[seat] === 'in'), mine = balls[room.seat];
-      if (there) ({ scores } = view);
+      const still = view.balls.every(({ gone }, seat) => gone || ['lies', 'in'].includes(state(seat, now)));
+      // The end of the race tells everything itself.
+      const over = view.phase === 'done' || (view.phase === 'score' && still);
+      if (over || view.phase !== 'score') counted = view;
+      const placed = over ? view.balls.flatMap(({ gone, place, strokes }, seat) => (gone || place === null ? [] : [{ seat, place, strokes }])) : [];
       return {
         count: view.phase === 'count' && !room.opponent?.away ? Math.max(1, Math.min(3, Math.ceil((COUNT_MS - (now - began)) / 1000))) : null,
         can: can(now),
-        mine,
-        place: mine === 'in' ? view.balls[room.seat].place : null,
-        left: cut !== null && placed.some((is, seat) => is && balls[seat] === 'in') ? Math.max(0, Math.ceil((cut - (now - began)) / 1000)) : null,
-        scores,
-        ties: view.phase === 'done' ? view.ties : undefined,
-        over: there && (view.phase === 'score' || view.phase === 'done'),
+        mine: state(room.seat, now),
+        strokes: last(room.seat, now).strokes,
+        left: cut !== null && view.balls.some((_, seat) => done(seat, now)) ? Math.max(0, Math.ceil((cut - (now - began)) / 1000)) : null,
+        // Who left has none, also while a ball still rolls.
+        scores: counted.scores.map((n, seat) => (view.balls[seat].gone ? 0 : n)),
+        ties: counted.ties,
+        fewest: true,
+        over,
+        best: placed.sort((a, b) => a.strokes - b.strokes || a.place - b.place)[0]?.seat ?? null,
       };
     },
   };

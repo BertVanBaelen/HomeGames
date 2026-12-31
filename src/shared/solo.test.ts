@@ -1,11 +1,12 @@
-import { expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { countryName } from './countries.ts';
 import { games } from './games/index.ts';
 import { DECK } from './games/uno.ts';
 import { GAMES, type FlagsView, type GameId, type GolfView, type GridView, type MapView, type SeaView, type UnoView } from './protocol.ts';
 import { REGIONS, WORLD } from './regions.ts';
-import { nextSolo, playSolo, readSolo, resumeSolo, soloRoom, startSolo, type Solo } from './solo.ts';
+import { nextSolo, playSolo, readSolo, resumeSolo, soloRoom, startSolo, stopSolo, type Solo } from './solo.ts';
 
+afterEach(() => { vi.useRealTimers(); });
 const start = (game: GameId, region: string | null = WORLD, type = 'klassiek') => startSolo({ game, region, type });
 const board = (solo: Solo) => (soloRoom(solo).view as GridView).board;
 const move = (solo: Solo, move: unknown) => playSolo(solo, { t: 'move', move })!;
@@ -119,13 +120,40 @@ test('after a stop a race counts down again, and every other game is still the s
   expect(race(solo).balls[1].shot).not.toBeNull();
   // The computer sometimes hits it in at once.
   const stopped = (done: boolean) => { const { state } = structuredClone(solo); state.balls[1].shot.in = done; return resumeSolo(readSolo(JSON.stringify({ ...solo, state }))!); };
-  expect(race(stopped(true))).toMatchObject({ phase: 'score', number: 1, scores: [0, 1] });
+  expect(race(stopped(true))).toMatchObject({ phase: 'count', number: 1, scores: [0, 0], balls: [{ place: null }, { place: 1, strokes: 1 }] });
   const on = stopped(false);
   expect(race(on)).toMatchObject({ phase: 'count', number: 1, hole: race(solo).hole, scores: [0, 0] });
-  expect(race(on).balls[1].shot).toBeNull();
+  expect(race(on).balls[1]).toMatchObject({ shot: null, strokes: 0 });
   expect([on.id, on.round, nextSolo(on)!.ms > 2900]).toEqual([solo.id, 1, true]);
   for (const game of (Object.keys(GAMES) as GameId[]).filter((id) => id !== 'minigolf')) {
     const other = start(game);
     expect(resumeSolo(other)).toBe(other);
+  }
+});
+
+test('a race saved by the version without strokes is forgotten', () => {
+  const solo = start('minigolf'), { times, ...old } = solo.state;
+  expect(times).toEqual([0, 0]);
+  expect(readSolo(JSON.stringify(solo))).toEqual(solo);
+  expect(readSolo(JSON.stringify({ ...solo, state: old }))).toBeNull();
+});
+
+test('an hour with the app closed adds nothing to the time of a hole, also twice, and other games do not notice a stop', () => {
+  vi.useFakeTimers();
+  const next = (solo: Solo) => { const { ms, next } = nextSolo(solo)!; vi.advanceTimersByTime(ms); return next(); };
+  let solo = next(next(start('minigolf')));
+  for (const played of [1000, 1500]) {
+    vi.advanceTimersByTime(played);
+    const saved = JSON.stringify(stopSolo(solo));
+    vi.advanceTimersByTime(3_600_000);
+    solo = resumeSolo(readSolo(saved)!);
+    expect(solo.stopped).toBeUndefined();
+    solo = next(solo);
+  }
+  expect([soloRoom(solo).view, solo.state.played]).toMatchObject([{ phase: 'play' }, 2500]);
+  vi.useRealTimers();
+  for (const game of (Object.keys(GAMES) as GameId[]).filter((id) => id !== 'minigolf')) {
+    const other = start(game);
+    expect(stopSolo(other)).toBe(other);
   }
 });

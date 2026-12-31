@@ -4,6 +4,8 @@ Aanvulling op [het ontwerp van HomeGames](2026-12-23-homegames-design.md), op [g
 
 **Herwerkt op 28 december 2026.** De eerste versie van dit document ging uit van een kopie zonder het spelen in een groep. Dat bestond intussen, en Bert vroeg uitdrukkelijk hetzelfde systeem als bij Uno. Minigolf gebruikt het dus zoals het is.
 
+**Aangevuld op 30 december 2026.** Sinds versie 0.11.0 tellen de slagen en zijn er zes lange banen bij. Dat staat in [Minigolf op slagen](2026-12-30-minigolf-slagen-design.md). Waar de twee verschillen, geldt dat document: bij wie wint, **Punten**, **Banen**, de richtlijn, de rustige camera en de computer.
+
 Achter elke keuze staat van wie ze komt: **(Bert)** of **(voorstel)**.
 
 ## Waarom
@@ -34,13 +36,15 @@ Precies zoals Uno, Vlaggen raden en Landen raden. (Bert) In de lobby staat er **
 
 1. **Klaarzetten.** Elk toestel laadt de hole en meldt dat het klaar is. Intussen zie je de baan van boven. Als iedereen die er is klaar is, of na 10 seconden, begint het aftellen: 3-2-1.
 2. **Slaan.** Sleep ergens op het veld naar achter en laat los: de bal gaat de andere kant op, en harder naarmate je verder sleept. Sleep je terug naar het begin, dan sla je niet. Met het toetsenbord: links en rechts om te richten, omhoog en omlaag voor de kracht, spatie om te slaan.
-3. **Wachten.** Je slaat pas opnieuw als je bal stilligt. Een bal rolt hoogstens 8 seconden. Slagen tellen niet.
+3. **Wachten.** Je slaat pas opnieuw als je bal stilligt. Een bal rolt hoogstens 8 seconden. Slagen tellen sinds 0.11.0 [wel](2026-12-30-minigolf-slagen-design.md#slagen).
 4. **Water of van de baan.** Je bal ligt na 2 seconden terug waar je sloeg.
 5. **Binnen.** Je ziet je plaats en kijkt mee met wie nog speelt.
 
 De ballen van de anderen rollen doorschijnend mee, met hun eigen kleur en hun naam erboven. Ballen botsen niet.
 
 ### Punten
+
+Vervangen door [Slagen](2026-12-30-minigolf-slagen-design.md#slagen).
 
 - Je krijgt een punt voor elke speler die je achter je laat. Met vijf spelers krijgt de eerste er dus 4 en de tweede 3. Met twee krijgt de eerste er 1 en de andere 0. (voorstel)
 - Zodra de eerste binnen is, heeft de rest nog 20 seconden. Wie dan niet binnen is, krijgt 0 punten. Is er nog maar één speler onderweg, dan stopt de hole meteen. Met twee is de hole dus voorbij zodra er iemand binnen is.
@@ -66,6 +70,8 @@ In een groep zie je het podium dat er al is, en wie de race startte kiest "Nog e
 Je speelt tegen één computerspeler. Die mikt 2 tot 4 seconden per slag, kiest een goede slag uit een aantal pogingen en wijkt dan wat af. Hij kan elke hole in elke versie uitspelen en is te verslaan. Sluit je de app of zet je hem op de achtergrond, dan staat alles stil en gaat de hole later verder na een nieuwe 3-2-1.
 
 ## Banen
+
+Aangevuld met [zes lange banen](2026-12-30-minigolf-slagen-design.md#banen).
 
 Zes zelfgemaakte holes. Elke race kiest er willekeurig, zonder dubbels.
 
@@ -95,7 +101,7 @@ Zes zelfgemaakte holes. Elke race kiest er willekeurig, zonder dubbels.
 
 | Instelling | Standaard |
 |---|---|
-| Richtlijn: waar je bal eerst naartoe rolt | aan |
+| Richtlijn: een paar stippen voor je pijl | aan |
 | Rustige camera: van bovenaf, zonder mee te draaien | uit |
 
 Staat "minder beweging" aan op het toestel, dan is de camera altijd rustig en vallen confetti en golven weg. De ballen en de molen blijven bewegen, want dat is het spel.
@@ -162,7 +168,7 @@ De eerstvolgende vrije versie (0.10.0), met uitleg in `DOCS.md`, `README.md` en 
 
 ## Niet
 
-Botsende ballen, slagen tellen, samen op één scherm, meerdere computerspelers, computerspelers in een groep, aansluiten tijdens een race, een baaneditor en geluid.
+Botsende ballen, slagen tellen (sinds 0.11.0 [wel](2026-12-30-minigolf-slagen-design.md)), samen op één scherm, meerdere computerspelers, computerspelers in een groep, aansluiten tijdens een race, een baaneditor en geluid.
 
 ## Vrij voor de bouwer
 

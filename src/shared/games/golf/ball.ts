@@ -4,15 +4,18 @@
 export type Spot = [x: number, y: number, z: number]; // y is up, the cup lies towards -z
 export type Push = [x: number, z: number]; // length 0..1 is the force
 export interface Feel { gravity: number; friction: number }
+/** A wall that is only there while a blade passes: `shut` of every `every` ms. `late` moves that by less than `every`. */
+export interface Gate { wall: Hole['walls'][number]; every: number; shut: number; late?: number }
 export interface Hole {
   name: string;
+  /** 25 m or more. Every race has one, and from above only a part of it shows. */
+  long?: true;
   start: [number, number]; cup: [number, number];
   /** Height of the ground, or null above the water. Drawing uses it too. */
   ground(x: number, z: number): number | null;
   /** x1, z1, x2, z2 and how high it stands. */
   walls: [number, number, number, number, number][];
-  /** A wall that is only there while a blade passes. */
-  gate?: { wall: Hole['walls'][number]; every: number; shut: number };
+  gates?: Gate[];
   /** From the start to the cup without crossing water or walls. */
   way: [number, number][];
   /** x and z of the smallest box around it. */
@@ -24,6 +27,7 @@ export const STEP = 1 / 120;
 export const RADIUS = 0.12, CUP = 0.3;
 const POWER = 9, FALLS_IN = 4, OFF_WALL = 0.7, OFF_GROUND = 0.45;
 
+export const isShut = ({ every, shut, late = 0 }: Gate, t: number) => (t + every - late) % every < shut;
 export const lie = (hole: Hole, x: number, z: number): Spot => [x, hole.ground(x, z) ?? 0, z];
 
 /** How much the ground rises per metre in x and in z. Beside the edge it counts as level. */
@@ -63,8 +67,8 @@ export function roll(hole: Hole, feel: Feel, from: Spot, push: Push, t: number, 
     // Where the ball would be if nothing held it up.
     y += vy * STEP - (air ? 0 : (feel.gravity * STEP * STEP) / 2);
 
-    const gate = hole.gate && (t + ms) % hole.gate.every < hole.gate.shut ? hole.gate.wall : null;
-    for (const wall of gate ? [...hole.walls, gate] : hole.walls) {
+    const gates = hole.gates?.filter((gate) => isShut(gate, t + ms));
+    for (const wall of gates?.length ? [...hole.walls, ...gates.map((gate) => gate.wall)] : hole.walls) {
       // Most walls are far away. A curve has many and the computer rolls a lot of balls, so they are skipped before taking them apart.
       if ((x < wall[0] - 0.2 && x < wall[2] - 0.2) || (x > wall[0] + 0.2 && x > wall[2] + 0.2) || (z < wall[1] - 0.2 && z < wall[3] - 0.2) || (z > wall[1] + 0.2 && z > wall[3] + 0.2)) continue;
       const [x1, z1, x2, z2, high] = wall;

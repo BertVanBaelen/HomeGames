@@ -1,26 +1,28 @@
 // Draws a hole and its balls. It knows the hole and what to show in the next picture, nothing about the game or React.
 import {
-  BackSide, BufferAttribute, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight,
+  BackSide, BufferAttribute, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, GreaterDepth, Group, HemisphereLight,
   InstancedMesh, Light, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, NeutralToneMapping, PCFShadowMap,
   PerspectiveCamera, PlaneGeometry, PMREMGenerator, Quaternion, ShaderMaterial, SphereGeometry, Sprite, Texture, TorusGeometry, Vector3, WebGLRenderer,
   Scene as World, type Material, type Object3D,
 } from 'three';
-import { ahead } from '../../../shared/games/golf/aim.ts';
-import { roll, type Feel, type Hole, type Push, type Spot } from '../../../shared/games/golf/ball.ts';
-import { crater, decks, hub, jump as jumpMarks, planks, sails, sailTurn, tower, without } from './extras.ts';
+import { ahead, togo } from '../../../shared/games/golf/aim.ts';
+import type { Gate, Hole, Push, Spot } from '../../../shared/games/golf/ball.ts';
+import { dotsAt } from './drag.ts';
+import { cliffs, crater, decks, flanks, flowers, hub, jump as jumpMarks, mountains, planks, rocks, sails, sailTurn, steps, tower, without } from './extras.ts';
 import { untangle, type Tag } from './names.ts';
 import { FULL_QUALITY, judge } from './quality.ts';
 import {
-  around, ballPicture, bank, blob, clouds, CUP, fences, grass, grassMaterial, islands, islets, join, label, mix, paint, RADIUS, shade, sky, smooth, SUN, water, WATER,
+  around, ballPicture, bank, blob, clouds, CUP, fences, grass, grassMaterial, islands, islets, join, label, mix, paint, RADIUS, shade, sky, smooth, SUN, water, WATER, type Islet,
 } from './scenery.ts';
+import { glide } from './view.ts';
 
 /** The name of a ball shows when it is `named` and no other name lies over it. Of those who may, who `leads` always has one. */
 export interface Look { id: number; name: string; colour: string; spot: Spot; mine: boolean; hidden: boolean; named: boolean; leads: boolean }
 export interface Scene {
   /** Builds the hole and draws it once, which takes a while on a slow device. */
-  show(hole: Hole, feel: Feel): void;
-  /** Called before every picture. `t` is how long the hole is being played, in ms. `above`: 1 is the whole hole from above, 0 is behind the ball. `follow` is the ball the camera hangs behind. `still`: waves and clouds do not move. */
-  onFrame: (() => { t: number; balls: Look[]; follow: number; aim: Push | null; guide: boolean; above: number; still: boolean }) | null;
+  show(hole: Hole): void;
+  /** Called before every picture. `t` is how long the hole is being played, in ms. `above`: 1 is from above, 0 is behind the ball. `whole`: from above, 1 is the whole hole, and 0 only a part of a long one. `follow` is the ball the camera goes with. `still`: waves and clouds do not move. */
+  onFrame: (() => { t: number; balls: Look[]; follow: number; aim: Push | null; guide: boolean; above: number; whole: number; still: boolean }) | null;
   /** The direction the camera looks, 0 is towards -z. */
   yaw(): number;
   resize(): void;
@@ -61,24 +63,26 @@ export function createScene(canvas: HTMLCanvasElement, onLost: () => void): Scen
     });
   }
 
-  // The aim: an arrow that grows with the force, and dots where the ball will roll.
+  // The aim: an arrow that grows with the force, and dots in the same direction.
   const PARTS = 14;
   const arrow = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ side: DoubleSide }));
   arrow.geometry.setAttribute('position', new BufferAttribute(new Float32Array((PARTS + 2) * 6), 3));
   arrow.geometry.setIndex(Array.from({ length: PARTS + 1 }, (_, i) => [2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2]).flat());
-  const dots = new InstancedMesh(new SphereGeometry(0.05, 10, 8), new MeshBasicMaterial({ color: '#ffffff' }), 64);
+  const dots = new InstancedMesh(new SphereGeometry(0.05, 10, 8), new MeshBasicMaterial({ color: '#ffffff' }), 5);
   arrow.frustumCulled = dots.frustumCulled = false;
   world.add(arrow, dots);
   let aimed = '';
 
-  interface Stage { hole: Hole; feel: Feel; group: Group; water: ShaderMaterial; clouds: Object3D; pole: Object3D; flag: Mesh; mill: Mill | null }
+  interface Stage { hole: Hole; group: Group; water: ShaderMaterial; clouds: Object3D; pole: Object3D; flag: Mesh; mills: Mill[]; way: { x: number; z: number }[] }
   /** `front` is on the player's side of the gate when it is above 0. */
-  interface Mill { gate: NonNullable<Hole['gate']>; sails: Object3D; material: Material; front(at: Vector3): number }
+  interface Mill { gate: Gate; sails: Object3D; material: Material; front(at: Vector3): number }
   let stage: Stage | null = null;
   interface Ball { name: string; group: Group; ball: Mesh; shade: Mesh<BufferGeometry, MeshBasicMaterial>; label: Sprite | null; tag: Tag; at: Vector3; sunk: number; from: Vector3; picture: number }
   const balls = new Map<number, Ball>(), tags: Tag[] = [];
   // Forty balls share their shape, and those of one colour also their picture.
   const sphere = new SphereGeometry(RADIUS, 32, 20), round = new CircleGeometry(RADIUS * 1.5, 20).rotateX(-Math.PI / 2), dark = shade(), coats = new Map<string, MeshStandardMaterial>();
+  /** Your own ball through a wall, because near one the camera often looks over the outside. A mill comes later and becomes see-through by itself. A little nearer, because a device that rounds differently would else draw it over the ball itself. */
+  const through = new MeshBasicMaterial({ transparent: true, opacity: 0.75, depthFunc: GreaterDepth, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   /** Counts the pictures, to find the balls that are no longer there. */
   let pictures = 0;
   function coat(colour: string, mine: boolean) {
@@ -108,6 +112,10 @@ export function createScene(canvas: HTMLCanvasElement, onLost: () => void): Scen
       const tag = { x: 0, y: 0, wide: 0, tall: 0, rank: Infinity, shown: false };
       it = { name: look.name, group: new Group(), ball, shade: under, label: look.mine || !look.name ? null : label(look.name, look.colour), tag, at: new Vector3(NaN), sunk: 0, from: new Vector3(), picture: 0 };
       it.group.add(ball, under);
+      if (look.mine) {
+        through.map = ball.material.map;
+        ball.add(new Mesh(sphere, through));
+      }
       if (it.label) it.group.add(it.label);
       world.add(it.group);
       balls.set(look.id, it);
@@ -138,6 +146,8 @@ export function createScene(canvas: HTMLCanvasElement, onLost: () => void): Scen
     it.ball.position.copy(to).setY(to.y + (size - 1) * RADIUS);
     it.label?.position.copy(to);
     it.shade.visible = ground !== null && it.sunk === 0;
+    // Also while it flies over the water, but not in the cup.
+    for (const part of it.ball.children) part.visible = it.sunk === 0;
     if (it.shade.visible) {
       it.shade.position.set(x, ground! + 0.012, z);
       it.shade.quaternion.setFromUnitVectors(UP, up);
@@ -167,11 +177,11 @@ export function createScene(canvas: HTMLCanvasElement, onLost: () => void): Scen
     for (const look of looks) { const { label, tag } = balls.get(look.id)!; if (label) label.visible = tag.shown; }
   }
 
-  function drawAim(ball: Look | undefined, aim: Push | null, guide: boolean, t: number) {
+  function drawAim(ball: Look | undefined, aim: Push | null, guide: boolean) {
     arrow.visible = !!ball && !!aim;
     dots.visible = arrow.visible && guide;
     if (!ball || !aim) return;
-    const { hole, feel } = stage!, key = [...ball.spot, ...aim, guide, hole.gate ? t : 0].join();
+    const key = [...ball.spot, ...aim, guide].join();
     if (key === aimed) return;
     aimed = key;
     const force = Math.hypot(...aim), ux = aim[0] / force, uz = aim[1] / force, [x, y, z] = ball.spot;
@@ -187,29 +197,30 @@ export function createScene(canvas: HTMLCanvasElement, onLost: () => void): Scen
     arrow.material.color.lerpColors(new Color('#ffd23e'), new Color('#ff3d2e'), force);
     if (!guide) return;
     const matrix = new Matrix4();
-    let [bx, , bz] = ball.spot, vx = 0, vz = 0, gone = 0, n = 0, bounced = false;
-    roll(hole, feel, ball.spot, aim, t, ([px, py, pz]) => {
-      const mx = px - bx, mz = pz - bz;
-      // Only a bounce changes the speed this much in one step.
-      if ((vx || vz) && Math.hypot(mx - vx, mz - vz) > 0.005) bounced = true;
-      if (bounced || n === dots.count) return;
-      [bx, bz, vx, vz] = [px, pz, mx, mz];
-      gone += Math.hypot(mx, mz);
-      if (gone < long + 0.35 + n * 0.3) return;
-      dots.setMatrixAt(n++, matrix.makeScale(1, 1, 1).setPosition(px, py + 0.06, pz));
+    dotsAt(stage!.hole, x, z, ux, uz, 0.2 + long).forEach((dot, i) => {
+      const size = dot?.size ?? 0;
+      dots.setMatrixAt(i, matrix.makeScale(size, size, size).setPosition(dot?.x ?? 0, (dot?.y ?? 0) + 0.05, dot?.z ?? 0));
     });
-    for (matrix.makeScale(0, 0, 0); n < dots.count; n++) dots.setMatrixAt(n, matrix);
     dots.instanceMatrix.needsUpdate = true;
   }
 
   // The camera hangs behind `focus`, looks along `turn` and is `far` (0..1) from it.
   const focus = new Vector3();
   let turn = 0, far = 1, jump = true, followed = -1, glides = false;
-  function drawView(ball: Look | undefined, above: number, aiming: boolean, dt: number) {
+  /** The part of a long hole that shows from above, null when none did yet. */
+  let seen: Hole['box'] | null = null;
+  /** What shows from above. A part of a long hole goes along with the ball. */
+  function shown(ball: Look | undefined, whole: number, dt: number) {
+    const { hole, way } = stage!;
+    if (!hole.long) return hole.box;
+    seen = glide(seen, hole, way, ball?.spot, whole, dt);
+    return (seen ?? hole.box).map((side, i) => mix(side, hole.box[i], whole)) as Hole['box'];
+  }
+  function drawView(ball: Look | undefined, above: number, whole: number, aiming: boolean, dt: number) {
     if (above < 1) follow(ball, aiming, dt);
     else { turn = 0; jump = true; }
-    if (above === 0) return;
-    const [x1, z1, x2, z2] = stage!.hole.box, middle = new Vector3((x1 + x2) / 2, 0, (z1 + z2) / 2), low = camera.position.clone(), look = camera.quaternion.clone();
+    if (above === 0) { seen = null; return; }
+    const [x1, z1, x2, z2] = shown(ball, whole, dt), middle = new Vector3((x1 + x2) / 2, 0, (z1 + z2) / 2), low = camera.position.clone(), look = camera.quaternion.clone();
     camera.rotation.set(-1.08, 0, 0);
     // As close as possible with everything in the picture.
     const up = Math.tan((camera.fov * Math.PI) / 360), back = camera.quaternion.clone().invert();
@@ -224,7 +235,7 @@ export function createScene(canvas: HTMLCanvasElement, onLost: () => void): Scen
   function follow(ball: Look | undefined, aiming: boolean, dt: number) {
     const { hole } = stage!, tall = camera.aspect < 1;
     if (ball && (jump || !aiming)) {
-      const [x, y, z] = ball.spot, dx = hole.cup[0] - x, dz = hole.cup[1] - z, left = Math.hypot(dx, dz);
+      const [x, y, z] = ball.spot, dx = hole.cup[0] - x, dz = hole.cup[1] - z, left = hole.long ? togo(hole, ball.spot) : Math.hypot(dx, dz);
       const soon = (speed: number) => (jump ? 1 : 1 - Math.exp(-speed * dt));
       // It lags behind a fast ball, and only turns once that slows down: else it swings around when the ball shoots past the cup.
       const place = new Vector3(x, y, z), behind = focus.distanceTo(place);
@@ -309,10 +320,10 @@ export function createScene(canvas: HTMLCanvasElement, onLost: () => void): Scen
     for (const look of next.balls) drawBall(look, next.above, dt);
     for (const [id, it] of balls) if (it.picture !== pictures) { drop(it); balls.delete(id); }
     const mine = next.balls.find((look) => look.mine), watched = next.balls.find((look) => look.id === next.follow);
-    drawAim(mine, next.aim, next.guide, next.t);
-    drawView(watched, next.above, !!next.aim, dt);
+    drawAim(mine, next.aim, next.guide);
+    drawView(watched, next.above, next.whole, !!next.aim, dt);
     drawNames(next.balls, balls.get(next.follow));
-    if (stage!.mill) drawMill(stage!.mill, watched, next.t, dt);
+    for (const mill of stage!.mills) drawMill(mill, watched, next.t, dt);
     if (!next.still) waves += dt;
     stage!.water.uniforms.uTime.value = waves;
     stage!.clouds.position.x = 2.5 * Math.sin(waves * 0.05);
@@ -331,12 +342,12 @@ export function createScene(canvas: HTMLCanvasElement, onLost: () => void): Scen
 
   const scene: Scene = {
     onFrame: null,
-    show(hole, feel) {
+    show(hole) {
       if (stage) free(stage.group);
       for (const it of balls.values()) drop(it);
       balls.clear();
       const bridges = decks(hole), bare = without(hole, bridges);
-      const group = new Group(), { geometry, edges } = grass(bare), near = around(bare, edges), places = islets(hole.box), { land, trees } = islands(places);
+      const group = new Group(), { geometry, edges } = grass(bare), near = around(bare, edges), places = islets(hole), { land, trees } = islands(places), stones = rocks(hole, places);
       const add = <M extends Mesh>(mesh: M, shadow: '' | 'casts' | 'catches' | 'both' = '') => {
         mesh.castShadow = shadow === 'casts' || shadow === 'both';
         mesh.receiveShadow = shadow === 'catches' || shadow === 'both';
@@ -346,15 +357,17 @@ export function createScene(canvas: HTMLCanvasElement, onLost: () => void): Scen
       add(new Mesh(geometry, grassMaterial(hole, crater(hole))), 'both');
       add(new Mesh(bank(near), new MeshLambertMaterial({ vertexColors: true })), 'catches');
       const wood = () => new MeshStandardMaterial({ vertexColors: true, roughness: 0.55, envMap: shine.texture, envMapIntensity: 0.25 });
-      // Walls as high as the mill belong to it.
-      const tall = hole.gate ? hole.walls.filter((wall) => wall[4] >= hole.gate!.wall[4]) : [], low = hole.walls.filter((wall) => !tall.includes(wall));
+      const gates = hole.gates ?? [], tall = gates.map((gate) => flanks(hole, gate)), low = hole.walls.filter((wall) => !tall.flat().includes(wall));
       if (low.length) add(new Mesh(fences(hole, low), wood()), 'both');
       if (bridges.length) add(new Mesh(planks(hole, bridges), wood()), 'both');
       const marks = jumpMarks(hole);
       if (marks) add(new Mesh(marks, wood()), 'catches');
-      let mill: Mill | null = null;
-      if (hole.gate) {
-        const { gate } = hole, [ax, az, bx, bz] = gate.wall, x = (ax + bx) / 2, z = (az + bz) / 2, material = wood();
+      const matt = () => new MeshLambertMaterial({ vertexColors: true }), bed = flowers(hole), peaks = mountains(hole);
+      if (bed) add(new Mesh(bed, matt()), 'catches');
+      if (stones.length) add(new Mesh(cliffs(stones), matt()), 'both');
+      if (peaks) add(new Mesh(peaks, matt()));
+      const mills = gates.map((gate, i): Mill => {
+        const [ax, az, bx, bz] = gate.wall, x = (ax + bx) / 2, z = (az + bz) / 2, material = wood();
         // From the start, as a change would need a new shader. Drawn last, so everything shows through it.
         material.transparent = true;
         // Its front looks at the start.
@@ -367,16 +380,16 @@ export function createScene(canvas: HTMLCanvasElement, onLost: () => void): Scen
         turning.castShadow = turning.receiveShadow = true;
         place.add(add(new Mesh(tower(gate), material), 'both'), turning);
         group.add(place);
-        if (tall.length) place.attach(add(new Mesh(fences(hole, tall), material), 'both'));
+        if (tall[i].length) place.attach(add(new Mesh(fences(hole, tall[i]), material), 'both'));
         for (const part of place.children) part.renderOrder = 1;
-        mill = { gate, sails: turning, material, front: (at) => (at.x - x) * across.x + (at.z - z) * across.z };
-      }
+        return { gate, sails: turning, material, front: (at) => (at.x - x) * across.x + (at.z - z) * across.z };
+      });
       add(new Mesh(land, new MeshLambertMaterial({ vertexColors: true })), 'catches');
       // Round trees with a hard shadow on themselves look broken.
       add(new Mesh(trees, new MeshLambertMaterial({ vertexColors: true })), 'casts');
-      const sea = add(water(near, places));
+      const sea = add(water(near, [...places, ...stones.map(([x, z, r]): Islet => [x, z, r - 0.1])]));
       sea.position.set((hole.box[0] + hole.box[2]) / 2, WATER, (hole.box[1] + hole.box[3]) / 2);
-      const fluffy = add(new Mesh(clouds(hole.box), new MeshLambertMaterial({ vertexColors: true, emissive: '#bcd9f5', emissiveIntensity: 0.55 })));
+      const fluffy = add(new Mesh(clouds(hole), new MeshLambertMaterial({ vertexColors: true, emissive: '#bcd9f5', emissiveIntensity: 0.55 })));
 
       const [x, z] = hole.cup, y = hole.ground(x, z) ?? 0;
       add(new Mesh(join([paint(new CylinderGeometry(CUP, CUP, 0.32, 32, 1, true), '#2a3050', x, y - 0.16, z), paint(new CircleGeometry(CUP, 32).rotateX(Math.PI / 2), '#141833', x, y - 0.32, z)]), new MeshBasicMaterial({ vertexColors: true, side: BackSide })));
@@ -388,16 +401,22 @@ export function createScene(canvas: HTMLCanvasElement, onLost: () => void): Scen
       pole.add(flag);
       pole.position.set(x, y, z);
       world.add(group);
-      stage = { hole, feel, group, water: sea.material, clouds: fluffy, pole, flag, mill };
+      stage = { hole, group, water: sea.material, clouds: fluffy, pole, flag, mills, way: [...steps(hole)] };
 
       // The shadows cover the hole and a little around it.
-      const middle = new Vector3((hole.box[0] + hole.box[2]) / 2, 0, (hole.box[1] + hole.box[3]) / 2);
-      const reach = Math.hypot(hole.box[2] - hole.box[0], hole.box[3] - hole.box[1]) / 2 + 1.5, eye = sun.shadow.camera;
+      const wide = hole.box[2] - hole.box[0], deep = hole.box[3] - hole.box[1], middle = new Vector3((hole.box[0] + hole.box[2]) / 2, 0, (hole.box[1] + hole.box[3]) / 2);
+      const reach = Math.hypot(wide, deep) / 2 + 1.5, eye = sun.shadow.camera;
       sun.target.position.copy(middle);
       sun.position.copy(middle).addScaledVector(SUN, 30);
-      [eye.left, eye.right, eye.bottom, eye.top, eye.near, eye.far] = [-reach, reach, -reach, reach, 1, 60];
+      // For a long one only what the sun sees of it, with room for a mill, and as sharp as for a short one: a point of 1.1 cm. Larger when that would take more than 1.5 times the memory of a short one.
+      const right = new Vector3().crossVectors(UP, SUN).normalize(), top = new Vector3().crossVectors(SUN, right);
+      const half = (to: Vector3, room: number) => (hole.long ? (Math.abs(to.x) * wide + Math.abs(to.z) * deep) / 2 + room : reach), [w, h] = [half(right, 1.5), half(top, 3.5)];
+      const point = Math.max(0.011, Math.sqrt((4 * w * h) / (1.5 * 2048 ** 2))), points = (half: number) => (hole.long ? Math.floor((2 * half) / point) : 2048);
+      [eye.left, eye.right, eye.bottom, eye.top, eye.near, eye.far] = [-w, w, -h, h, 1, 60];
       eye.updateProjectionMatrix();
+      sun.shadow.mapSize.set(points(w), points(h));
       jump = true;
+      seen = null;
       aimed = '';
       count = -30;
       total = 0;
@@ -414,7 +433,7 @@ export function createScene(canvas: HTMLCanvasElement, onLost: () => void): Scen
       cancelAnimationFrame(request);
       canvas.removeEventListener('webglcontextlost', lost);
       free(world);
-      for (const it of [sphere, round, dark, ...[...coats.values()].flatMap((it) => [it, it.map!])]) it.dispose();
+      for (const it of [sphere, round, dark, through, ...[...coats.values()].flatMap((it) => [it, it.map!])]) it.dispose();
       shine.dispose();
       renderer.dispose();
       // A page may have only a few of these, and else it waits for the browser to clean up.

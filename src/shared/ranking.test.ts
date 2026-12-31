@@ -29,3 +29,7 @@ test('a second look tells equal scores apart, and only those; equal there too is
   expect(places('hhhhh', { scores: [3, 5, 5, 3, 3], ties: [2, none, 4, none, none] })).toEqual([[2, 1], [1, 2], [0, 3], [3, 4], [4, 4]]);
   expect(places('hgh', { scores: [0, 0, 0], ties: [none, 1, none] })).toEqual([[0, 1], [2, 1]]);
 });
+test('in golf the fewest strokes win, then the least time, and who left does not count', () => {
+  expect(places('hhh', { scores: [12, 11, 12], ties: [900, 5000, 800], fewest: true })).toEqual([[1, 1], [2, 2], [0, 3]]);
+  expect(places('hgh', { scores: [12, 0, 11], ties: [900, 0, 800], fewest: true })).toEqual([[2, 1], [0, 2]]);
+});

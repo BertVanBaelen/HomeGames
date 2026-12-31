@@ -1,6 +1,6 @@
 {
   "name": "homegames",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "private": true,
   "description": "Playful two-player games website for Home Assistant",
   "license": "MIT",
@@ -14,7 +14,9 @@
     "build": "vite build",
     "typecheck": "tsc",
     "test": "vitest run src",
-    "e2e": "vitest run e2e --exclude e2e/minigolf.test.ts --exclude e2e/zeeslag.test.ts --maxConcurrency=2 && vitest run e2e/minigolf.test.ts e2e/zeeslag.test.ts"
+    "e2e": "npm run e2e:rest && npm run e2e:3d",
+    "e2e:rest": "vitest run e2e --exclude e2e/minigolf.test.ts --exclude e2e/zeeslag.test.ts --maxConcurrency=2",
+    "e2e:3d": "vitest run e2e/minigolf.test.ts e2e/zeeslag.test.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.6",

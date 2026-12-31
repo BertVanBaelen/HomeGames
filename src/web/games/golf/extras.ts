@@ -1,14 +1,13 @@
-// What makes a hole special: its bridge, its jump, its crater and its mill. All of it is found in the data of the hole.
-import { BoxGeometry, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, SphereGeometry } from 'three';
+// What makes a hole special: its bridge, its jump, its crater, its mill, its flowers, its rocks and its mountains. All of it is found in the data of the hole.
+import { BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, SphereGeometry } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import type { Hole } from '../../../shared/games/golf/ball.ts';
-import { blob, join, paint } from './scenery.ts';
+import type { Gate, Hole } from '../../../shared/games/golf/ball.ts';
+import { blob, join, paint, WATER, type Islet } from './scenery.ts';
 
-type Gate = NonNullable<Hole['gate']>;
 interface Deck { x: number; z: number; ux: number; uz: number; long: number; half: number }
 
 /** Every cm of the way, with its direction. */
-function* steps({ way }: Hole) {
+export function* steps({ way }: Hole) {
   for (let i = 1; i < way.length; i++) {
     const [ax, az] = way[i - 1], [bx, bz] = way[i], length = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / length, uz = (bz - az) / length;
     for (let s = 0; s < length; s += 0.01) yield { x: ax + ux * s, z: az + uz * s, ux, uz };
@@ -112,11 +111,93 @@ export function crater(hole: Hole) {
   return edges.every(({ deep }) => deep > 0.3) ? edges.reduce((sum, { far }) => sum + far, 0) / 4 : 0;
 }
 
+/** From 0 to 1, always the same for the same `i`. */
+const chance = (i: number) => (Math.sin(i * 12.9898) * 43758.5453) % 1 / 2 + 0.5;
+
+/** Flowers on every slope that goes down behind a wall, flat enough to roll over. Null when there is none. */
+export function flowers(hole: Hole) {
+  const parts: BufferGeometry[] = [];
+  for (const [ax, az, bx, bz] of hole.walls) {
+    const length = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / length, uz = (bz - az) / length;
+    const high = (along: number, aside: number) => hole.ground(ax + ux * along - uz * aside, az + uz * along + ux * aside);
+    for (const side of [-1, 1]) {
+      const here = high(length / 2, 0.05 * side), low = high(length / 2, 2 * side);
+      if (here === null || low === null || high(length / 2, -0.05 * side) === null || here - low < 0.5) continue;
+      for (let i = 0; i < length * 16; i++) {
+        const along = 0.15 + (length - 0.3) * chance(i), aside = side * (0.25 + 1.6 * chance(i + 500));
+        const x = ax + ux * along - uz * aside, z = az + uz * along + ux * aside, size = 0.07 + 0.04 * chance(i + 900);
+        const flat = (r: number, up: number, colour: string) => {
+          const round = new CircleGeometry(r, 10).rotateX(-Math.PI / 2).translate(x, 0, z), at = round.getAttribute('position');
+          for (let k = 0; k < at.count; k++) at.setY(k, (hole.ground(at.getX(k), at.getZ(k)) ?? 0) + up);
+          round.computeVertexNormals();
+          parts.push(paint(round, colour));
+        };
+        flat(size, 0.016, ['#ffffff', '#ff8fb3', '#ffe14d', '#c79bff'][i % 4]);
+        flat(size * 0.42, 0.022, i % 4 === 2 ? '#ff8a3d' : '#ffc831');
+      }
+    }
+  }
+  return parts.length ? join(parts) : null;
+}
+
+type Rock = [...Islet, high: number];
+/** Where rocks stand in the water when a hole has no walls: low ones beside the way, and high ones so far off that the camera never comes there. */
+export function rocks(hole: Hole, places: Islet[]) {
+  const found: Rock[] = [], way = [...steps(hole)];
+  if (hole.walls.length) return found;
+  for (const [every, aside, size, tall] of [[210, 2.8, 0.6, 0.9], [340, 6.8, 1.7, 2.8]]) for (let i = 40; i < way.length; i += every) for (const side of [-1, 1]) {
+    const luck = chance(i * side), { x, z, ux, uz } = way[Math.min(way.length - 1, i + Math.floor(60 * luck))], far = aside * (1 + 0.45 * luck);
+    const rx = x - uz * far * side, rz = z + ux * far * side, r = size * (0.5 + 0.8 * chance(i * side + 7));
+    // At the inside of a bend another part of the way is nearer.
+    if (way.some((step) => Math.hypot(step.x - rx, step.z - rz) < far - 0.3) || [...places, ...found].some(([ax, az, ar]) => Math.hypot(ax - rx, az - rz) < ar + r + 0.4)) continue;
+    found.push([rx, rz, r, tall * (0.5 + chance(i + side))]);
+  }
+  return found;
+}
+/** Layers of red stone, no two rocks of the same shape. */
+export const cliffs = (places: Rock[]) => join(places.flatMap(([x, z, r, high], n) => {
+  const layers = Math.round(high / 0.28) + 1, wide = (k: number) => r * (1.1 - (0.3 * k) / layers + 0.22 * (chance(n * 9 + k) - 0.5));
+  return Array.from({ length: layers }, (_, i) => {
+    const layer = new CylinderGeometry(wide(i) * 0.9, wide(i), high / layers + 0.01, 20), at = layer.getAttribute('position');
+    for (let k = 0; k < at.count; k++) {
+      const a = Math.atan2(at.getZ(k), at.getX(k)), out = 1 + 0.14 * Math.sin(2 * a + n) + 0.08 * Math.sin(3 * a + 2 * n);
+      at.setXYZ(k, at.getX(k) * out, at.getY(k), at.getZ(k) * out);
+    }
+    layer.computeVertexNormals();
+    return paint(layer, ['#cf7043', '#e39360', '#bd6340', '#efad78'][(i + n) % 4], x, WATER - 0.1 + ((i + 0.5) * high) / layers, z);
+  });
+}));
+
+/** Mountains with snow behind a hole that goes over a pass. Null for every other one. */
+export function mountains(hole: Hole) {
+  const { way, box: [x1, z1, x2] } = hole, high = ([x, z]: Hole['cup']) => hole.ground(x, z) ?? 0, top = Math.max(...way.map(high));
+  if (!hole.long || top - Math.max(high(hole.start), high(hole.cup)) < 1) return null;
+  const rock = new Color('#b3c0dc'), dark = new Color('#9aa9cb'), snow = new Color('#ffffff'), colour = new Color();
+  return join([[x1 - 2, z1 - 22, 7, 6.5], [x1 + 6, z1 - 30, 9, 9], [x2 + 4, z1 - 21, 7, 6], [x2 + 17, z1 - 18, 8, 7.5], [x1 - 16, z1 - 17, 7, 7]].map(([x, z, r, tall], n) => {
+    const peak = new ConeGeometry(r, tall, 14, 7).translate(0, tall / 2, 0), at = peak.getAttribute('position');
+    for (let i = 0; i < at.count; i++) {
+      const [px, y, pz] = [at.getX(i), at.getY(i), at.getZ(i)], by = 0.78 + 0.44 * chance(Math.round(Math.atan2(pz, px) * 7 + 40) % 44 + Math.round(y * 5) * 3 + n * 17);
+      if (y < tall - 0.01) at.setXYZ(i, px * by, y, pz * by);
+    }
+    // Flat sides, each in one colour.
+    const flat = paint(peak.toNonIndexed(), '#ffffff', x, WATER - 0.1, z), place = flat.getAttribute('position'), colours = flat.getAttribute('color');
+    for (let i = 0; i < place.count; i += 3) {
+      const y = (place.getY(i) + place.getY(i + 1) + place.getY(i + 2)) / 3 / tall;
+      colour.copy(y + 0.16 * chance(i + n) > 0.5 ? snow : chance(i) > 0.5 ? rock : dark);
+      for (let k = 0; k < 3; k++) colour.toArray(colours.array, (i + k) * 3);
+    }
+    flat.computeVertexNormals();
+    return flat;
+  }));
+}
+
 // --- The mill, drawn around its own middle: x along the wall, z towards the player ---
 
 const SAILS = 4;
 /** How far the sails are turned at `t`. One of them covers the middle of the opening exactly while the gate is shut. */
-export const sailTurn = ({ every, shut }: Gate, t: number) => (-((t - shut / 2) / every) * 2 * Math.PI) / SAILS;
+export const sailTurn = ({ every, shut, late = 0 }: Gate, t: number) => (-((t - late - shut / 2) / every) * 2 * Math.PI) / SAILS;
+/** The walls beside the opening, which belong to the mill. */
+export const flanks = ({ walls }: Hole, { wall: [ax, az, bx, bz] }: Gate) => walls.filter(([cx, cz, dx, dz]) => (cx === bx && cz === bz) || (dx === ax && dz === az));
 /** How high the middle of the sails is. */
 export const hub = ({ wall }: Gate) => wall[4] + 0.35;
 

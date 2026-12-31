@@ -152,6 +152,8 @@ export interface GolfBall {
   shot: { from: Spot; push: Push; t: number; ms: number; in: boolean; lost: boolean } | null;
   place: number | null; // 1 for who was first in this hole
   gone: boolean;
+  /** In this hole, with the one that rolls. */
+  strokes: number;
 }
 export interface GolfView {
   phase: 'load' | 'count' | 'play' | 'score' | 'done';
@@ -162,13 +164,15 @@ export interface GolfView {
   total: number;
   /** How long this phase already lasts. */
   ms: number;
-  /** Of the 20 seconds. */
+  /** Of the 60 seconds. */
   left: number | null;
   balls: GolfBall[];
-  /** Points by seat, 0 for who left. */
+  /** Strokes by seat of the holes that are over, 0 for who left. */
   scores: number[];
-  /** By seat, for equal points: the place in this hole, `Number.MAX_SAFE_INTEGER` without one. */
+  /** By seat, for equal strokes: how many ms those holes took. */
   ties: number[];
+  /** Tells the ranking that the lowest score wins. */
+  fewest: true;
 }
 
 export type Presence = 'online' | 'playing' | 'offline';

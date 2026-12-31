@@ -42,7 +42,7 @@ test.each(Object.entries(holes))('no wood stands where a ball can be: %s', (_, o
   expect(deepest).toBe(0);
 });
 
-test.each(Object.entries(HOLES))('no wood stands where a ball can be on a real hole: %s', (_, on) => {
+test.each(Object.entries(HOLES).filter(([, { walls }]) => walls.length))('no wood stands where a ball can be on a real hole: %s', (_, on) => {
   const at = fences(on).getAttribute('position'), touches: number[][] = [];
   for (let i = 0; i < at.count; i++) {
     const x = at.getX(i), z = at.getZ(i);

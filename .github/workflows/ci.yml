@@ -28,8 +28,27 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+
+  # In two parts, because together they take almost the 15 minutes. Drawing 3D without a graphics card slows down the others.
+  e2e:
+    name: e2e (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [rest, 3d]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
       # The runner comes with Chrome.
-      - run: npm run build && npm run e2e
+      - run: npm run build && npm run e2e:${{ matrix.part }}
 
   image:
     runs-on: ubuntu-latest
@@ -59,7 +78,7 @@ jobs:
   # Publishes the version in homegames/config.yaml once everything passed on main.
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [test, image]
+    needs: [test, e2e, image]
     permissions:
       contents: write
       packages: write

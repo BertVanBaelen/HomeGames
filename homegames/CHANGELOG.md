@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.0
+
+- Minigolf telt nu slagen: wie over alle holes samen de minste slagen nodig heeft, wint. Bij evenveel slagen wint de snelste.
+- Iedereen mag de hole uitspelen. Zodra de eerste klaar is, heeft de rest nog 60 seconden.
+- Zes nieuwe, langere banen: Slang, Terrassen, Eilanden, Dubbele molen, Kloof en Bergpas.
+- De stippen voor je bal tonen enkel nog de richting. Hoe hard je moet slaan, schat je zelf in.
+- De computer maakt meer fouten, zodat je hem ook op slagen kunt kloppen.
+
 ## 0.10.0
 
 - Nieuw spel: Minigolf, een race in 3D. Sleep naar achter, laat los en probeer als eerste binnen te zijn.

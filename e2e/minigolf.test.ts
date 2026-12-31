@@ -4,6 +4,7 @@ import { aim } from '../src/shared/games/golf/aim.ts';
 import { lie } from '../src/shared/games/golf/ball.ts';
 import { FEELS, HOLES } from '../src/shared/games/golf/holes.ts';
 import { minigolf, type GolfState } from '../src/shared/games/minigolf.ts';
+import type { GolfView } from '../src/shared/protocol.ts';
 import { startSolo } from '../src/shared/solo.ts';
 import { FULL } from '../src/web/games/golf/drag.ts';
 import { fits } from './fits.ts';
@@ -51,15 +52,31 @@ async function flat(page: Page) {
     return Math.max(...colours.values()) / all.length;
   }, png.toString('base64'));
 }
-/** A race on these holes, which goes on when the page opens. The computer has left: it can end a hole after 12 seconds, and a slow device needs longer for a test. */
-async function race(page: Page, holes: string[]) {
-  const solo = startSolo({ game: 'minigolf', region: null, type: 'klassiek' }), state: GolfState = { ...solo.state, holes, balls: solo.state.balls.map((b: object, seat: number) => ({ ...b, at: lie(HOLES[holes[0]], ...HOLES[holes[0]].start), gone: seat === 1 })) };
-  await page.evaluate(([solo, settings]) => {
-    localStorage.setItem('solo', solo);
-    localStorage.setItem('settings:noor', settings);
-  }, [JSON.stringify({ ...solo, state }), JSON.stringify({ minigolf: { calm: true } })]);
+/** The race on these holes, with every ball at the start of the first one. */
+const on = (s: GolfState, holes: string[]): GolfState => ({ ...s, holes, balls: s.balls.map((b) => ({ ...b, at: lie(HOLES[holes[0]], ...HOLES[holes[0]].start) })) });
+/** Short ones without a mill or much water, for a race to the end. */
+const SHORT = ['heuvel', 'bocht', 'schans'];
+/** Every race with others gets the short holes. */
+function short() {
+  const { start } = minigolf;
+  vi.spyOn(minigolf, 'start').mockImplementation((...how) => on(start(...how), SHORT));
+  onTestFinished(() => void vi.restoreAllMocks());
+}
+/** They look from above, as `pull` expects. Before the race opens. */
+const calm = (page: Page) => page.evaluate(() => { for (const who of ['noor', 'sam', 'guest']) localStorage.setItem(`settings:${who}`, '{"minigolf":{"calm":true}}'); });
+/** A race on these holes, which goes on when the page opens, from above. Without the computer: once that is done the hole ends after 60 seconds, and a slow device may need longer for a test. With it the settings stay as they are. */
+async function race(page: Page, holes: string[], computer = false) {
+  const solo = startSolo({ game: 'minigolf', region: null, type: 'klassiek' }), state = on(solo.state, holes);
+  state.balls[1].gone = !computer;
+  if (!computer) await calm(page);
+  await page.evaluate((solo) => localStorage.setItem('solo', solo), JSON.stringify({ ...solo, state }));
   await page.reload();
 }
+/** What happens when nobody can see the page any more, or again. */
+const hide = (page: Page, hidden: boolean) => page.evaluate((hidden) => {
+  Object.defineProperty(document, 'hidden', { configurable: true, value: hidden });
+  document.dispatchEvent(new Event('visibilitychange'));
+}, hidden);
 
 test('against the computer to the end, and again', async () => {
   const [{ page }] = await players('noor');
@@ -67,23 +84,31 @@ test('against the computer to the end, and again', async () => {
   await button(page, 'Instellingen').click();
   await page.getByRole('switch', { name: 'Rustige camera van bovenaf' }).check();
   await button(page, 'Klaar').click();
-  await button(page, 'Tegen de computer').click();
+  await race(page, SHORT, true);
   await page.getByText('Hole 1 van 3').waitFor();
   await free(page);
   await page.getByText('Sleep en laat los').waitFor();
   await fits(page, 'the race');
+  // The scores show for 4 seconds. Nobody sees the page from the moment they do, so they stay until this test has looked.
+  await page.evaluate(() => new MutationObserver((_, watch) => {
+    if (!document.querySelector('canvas[data-phase=score]')) return;
+    watch.disconnect();
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }).observe(document.body, { subtree: true, attributeFilter: ['data-phase'] }));
   let scored = false;
   for (;;) {
-    await field(page, '[data-can=true]').or(again(page)).first().waitFor({ timeout: 60_000 });
+    await field(page, '[data-can=true]').or(again(page)).first().waitFor({ timeout: 90_000 });
     if (await again(page).count()) break;
     await hit(page);
     if (scored) continue;
-    // Whoever is in first, the scores show between two holes.
-    await field(page, '[data-can=true]').or(field(page, '[data-phase=score]')).first().waitFor();
+    // Who is in waits for the computer.
+    await field(page, '[data-can=true]').or(field(page, '[data-phase=score]')).first().waitFor({ timeout: 90_000 });
     if (!(await field(page, '[data-phase=score]').count())) continue;
     scored = true;
-    await page.getByText(/^(Je bent eerste!|De computer is eerste)$/).waitFor();
+    await page.getByText(/^(Jij|Computer): \d+ slag(en)?$/).waitFor();
     await fits(page, 'the scores');
+    await hide(page, false);
   }
   expect(scored).toBe(true);
   await page.getByText(/^(Gewonnen!|De computer wint)$/).waitFor();
@@ -134,31 +159,63 @@ test('the keyboard hits, and the ball stays there after a reload and while nobod
   await page.waitForFunction(() => { const [x, z] = document.querySelector('canvas')!.dataset.ball!.split(',').map(Number); return x > 0 && z < 0; });
   await free(page);
 
-  // In the middle of the hole it counts down again, and the ball lies where it was. The countdown of 3 seconds starts
-  // before there is anything to draw on, so a slow page never shows it. It stays in the number of phases: one for the countdown, one for playing.
-  const saved = () => page.evaluate(() => localStorage.getItem('solo')!), run = async () => JSON.parse(await saved()).state.run;
-  const there = await ball(page), runs = await run();
-  await page.reload();
+  // Closed in the middle of the hole. When it opens it counts down again, the ball lies where it was, and only the time that somebody played counts.
+  // The countdown of 3 seconds starts before there is anything to draw on, so a slow page never shows it. It stays in the number of phases: one for the countdown, one for playing.
+  const saved = () => page.evaluate(() => localStorage.getItem('solo')!), state = async (): Promise<GolfState> => JSON.parse(await saved()).state;
+  const there = await ball(page), { run, since } = await state(), least = Date.now() - since, url = page.url();
+  await page.goto('about:blank');
+  const most = Date.now() - since;
+  await page.waitForTimeout(3000);
+  await page.goto(url);
   await free(page);
-  expect([await ball(page), await run()]).toEqual([there, runs + 2]);
+  await page.getByText('Slag 2 van 10').waitFor();
+  const { run: later, played } = await state();
+  expect([await ball(page), later]).toEqual([there, run + 2]);
+  expect(played).toBeGreaterThanOrEqual(least);
+  expect(played).toBeLessThanOrEqual(most);
 
-  // Nobody sees it, so everything stands still, also the countdown that begins when somebody looks again.
-  const hide = (hidden: boolean) => page.evaluate((hidden) => {
-    Object.defineProperty(document, 'hidden', { configurable: true, value: hidden });
-    document.dispatchEvent(new Event('visibilitychange'));
-  }, hidden);
-  await hide(true);
-  await hide(false);
-  await hide(true);
+  // Nobody sees it any more while a ball rolls, so that one goes back and costs nothing. The clock stops first, or the ball may lie still before this test looks.
+  const clock = (more: number) => page.evaluate((more) => { const now = Date.now() + more; Date.now = () => now; return now; }, more);
+  const stopped = await clock(0), began = (await state()).since;
+  for (const key of ['ArrowUp', ' ']) await page.keyboard.press(key);
+  await vi.waitUntil(async () => (await state()).balls[0].strokes === 2, 20_000);
+  await hide(page, true);
+  await clock(500);
+  await hide(page, false);
+  // Everything stands still, also the countdown that begins when somebody looks again.
+  await hide(page, true);
+  await page.evaluate(() => { Date.now = () => new Date().getTime(); });
   await field(page, '[data-phase=count]').waitFor();
   const before = await saved();
   await page.waitForTimeout(5000);
   expect(await saved()).toBe(before);
   expect(before).toContain('"phase":"count"');
-  await hide(false);
+  await hide(page, false);
   await free(page);
-  expect(await ball(page)).toBe(there);
+  await page.getByText('Slag 2 van 10').waitFor();
+  const { balls, played: total } = await state();
+  expect([await ball(page), balls[0].strokes, total]).toEqual([there, 1, played + stopped - began]);
 }, 150_000);
+
+test('every long hole is drawn and can be hit, from above and with the camera behind the ball', async () => {
+  const [{ page }] = await players('noor');
+  for (const name of Object.keys(HOLES).filter((key) => HOLES[key].long)) {
+    await race(page, [name, 'heuvel', 'brug']);
+    await free(page);
+    expect(await flat(page), `${name} from above`).toBeLessThan(0.5);
+    await shot(page, `minigolf-${name}-above`);
+    await hit(page);
+    await page.getByText('Slag 2 van 10').waitFor();
+    await button(page, 'Instellingen').click();
+    await page.getByRole('switch', { name: 'Rustige camera van bovenaf' }).uncheck();
+    await button(page, 'Klaar').click();
+    await button(page, 'Klaar').waitFor({ state: 'hidden' });
+    expect(await flat(page), `${name} behind the ball`).toBeLessThan(0.5);
+    await shot(page, `minigolf-${name}`);
+    await button(page, '← Lobby').click();
+    await page.getByRole('heading', { name: 'Wat spelen we?' }).waitFor();
+  }
+}, 240_000);
 
 test('one finger pulls, another one does nothing, and the page stays where it is', async () => {
   const [{ page, context }] = await players('noor'), cdp = await context.newCDPSession(page);
@@ -190,12 +247,12 @@ test('one finger pulls, another one does nothing, and the page stays where it is
 }, 150_000);
 
 test('two players start together and see each other hit', async () => {
+  short();
   const [noor, sam] = await players('noor', 'sam');
   await button(noor.page, 'Minigolf').click();
   await button(noor.page, 'Vraag 1 speler').click();
   await button(sam.page, 'Speel mee').click();
   await Promise.all([free(noor.page), free(sam.page)]);
-  expect(await field(noor.page).getAttribute('data-hole')).toBe(await field(sam.page).getAttribute('data-hole'));
   await pull(noor.page, 0, 60);
   await noor.page.getByText('Je bal rolt').waitFor();
   await free(noor.page);
@@ -242,8 +299,6 @@ test('without 3D it says so, also when the device takes it away later, and the r
   await page.getByText('Hole 1 van 3').waitFor();
 }, 150_000);
 
-/** They look from above, as `pull` expects. Before the race opens. */
-const calm = (page: Page) => page.evaluate(() => { for (const who of ['noor', 'sam', 'guest']) localStorage.setItem(`settings:${who}`, '{"minigolf":{"calm":true}}'); });
 /** Hits as soon as that is possible, until this shows. */
 async function play(page: Page, end: Locator) {
   for (;;) {
@@ -255,6 +310,7 @@ async function play(page: Page, end: Locator) {
 }
 
 test('a host, someone with an account and a guest race from the question to the podium, and again', async () => {
+  short();
   const { visit, stranger, url } = await site(), [host, account] = await Promise.all([visit('noor'), visit('sam')]), noor = host.page, sam = account.page;
   await button(noor, 'Delen met gasten').click();
   const guest = await stranger(`${url}/#${(await noor.getByText(/^\d{3} \d{3}$/).textContent())!.replace(' ', '')}`), tim = guest.page, all = [noor, sam, tim];
@@ -277,10 +333,7 @@ test('a host, someone with an account and a guest race from the question to the 
   await free(sam);
   const there = await ball(sam);
   await account.context.setOffline(true);
-  await tim.evaluate(() => {
-    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
-    document.dispatchEvent(new Event('visibilitychange'));
-  });
+  await hide(tim, true);
   await button(noor, 'Klassement').click();
   const everyone = noor.getByRole('dialog', { name: 'Alle spelers' });
   await everyone.getByText('even weg').waitFor();
@@ -293,15 +346,12 @@ test('a host, someone with an account and a guest race from the question to the 
   await sam.getByText('Verbinding kwijt').waitFor({ state: 'detached' });
   await free(sam);
   expect(await ball(sam)).toBe(there);
-  await tim.evaluate(() => {
-    Object.defineProperty(document, 'hidden', { configurable: true, value: false });
-    document.dispatchEvent(new Event('visibilitychange'));
-  });
+  await hide(tim, false);
   await free(tim);
   await shot(noor, 'minigolf-group');
 
   const podium = (page: Page) => page.getByRole('heading', { name: /(Gewonnen!|wint!|winnen samen)$/ });
-  await Promise.all([button(noor, /Klassement: .* punt/).waitFor({ timeout: 120_000 }), ...all.map((page) => play(page, podium(page)))]);
+  await Promise.all([button(noor, /Klassement: .* slag/).waitFor({ timeout: 120_000 }), ...all.map((page) => play(page, podium(page)))]);
   await sam.getByText('Noor kan nog een keer starten').waitFor();
   await noor.waitForTimeout(400);
   await shot(noor, 'minigolf-podium');
@@ -327,9 +377,11 @@ test('a host, someone with an account and a guest race from the question to the 
   await account.context.setOffline(false);
   await Promise.all(all.map(free));
   await noor.getByText('Iedereen staat gelijk').waitFor();
-}, 180_000);
+}, 300_000);
 
 test('with two it waits for who is away, and at the end both choose another race', async () => {
+  short();
+  const view = vi.spyOn(minigolf, 'view');
   const [noor, sam] = await players('noor', 'sam'), all = [noor.page, sam.page];
   await Promise.all(all.map(calm));
   await button(noor.page, 'Minigolf').click();
@@ -346,6 +398,10 @@ test('with two it waits for who is away, and at the end both choose another race
   await field(noor.page, '[data-phase=count]').waitFor();
   await Promise.all(all.map((page) => play(page, again(page))));
   await fits(noor.page, 'the end of two');
+  // Both devices show the strokes that the server counted.
+  const [least, most] = (view.mock.results.at(-1)!.value as GolfView).scores.toSorted((a, b) => a - b), won = await Promise.all(all.map((page) => page.getByText('Gewonnen!').count()));
+  expect(won.toSorted()).toEqual([0, 1]);
+  await Promise.all(all.map((page, i) => page.getByText(least === most ? `Evenveel slagen, maar ${won[i] ? 'sneller' : 'trager'}` : `${won[i] ? 'Jij' : ['Sam', 'Noor'][i]} staat voor met ${least}-${most}`).waitFor()));
   await again(noor.page).click();
   await noor.page.getByText('Wachten op Sam').waitFor();
   await sam.page.getByText('Noor wil nog een keer').waitFor();

@@ -50,7 +50,7 @@ describe.concurrent('at the same time', () => {
 
     await button(page, 'Minigolf').click();
     await button(page, 'Tegen de computer').click();
-    await page.locator('canvas[data-can=true]').waitFor();
+    await page.locator('canvas[data-can=true]').waitFor({ timeout: 45_000 });
     await page.waitForTimeout(500);
     await shot(page, 'offline-minigolf-phone');
     await button(page, '← Lobby').click();

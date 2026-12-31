@@ -28,10 +28,10 @@ export interface Game<S> {
   bot?(s: S): unknown;
   /** What happens by itself. The clock keeps running across changes for as long as the key stays the same. In a group nobody waits for who is `away`. */
   timer?(s: S, away?: ReadonlySet<Seat>): { key: string; ms: number; next: () => S } | null;
-  /** The game without this player, for good, who can no longer win. Only for the games in WITH_GROUP. */
-  leave?(s: S, seat: Seat): S;
-  /** The clock starts again after everything stood still. */
-  resume?(s: S): S;
+  /** The game without this player, for good, who can no longer win. Only for the games in WITH_GROUP. `stopped` is `Date.now()` when everything stood still, if it does. */
+  leave?(s: S, seat: Seat, stopped?: number | null): S;
+  /** The clock starts again after everything stood still. `stopped` is `Date.now()` when that began, null when nobody knows. */
+  resume?(s: S, stopped: number | null): S;
   /** The country behind a flag that is on screen now. */
   flag?(s: S, flag: string): string | null;
 }

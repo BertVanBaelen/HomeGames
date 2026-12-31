@@ -228,10 +228,11 @@ export function fences(hole: Hole, walls = hole.walls) {
   return join(parts);
 }
 
-type Islet = [x: number, z: number, r: number];
-/** Small islands beside and behind the hole, just for the view. */
-export const islets = ([x1, z1, x2, z2]: Hole['box']): Islet[] => [
+export type Islet = [x: number, z: number, r: number];
+/** Small islands beside and behind the hole, just for the view. A long one has more sides to look at. */
+export const islets = ({ long, box: [x1, z1, x2, z2] }: Hole): Islet[] => [
   [x1 - 2.6, z2 - 4.5, 1.1], [x2 + 2.5, z2 - 8, 1.2], [x1 - 3, mix(z1, z2, 0.25), 1.4], [x2 + 3.6, z1 + 0.5, 1.6], [x1 - 0.8, z1 - 4.6, 1.5], [x2 - 1, z1 - 7, 1.9],
+  ...(long ? [[x2 + 6, mix(z1, z2, 0.93), 1.8], [x1 - 6, mix(z1, z2, 0.5), 1.5]] as Islet[] : []),
 ];
 export function islands(places: Islet[]) {
   const land: BufferGeometry[] = [], trees: BufferGeometry[] = [];
@@ -256,11 +257,17 @@ export function islands(places: Islet[]) {
   return { land: join(land), trees: join(trees) };
 }
 
-export function clouds([x1, z1, x2]: Hole['box']) {
-  const parts: BufferGeometry[] = [], middle = (x1 + x2) / 2;
-  for (const [x, y, z, s] of [[-9, 2.6, -26, 1.5], [6, 3.4, -32, 1.9], [-24, 4.5, -34, 2.4], [25, 3.6, -30, 2.2], [-4, 6, -48, 2.6]])
+export function clouds({ long, box: [x1, z1, x2, z2] }: Hole) {
+  const parts: BufferGeometry[] = [], middle = (x1 + x2) / 2, half = (z1 + z2) / 2;
+  const behind = [[-9, 2.6, -26, 1.5], [6, 3.4, -32, 1.9], [-24, 4.5, -34, 2.4], [25, 3.6, -30, 2.2], [-4, 6, -48, 2.6]].map(([x, y, z, s]) => [middle + x, y, z1 + z, s]);
+  // The way of a long hole also looks to the sides. So far away that they do not hang in the view from above.
+  const beside = long ? [[x2 + 68, 6, half - 20, 3.8], [x2 + 76, 9, half + 14, 4.6], [x2 + 95, 13, half + 34, 5.4], [x1 - 68, 6, half + 18, 3.8], [x1 - 78, 9.5, half - 12, 4.8]] : [];
+  [...behind, ...beside].forEach(([x, y, z, s], i) => {
+    // In a row across the view, so those to the side lie turned.
+    const [ux, uz] = i < behind.length ? [s, 0] : [0, s];
     for (const [dx, dy, r] of [[-1.3, 0, 0.7], [-0.4, 0.35, 1], [0.7, 0.15, 0.85], [1.5, -0.05, 0.55]])
-      parts.push(blob(r * s, '#ffffff', middle + x + dx * s, y + dy * s, z1 + z, 0.8));
+      parts.push(blob(r * s, '#ffffff', x + dx * ux, y + dy * s, z + dx * uz, 0.8));
+  });
   return join(parts);
 }
 

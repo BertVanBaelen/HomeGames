@@ -43,7 +43,7 @@ Speel je samen, dan geldt de versie van wie uitnodigt. De anderen zien ze in de 
 
 **Enkel voor jou** gaat over hoe jij speelt, bijvoorbeeld of speelbare Uno-kaarten omhoog springen, of je een tip wilt. Bij een kleine regio is er geen tip over waar het land ligt. Deze keuzes kun je ook tijdens het spel veranderen, met de knop rechts bovenaan. De ander merkt er niets van.
 
-Bij Minigolf kies je of je een richtlijn ziet, die toont waar je bal eerst naartoe rolt. Die staat aan. Je kunt ook een rustige camera kiezen, die van bovenaf kijkt. Vraagt je toestel om minder beweging, dan kijkt de camera altijd zo.
+Bij Minigolf kies je of je een richtlijn ziet: een paar stippen voor je pijl, die alleen de richting tonen. Die staat aan. Je kunt ook een rustige camera kiezen, die van bovenaf kijkt. Vraagt je toestel om minder beweging, dan kijkt de camera altijd zo.
 
 Je keuzes blijven bewaard op dat toestel, voor elke speler apart.
 
@@ -73,15 +73,22 @@ Schiet de ander, dan komt jouw zee even groot in beeld, met een rode rand. Duurt
 
 ## Minigolf
 
-Een race in 3D: iedereen speelt tegelijk op dezelfde hole, elk op een eigen toestel. Sleep op het veld naar achter en laat los: de bal gaat de andere kant op, en harder naarmate je verder sleept. Sleep je terug naar het begin, dan sla je niet. Met het toetsenbord: links en rechts om te richten, omhoog en omlaag voor de kracht, spatie om te slaan.
+Een race in 3D: iedereen speelt tegelijk op dezelfde hole, elk op een eigen toestel. Wie over alle holes samen de minste slagen nodig heeft, wint. Sleep op het veld naar achter en laat los: de bal gaat de andere kant op, en harder naarmate je verder sleept. Sleep je terug naar het begin, dan sla je niet. Met het toetsenbord: links en rechts om te richten, omhoog en omlaag voor de kracht, spatie om te slaan.
 
-Je slaat pas opnieuw als je bal stilligt. Hoe vaak je slaat, maakt niet uit. Komt je bal in het water of van de baan, dan ligt hij na 2 seconden terug waar je sloeg. Ballen botsen niet.
+Je slaat pas opnieuw als je bal stilligt. Komt je bal in het water of van de baan, dan ligt hij na 2 seconden terug waar je sloeg. Dat kost je enkel die ene slag. Ballen botsen niet.
 
-Je krijgt een punt voor elke speler die je achter je laat. Zodra de eerste binnen is, heeft de rest nog 20 seconden. Wie dan niet binnen is, krijgt niets. De hole stopt ook zodra er nog maar één speler onderweg is, dus met twee zodra iemand binnen is.
+Je bent klaar met een hole als je bal binnen is, of als je 10 slagen gebruikt hebt. Zodra de eerste klaar is, heeft de rest nog 60 seconden. Niet binnen telt als 10 slagen. Ben je klaar, dan kijk je mee met wie nog speelt.
 
-Een race heeft drie holes, bij **Lang** vijf. Ze stopt eerder als niemand de eerste nog kan inhalen. De meeste punten wint. Bij gelijke punten wint wie op de laatste hole eerder binnen was. Was geen van hen daar binnen, dan winnen ze samen.
+Een race heeft drie holes, waarvan minstens één lange. Bij **Lang** zijn het er vijf, waarvan minstens drie lange. Ze worden altijd allemaal gespeeld. Bij evenveel slagen wint wie in totaal minder tijd nodig had. Is ook die gelijk, dan winnen ze samen.
 
-Speel je met twee en is de ander even weg, dan staat het spel stil, hoogstens een minuut. Komt de ander op tijd terug, dan gaat de hole verder na een nieuwe 3-2-1, en anders stopt het spel. Een bal die nog rolde en in het gat valt, telt gewoon.
+Er zijn twaalf banen, en elke race kiest er willekeurig:
+
+- **Korte banen:** Heuvel, Brug, Molen, Schans, Bocht en Vulkaan.
+- **Lange banen:** Slang, Terrassen, Eilanden, Dubbele molen, Kloof en Bergpas.
+
+Alleen speel je tegen de computer. Die maakt fouten, zodat je kunt winnen. Kijk je even niet of sluit je de app, dan staat alles stil. Daarna gaat de hole verder na een nieuwe 3-2-1.
+
+Speel je met twee en is de ander even weg, dan staat het spel stil, hoogstens een minuut. Komt de ander op tijd terug, dan gaat de hole verder na een nieuwe 3-2-1, en anders stopt het spel. Een bal die nog rolde en in het gat valt, telt gewoon. Een slag die teruggelegd wordt, telt niet.
 
 ## Uitnodigen voor later
 

@@ -10,7 +10,11 @@ beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(1_000_000); });
 afterEach(() => { vi.useRealTimers(); });
 
 const wait = (ms: number) => vi.advanceTimersByTime(ms);
-const start = (players = 2, solo = false, type?: string): GolfState => ({ ...minigolf.start(0, solo, undefined, type, players), holes: ['heuvel', 'molen', 'brug'] });
+const start = (players = 2, solo = false, type?: string): GolfState => {
+  const s = minigolf.start(0, solo, undefined, type, players);
+  // The hole that was drawn may start higher.
+  return { ...s, holes: ['heuvel', 'molen', 'brug'], balls: s.balls.map((b) => ({ ...b, at: lie(HOLES.heuvel, 0, 0) })) };
+};
 const view = (s: GolfState) => minigolf.view(s, 0) as GolfView;
 /** Waits for what happens next and does it. */
 function step(s: GolfState) {
@@ -45,9 +49,12 @@ function order(s: GolfState, ...seats: Seat[]) {
   return s;
 }
 const points = (s: GolfState) => view(s).scores;
+/** These get in at the same moment. */
+const together = (s: GolfState, ...seats: Seat[]) => seats.reduce(step, seats.reduce(putt, s));
+/** Goes on after a stop, which was very short unless it says when it began. */
+const resume = (s: GolfState, stopped: number | null = Date.now()) => minigolf.resume!(s, stopped);
 /** The ranking that every game for a group has, as [seat, place]. */
 const places = (s: GolfState) => ranking(s.balls.map((b) => ({ name: '', presence: b.gone ? 'gone' : 'here' })), view(s)).map(({ seat, place }) => [seat, place]);
-const NONE = Number.MAX_SAFE_INTEGER;
 
 test('three seconds after everyone is ready it starts, or after ten without waiting', () => {
   let s = move(start(), 0, { ready: 0 });
@@ -63,47 +70,48 @@ test('three seconds after everyone is ready it starts, or after ten without wait
   expect(view(step(slow)).phase).toBe('count');
 });
 
-test('two players: the first one in ends the hole and gets 1 point, two holes win', () => {
-  let s = order(playing(start()), 0);
+test('two players: a hole ends when both are in, and after three holes the race is over', () => {
+  let s = order(playing(start()), 0, 1);
   expect(view(s).phase).toBe('score');
-  expect(points(s)).toEqual([1, 0]);
+  expect(points(s)).toEqual([1, 1]);
   s = step(s);
   expect(view(s)).toMatchObject({ phase: 'load', number: 2, total: 3, hole: 'molen' });
-  s = step(order(playing(s), 0));
+  s = step(order(playing(s), 0, 1));
+  s = step(order(playing(s), 0, 1));
   expect(view(s).phase).toBe('done');
   expect(minigolf.result(s)).toBe(0);
   expect(minigolf.timer!(s)).toBeNull();
 });
 
-test('five players: 4, 3, 2 points, and 0 for who is not in after 20 seconds', () => {
+test('five players: the strokes of who is in, and ten for who is not in after 60 seconds', () => {
   let s = order(playing(start(5)), 2, 0, 4);
   expect(view(s).phase).toBe('play');
   const fell = s.balls[2].shot!.t + s.balls[2].shot!.ms;
-  expect(view(s).left).toBe(20_000 - (now(s) - fell));
+  expect(view(s).left).toBe(60_000 - (now(s) - fell));
   expect(s.balls.map((b) => b.place)).toEqual([2, null, 1, null, 3]);
   s = step(s);
   expect(view(s).phase).toBe('score');
-  expect(points(s)).toEqual([3, 0, 4, 0, 2]);
+  expect(points(s)).toEqual([1, 10, 1, 10, 1]);
   expect(places(s)).toEqual([[2, 1], [0, 2], [4, 3], [1, 4], [3, 4]]);
 });
 
 test('eight players finish a race', () => {
   let s = start(8);
-  while (minigolf.result(s) === null) s = step(order(playing(s), 7, 6, 5, 4, 3, 2, 1));
+  while (minigolf.result(s) === null) s = step(order(playing(s), 7, 6, 5, 4, 3, 2, 1, 0));
   expect(places(s)).toEqual([[7, 1], [6, 2], [5, 3], [4, 4], [3, 5], [2, 6], [1, 7], [0, 8]]);
   expect(minigolf.result(s)).toBe(7);
 });
 
-test('a ball that rolls when the 20 seconds are over does not count', () => {
+test('a ball that rolls when the 60 seconds are over does not count', () => {
   let s = order(playing(start(3)), 0);
-  wait(19_900);
+  wait(59_900);
   s = step(shoot(near(s, 1, 2), 1, [0, -0.35]));
   expect(view(s).phase).toBe('score');
   expect(s.balls[1].place).toBeNull();
-  expect(points(s)).toEqual([2, 0, 0]);
+  expect(points(s)).toEqual([1, 10, 10]);
 });
 
-test('a ball that falls exactly as the 20 seconds end counts', () => {
+test('a ball that falls exactly as the 60 seconds end counts', () => {
   let s = shoot(near(order(playing(start(3)), 0), 1), 1);
   s = { ...s, cut: s.balls[1].shot!.t + s.balls[1].shot!.ms };
   s = step(s);
@@ -124,7 +132,7 @@ test('who falls in first is first, also when that shot came later', () => {
   expect(s.balls.map((b) => b.place)).toEqual([null, 1, null, null]);
   s = minigolf.timer!(s)!.next();
   expect(s.balls.map((b) => b.place)).toEqual([2, 1, null, null]);
-  expect(view(s).left).toBe(20_000 - (view(s).ms - fall(1)));
+  expect(view(s).left).toBe(60_000 - (view(s).ms - fall(1)));
 });
 
 test('a late clock does not move the moment something happens', () => {
@@ -160,26 +168,28 @@ test('a shot dated back starts neither before play nor before its ball is free',
   expect(s.balls[0].shot!.t).toBe(Math.max(free, now(s) - 500));
 });
 
-test('equal points and not in on the last hole: they share', () => {
-  let s = step(order(playing(start(3)), 0, 2));
-  s = step(order(playing(s), 2, 0));
+test('equal strokes and time, and not in on the last hole: they share', () => {
+  let s = step(together(playing(start(3)), 0, 1, 2));
+  s = step(together(playing(s), 0, 1, 2));
   s = playing(s);
-  // Nobody gets in on the last hole: somebody has to leave to end it.
+  // Nobody gets in on the last hole.
   s = minigolf.leave!(minigolf.leave!(s, 1), 9);
   expect(view(s).phase).toBe('play');
   s = { ...s, cut: now(s) };
   s = step(step(s));
-  // Seat 1 is gone, 0 and 2 have 3 each.
-  expect(points(s)).toEqual([3, 0, 3]);
+  expect(points(s)).toEqual([12, 0, 12]);
   expect(minigolf.result(s)).toBe('draw');
   expect(places(s)).toEqual([[0, 1], [2, 1]]);
 });
 
-test('the last hole decides between equal points', () => {
-  let s = step(order(playing(start(3)), 0, 2));
-  s = step(order(playing(s), 2, 1));
-  s = step(order(playing(s), 1, 0));
-  expect(points(s)).toEqual([3, 3, 3]);
+test('the last hole decides between equal strokes', () => {
+  let s = step(order(playing(start(3)), 0, 1, 2));
+  s = playing(step(order(playing(s), 2, 1, 0)));
+  expect(points(s)).toEqual([2, 2, 2]);
+  s = shoot(shoot(s, 0, MISS), 2, MISS);
+  wait(5000);
+  s = step(order(s, 1, 0, 2));
+  expect(points(s)).toEqual([4, 3, 4]);
   expect(minigolf.result(s)).toBe(1);
   expect(places(s)).toEqual([[1, 1], [0, 2], [2, 3]]);
 });
@@ -220,12 +230,12 @@ test('hitting fast does not hold up the computer', () => {
   expect(hit.balls[1].shot!.t).toBe(before.ms);
 });
 
-test('who leaves counts no more, and the points of the others stay', () => {
-  let s = step(order(playing(start(3)), 0, 1));
-  expect(points(s)).toEqual([2, 1, 0]);
+test('who leaves counts no more, and the strokes of the others stay', () => {
+  let s = step(order(playing(start(3)), 0, 1, 2));
+  expect(points(s)).toEqual([1, 1, 1]);
   s = minigolf.leave!(s, 1);
   expect(minigolf.leave!(s, 1)).toBe(s);
-  expect(points(s)).toEqual([2, 0, 0]);
+  expect(points(s)).toEqual([1, 0, 1]);
   expect(places(s)).toEqual([[0, 1], [2, 2]]);
   expect(view(s).balls.map((b) => b.gone)).toEqual([false, true, false]);
   expect(minigolf.move(s, 1, { ready: 1 })).toBeNull();
@@ -233,9 +243,9 @@ test('who leaves counts no more, and the points of the others stay', () => {
   s = move(move(start(3), 0, { ready: 0 }), 1, { ready: 0 });
   expect(view(minigolf.leave!(s, 2)).phase).toBe('count');
   // The last one under way.
-  s = minigolf.leave!(order(playing(start(3)), 0), 2);
+  s = minigolf.leave!(order(playing(start(3)), 0, 1), 2);
   expect(view(s).phase).toBe('score');
-  expect(points(s)).toEqual([1, 0, 0]);
+  expect(points(s)).toEqual([1, 1, 0]);
   // Nobody to race against.
   s = minigolf.leave!(playing(start()), 0);
   expect(view(s).phase).toBe('done');
@@ -249,17 +259,17 @@ test('after a stop the balls lie still and it counts down again', () => {
   s = shoot(near(s, 1, 2), 1, MISS);
   const { from } = s.balls[1].shot!, run = view(s).run;
   wait(100);
-  s = minigolf.resume!(s);
+  s = resume(s);
   expect(view(s)).toMatchObject({ phase: 'count', ms: 0, run: run + 1, left: null });
   expect(s.balls[1]).toMatchObject({ at: from, shot: null, place: null });
   expect(s.balls[0].place).toBe(1);
   s = step(s);
-  expect(view(s)).toMatchObject({ phase: 'play', ms: 0, left: 20_000 });
+  expect(view(s)).toMatchObject({ phase: 'play', ms: 0, left: 60_000 });
   expect(shoot(s, 1, MISS).balls[1].shot!.t).toBe(0);
 
   let loading = start();
   wait(5000);
-  loading = minigolf.resume!(loading);
+  loading = resume(loading);
   expect(minigolf.timer!(loading)!.ms).toBe(10_000);
 });
 
@@ -267,37 +277,37 @@ test('a ball that was to fall in during a stop counts, and a group goes on after
   let s = putt(playing(start(3)), 0);
   const { at } = s.balls[0];
   wait(60_000);
-  s = minigolf.resume!(s);
+  s = resume(s);
   expect(s.balls[0]).toMatchObject({ shot: null, place: 1, at });
   expect(view(s)).toMatchObject({ phase: 'count', ms: 0, scores: [0, 0, 0] });
-  expect(view(step(s)).left).toBe(20_000);
+  expect(view(step(s)).left).toBe(60_000);
 });
 
-test('with two a ball that was to fall in during a stop ends the hole, once', () => {
+test('with two a ball that was to fall in during a stop ends the hole when the other one is in, once', () => {
   for (const ms of [100, 60_000]) {
-    let s = putt(playing(start()), 0);
+    let s = putt(order(playing(start()), 1), 0);
     wait(ms);
-    s = minigolf.resume!(s);
-    expect(view(s)).toMatchObject({ phase: 'score', ms: 0, scores: [1, 0] });
-    expect(s.balls.map((b) => b.place)).toEqual([1, null]);
+    s = resume(s);
+    expect(view(s)).toMatchObject({ phase: 'score', ms: 0, scores: [1, 1] });
+    expect(s.balls.map((b) => b.place)).toEqual([2, 1]);
     wait(1000);
-    s = minigolf.resume!(s);
-    expect(view(s)).toMatchObject({ phase: 'score', ms: 0, scores: [1, 0] });
+    s = resume(s);
+    expect(view(s)).toMatchObject({ phase: 'score', ms: 0, scores: [1, 1] });
     expect(minigolf.timer!(s)!.ms).toBe(4000);
     expect(view(step(s))).toMatchObject({ phase: 'load', number: 2 });
   }
 });
 
-test('a ball that still rolls long after a stop gets in first, and then the scores show for four seconds, also after another stop', () => {
+test('a ball that still rolls long after a stop gets in, and then the scores show for four seconds, also after another stop', () => {
   for (const solo of [false, true]) {
-    let s = shoot(playing(start(2, solo, 'ijs')), 0, [0, -0.88]);
+    let s = shoot(order(playing(start(2, solo, 'ijs')), 1), 0, [0, -0.88]);
     const { t, ms, in: done } = s.balls[0].shot!, over = s.since + t + ms + 4000;
     expect([done, ms > 5000]).toEqual([true, true]);
     for (const gone of [100, 1000, 1000]) {
       wait(gone);
-      s = minigolf.resume!(JSON.parse(JSON.stringify(s)));
-      expect(view(s)).toMatchObject({ phase: 'score', ms: 0, scores: [1, 0] });
-      expect(s.balls.map((b) => b.place)).toEqual([1, null]);
+      s = resume(JSON.parse(JSON.stringify(s)));
+      expect(view(s)).toMatchObject({ phase: 'score', ms: 0, scores: [1, 1] });
+      expect(s.balls.map((b) => b.place)).toEqual([2, 1]);
       expect(Date.now() + minigolf.timer!(s)!.ms).toBe(over);
     }
     s = step(s);
@@ -312,23 +322,21 @@ test('of two balls on their way in during a stop the one that falls first is fir
     const next = putt(s, 1), fall = (i: number) => next.balls[i].shot!.t + next.balls[i].shot!.ms;
     expect(fall(1)).toBeLessThan(fall(0));
     wait(10_000);
-    return minigolf.resume!(next);
+    return resume(next);
   };
   const two = both(2);
-  expect(view(two)).toMatchObject({ phase: 'score', scores: [0, 1] });
-  expect(two.balls.map((b) => b.place)).toEqual([null, 1]);
-  const three = both(3);
-  expect(view(three)).toMatchObject({ phase: 'score', scores: [1, 2, 0] });
+  expect(view(two)).toMatchObject({ phase: 'score', scores: [1, 1] });
+  expect(two.balls.map((b) => b.place)).toEqual([2, 1]);
   const four = both(4);
   expect(view(four)).toMatchObject({ phase: 'count', scores: [0, 0, 0, 0] });
   expect(four.balls.map((b) => b.place)).toEqual([2, 1, null, null]);
 });
 
-test('a ball that falls in after the 20 seconds does not count after a stop either, and lies where it was hit', () => {
+test('a ball that falls in after the 60 seconds does not count after a stop either, and lies where it was hit', () => {
   const late = (after: number) => {
     const s = putt(order(playing(start(4)), 0), 1), { t, ms, from } = s.balls[1].shot!;
     wait(60_000);
-    return { from, ...minigolf.resume!({ ...s, cut: t + ms - after }).balls[1] };
+    return { from, ...resume({ ...s, cut: t + ms - after }).balls[1] };
   };
   const { from, at, place } = late(1);
   expect([at, place]).toEqual([from, null]);
@@ -339,7 +347,7 @@ test('a ball that falls in after the 20 seconds does not count after a stop eith
 test('who left does not fall in after a stop', () => {
   let s = minigolf.leave!(putt(playing(start(4)), 0), 0);
   wait(60_000);
-  s = minigolf.resume!(s);
+  s = resume(s);
   expect(view(s).phase).toBe('count');
   expect(s.balls.map((b) => b.place)).toEqual([null, null, null, null]);
 });
@@ -353,6 +361,23 @@ test('a shot is never softer than what a finger or a key can give, and the compu
   const soft = Math.hypot(...wobble(aim(HOLES.heuvel, FEELS.klassiek, s.balls[1].at, 0, 1)));
   vi.restoreAllMocks();
   expect(soft).toBeCloseTo(0.092);
+});
+
+test('a race has its number of holes, never one twice, enough long ones, and every hole turns up', () => {
+  const long = Object.values(HOLES).filter((hole) => hole.long).length;
+  for (const [type, holes, most] of [['klassiek', 3, 1], ['lang', 5, 3], ['ijs', 3, 1], ['maan', 3, 1]] as const) {
+    const seen = new Set<string>(), first = new Set<string>();
+    // So often that a hole which may come practically never stays away.
+    for (let i = 0; i < 1000; i++) {
+      const s = minigolf.start(0, false, undefined, type);
+      expect([s.holes.length, new Set(s.holes).size]).toEqual([holes, holes]);
+      expect(s.holes.filter((key) => HOLES[key].long).length).toBeGreaterThanOrEqual(Math.min(most, long));
+      s.holes.forEach((key) => seen.add(key));
+      first.add(s.holes[0]);
+    }
+    // Also as the first one: long ones have no fixed place.
+    expect([seen.size, first.size]).toEqual([Object.keys(HOLES).length, Object.keys(HOLES).length]);
+  }
 });
 
 test('every version ends, saved at any moment', () => {
@@ -393,7 +418,7 @@ test('the mill stands where it was when the ball was hit', () => {
 });
 
 test('the scores show for four seconds', () => {
-  expect(minigolf.timer!(order(playing(start()), 0))!.ms).toBe(4000);
+  expect(minigolf.timer!(order(playing(start()), 0, 1))!.ms).toBe(4000);
 });
 
 test('the computer waits again after every shot', () => {
@@ -413,41 +438,27 @@ test('who is in, or falling in, hits no more', () => {
   wait(1000);
   expect(again(s)).toBeNull();
   // After a stop the shot is forgotten, but the place is not.
-  s = step(minigolf.resume!(step(s)));
+  s = step(resume(step(s)));
   expect(s.balls[0].shot).toBeNull();
   expect(again(s)).toBeNull();
 });
 
-test('no shot when the 20 seconds are over, also when the clock is late', () => {
+test('no shot when the 60 seconds are over, also when the clock is late', () => {
   const s = order(playing(start(3)), 0);
   wait(view(s).left!);
   expect(minigolf.move(s, 1, { hole: 0, push: MISS, t: now(s) })).toBeNull();
 });
 
-test('a lead that can only be equalled does not end the race', () => {
-  let s = step(order(playing(start(3)), 0, 1));
-  s = step(order(playing(s), 0, 1));
-  expect(points(s)).toEqual([4, 2, 0]);
-  expect(view(s)).toMatchObject({ phase: 'load', number: 3 });
-});
-
-test('who is gone does not count for ending the race early', () => {
-  let s = minigolf.leave!(start(3), 2);
-  s = step(order(playing(s), 0));
-  s = step(order(playing(s), 0));
-  expect(view(s).phase).toBe('done');
-});
-
 test('after a stop the clock has another key', () => {
   const s = move(move(start(), 0, { ready: 0 }), 1, { ready: 0 });
-  expect(minigolf.timer!(minigolf.resume!(s))!.key).not.toBe(minigolf.timer!(s)!.key);
+  expect(minigolf.timer!(resume(s))!.key).not.toBe(minigolf.timer!(s)!.key);
 });
 
 test('a missed ball that ran out during a stop stays where it ended', () => {
   let s = shoot(playing(start()), 0, MISS);
   const { at } = s.balls[0];
   wait(60_000);
-  s = minigolf.resume!(s);
+  s = resume(s);
   expect(s.balls[0]).toMatchObject({ at, shot: null });
   expect(at).not.toEqual(lie(HOLES.heuvel, 0, 0));
 });
@@ -464,25 +475,26 @@ test('forty players finish a race', () => {
     while (view(s).phase === 'play') s = step(s);
     s = step(s);
   }
-  expect(points(s)).toEqual(seats.map((_, i) => 3 * i));
+  expect(points(s)).toEqual(seats.map(() => 3));
   expect(places(s)).toEqual(seats.map((seat, i) => [seat, i + 1]));
   expect(minigolf.result(s)).toBe(39);
 });
 
-test('equal points are told apart by this hole, and at the end by the last one', () => {
+test('equal strokes are told apart by the time, and both only change after the hole', () => {
   let s = playing(start(3));
   expect(places(s)).toEqual([[0, 1], [1, 1], [2, 1]]);
-  s = order(s, 2);
-  // Nobody has points yet.
-  expect(view(s)).toMatchObject({ scores: [0, 0, 0], ties: [NONE, NONE, 1] });
-  expect(places(s)).toEqual([[2, 1], [0, 2], [1, 2]]);
-  s = order(s, 0);
-  expect(view(s)).toMatchObject({ phase: 'score', scores: [1, 0, 2], ties: [2, NONE, 1] });
+  s = order(s, 2, 0);
+  expect(view(s)).toMatchObject({ phase: 'play', scores: [0, 0, 0], ties: [0, 0, 0] });
+  expect(places(s)).toEqual([[0, 1], [1, 1], [2, 1]]);
+  s = order(s, 1);
+  expect(view(s)).toMatchObject({ phase: 'score', scores: [1, 1, 1] });
+  expect(places(s)).toEqual([[2, 1], [0, 2], [1, 3]]);
+  const { ties } = view(s);
   s = step(s);
-  expect(view(s)).toMatchObject({ phase: 'load', ties: [NONE, NONE, NONE] });
-  s = step(order(playing(s), 0, 2));
-  s = step(order(playing(s), 1, 2));
-  expect(view(s)).toMatchObject({ phase: 'done', scores: [3, 2, 4], ties: [NONE, 1, 2] });
+  expect(view(s)).toMatchObject({ phase: 'load', ties });
+  s = step(order(playing(s), 0, 2, 1));
+  s = step(order(playing(s), 1, 2, 0));
+  expect(view(s)).toMatchObject({ phase: 'done', scores: [3, 3, 3] });
   expect(JSON.parse(JSON.stringify(view(s)))).toEqual(view(s));
 });
 
@@ -526,7 +538,298 @@ test('while loading nobody waits for who left, also when only the race knows tha
 });
 
 test('starting early has another key after a stop', () => {
-  const s = move(start(3), 0, { ready: 0 }), away = new Set([1, 2]), before = minigolf.timer!(s, away)!, after = minigolf.timer!(minigolf.resume!(s), away)!;
+  const s = move(start(3), 0, { ready: 0 }), away = new Set([1, 2]), before = minigolf.timer!(s, away)!, after = minigolf.timer!(resume(s), away)!;
   expect([before.ms, after.ms]).toEqual([0, 0]);
   expect(after.key).not.toBe(before.key);
+});
+
+/** When this ball fell in, or stops. */
+const until = ({ balls }: GolfState, seat: Seat) => balls[seat].shot!.t + balls[seat].shot!.ms;
+/** This many strokes used already in this hole. */
+const used = (s: GolfState, seat: Seat, strokes: number): GolfState => ({ ...s, balls: s.balls.map((b, i) => (i === seat ? { ...b, strokes } : b)) });
+/** The soft shot that misses. */
+const miss = (s: GolfState, seat: Seat) => shoot(s, seat, MISS);
+
+test('everyone plays the hole to the end, and strokes and time are counted', () => {
+  let s = miss(playing(start()), 0);
+  expect(s.balls.map((b) => b.strokes)).toEqual([1, 0]);
+  wait(5000);
+  s = step(putt(s, 0));
+  const first = until(s, 0);
+  expect(view(s)).toMatchObject({ phase: 'play', scores: [0, 0], ties: [0, 0], fewest: true });
+  wait(1000);
+  s = step(putt(s, 1));
+  expect(view(s)).toMatchObject({ phase: 'score', scores: [2, 1], ties: [first, until(s, 1)] });
+  s = step(s);
+  expect(s.balls.map((b) => b.strokes)).toEqual([0, 0]);
+  s = step(order(playing(s), 1, 0));
+  expect(view(s)).toMatchObject({ number: 3, scores: [3, 2] });
+});
+
+test('the fewest strokes win from who was always first', () => {
+  let s = start();
+  while (minigolf.result(s) === null) {
+    s = miss(playing(s), 0);
+    wait(5000);
+    s = step(order(s, 0, 1));
+  }
+  expect(points(s)).toEqual([6, 3]);
+  expect(view(s).ties[0]).toBeLessThan(view(s).ties[1]);
+  expect(minigolf.result(s)).toBe(1);
+});
+
+test('with equal strokes the least time wins, and equal in both is a draw', () => {
+  let s = start();
+  while (minigolf.result(s) === null) s = step(order(playing(s), 1, 0));
+  expect([points(s), minigolf.result(s)]).toEqual([[3, 3], 1]);
+  s = start();
+  while (minigolf.result(s) === null) s = step(together(playing(s), 0, 1));
+  expect([points(s), minigolf.result(s)]).toEqual([[3, 3], 'draw']);
+});
+
+test('who is not in 60 seconds after the first one gets ten strokes and the whole time', () => {
+  let s = order(playing(start(3)), 0);
+  const end = until(s, 0) + 60_000;
+  for (let i = 0; i < 3; i++) {
+    s = miss(s, 1);
+    wait(5000);
+  }
+  s = step(s);
+  expect(s.balls[1].strokes).toBe(3);
+  expect(view(s)).toMatchObject({ phase: 'score', scores: [1, 10, 10], ties: [end - 60_000, end, end] });
+});
+
+test('the tenth stroke can still fall in', () => {
+  let s = step(putt(used(playing(start()), 0, 9), 0));
+  expect(s.balls[0]).toMatchObject({ strokes: 10, place: 1 });
+  s = order(s, 1);
+  expect(points(s)).toEqual([10, 1]);
+});
+
+test('after the tenth stroke misses there is no other, and the player is done once the ball lies still', () => {
+  let s = miss(used(order(playing(start()), 1), 0, 9), 0);
+  const end = until(s, 0);
+  wait(end - now(s) - 1);
+  expect(minigolf.timer!(s)!.ms).toBe(1);
+  wait(1);
+  expect(minigolf.move(s, 0, { hole: 0, push: MISS, t: now(s) })).toBeNull();
+  s = minigolf.timer!(s)!.next();
+  expect(view(s)).toMatchObject({ phase: 'score', ms: 0, scores: [10, 1], ties: [end, until(s, 1)] });
+});
+
+test('after a tenth stroke into the water the player is done when the ball would be back', () => {
+  let s = used(on('brug', 2, -3.5), 0, 9);
+  s = shoot(order(s, 1), 0, [0, -0.5]);
+  expect(s.balls[0].shot!.lost).toBe(true);
+  const end = until(s, 0) + 2000;
+  s = step(s);
+  expect(view(s)).toMatchObject({ phase: 'score', ms: 0, scores: [10, 1], ties: [end, until(s, 1)] });
+});
+
+test('who runs out of strokes first also starts the 60 seconds, and only once', () => {
+  let s = step(miss(used(playing(start(3)), 0, 9), 0));
+  expect(view(s)).toMatchObject({ phase: 'play', left: 60_000 });
+  const { cut } = s;
+  s = step(miss(used(s, 1, 9), 1));
+  expect([s.cut, view(s).phase]).toEqual([cut, 'play']);
+  // Nothing more happens before the end.
+  expect(minigolf.timer!(s)!.ms).toBe(view(s).left);
+  expect(view(step(s))).toMatchObject({ phase: 'score', scores: [10, 10, 10], ties: [cut, cut, cut] });
+});
+
+test('a tenth stroke that falls in at the same moment as the last other ball counts', () => {
+  let s = playing(start());
+  s = putt(putt(used(s, 1, 9), 0), 1);
+  s = step(step(s));
+  expect(view(s)).toMatchObject({ phase: 'score', scores: [1, 10], ties: [until(s, 0), until(s, 0)] });
+  expect(s.balls.map((b) => b.place)).toEqual([1, 2]);
+});
+
+test('the computer stops after ten strokes too', () => {
+  let s = used(playing(start(2, true)), 1, 9);
+  // A soft shot that does not get in.
+  vi.spyOn(Math, 'random').mockReturnValue(0.5);
+  s = step(s);
+  vi.restoreAllMocks();
+  expect(s.balls[1]).toMatchObject({ strokes: 10, shot: { in: false } });
+  s = step(s);
+  expect(view(s)).toMatchObject({ phase: 'play', left: 60_000 });
+  expect(minigolf.timer!(s)!.ms).toBe(60_000);
+  expect(points(order(s, 0))).toEqual([1, 10]);
+});
+
+test('a ball put back after a stop costs no stroke, and one that ran out or fell in does', () => {
+  let s = miss(playing(start(4)), 0);
+  wait(5000);
+  // The second one still rolls when the race goes on, and the third one falls in.
+  s = putt(shoot(near(s, 1, 8), 1, [0.05, -0.6]), 2);
+  const stopped = Date.now() + 10, fell = until(s, 2);
+  wait(10);
+  s = resume(s, stopped);
+  expect(s.balls.map((b) => b.strokes)).toEqual([1, 0, 1, 0]);
+  expect(s.balls.map((b) => b.place)).toEqual([null, null, 1, null]);
+  s = order(step(s), 0, 1, 3);
+  expect(view(s)).toMatchObject({ phase: 'score', scores: [2, 1, 1, 1] });
+  expect(view(s).ties).toEqual([5010 + until(s, 0), 5010 + until(s, 1), fell, 5010 + until(s, 3)]);
+});
+
+test('two long stops in one hole add nothing to its time', () => {
+  let s = playing(start());
+  for (const played of [3000, 2000]) {
+    wait(played);
+    const stopped = Date.now();
+    wait(3_600_000);
+    s = step(resume(JSON.parse(JSON.stringify(s)), stopped));
+  }
+  s = order(s, 1, 0);
+  expect(view(s).ties).toEqual([5000 + until(s, 0), 5000 + until(s, 1)]);
+});
+
+test('a stop while it counts down or loads adds no time, and time never goes back', () => {
+  let s = playing(start());
+  wait(3000);
+  s = resume(s, Date.now());
+  expect(s.played).toBe(3000);
+  for (const stopped of [Date.now() + 1000, Date.now() - 5000, null]) {
+    wait(3_600_000);
+    s = resume(s, stopped);
+    expect(s.played).toBe(3000);
+  }
+  s = step(s);
+  // The clock was set back.
+  expect(resume(s, s.since - 9000).played).toBe(3000);
+});
+
+test('when nobody knows when the stop began, the time goes on from the last shot or fall', () => {
+  let s = playing(start(3));
+  expect(resume(s, null).played).toBe(0);
+  s = order(s, 0);
+  const fell = until(s, 0);
+  wait(3_600_000);
+  expect(resume(s, null).played).toBe(fell);
+  s = playing(start());
+  wait(1500);
+  s = miss(s, 0);
+  wait(3_600_000);
+  s = resume(s, null);
+  expect(s.played).toBe(1500);
+  // Again, before anything else happened.
+  expect(resume(step(s), null).played).toBe(1500);
+});
+
+test('the tenth stroke around a stop: back when it still rolled, done when it ran out', () => {
+  const tenth = () => miss(used(order(playing(start()), 1), 0, 9), 0);
+  let s = tenth();
+  wait(10);
+  s = resume(s, Date.now());
+  expect(view(s).phase).toBe('count');
+  expect(s.balls[0]).toMatchObject({ strokes: 9, shot: null });
+  shoot(step(s), 0);
+  s = tenth();
+  const end = until(s, 0), stopped = Date.now() + 10;
+  wait(3_600_000);
+  s = resume(s, stopped);
+  expect(view(s)).toMatchObject({ phase: 'score', ms: 0, scores: [10, 1], ties: [end, until(s, 1)] });
+});
+
+test('who still has a ball put back plays on, also when the other one falls in later than that ball would have stopped', () => {
+  let s = shoot(near(playing(start()), 0, 2.5), 0, [0, -0.45]);
+  s = shoot(used(s, 1, 9), 1, [0.05, 0]);
+  expect(until(s, 1)).toBeLessThan(until(s, 0));
+  s = resume(s, Date.now());
+  expect(view(s).phase).toBe('count');
+  expect(s.balls.map((b) => [b.strokes, b.place])).toEqual([[1, 1], [9, null]]);
+});
+
+test('every version plays all its holes, however far someone leads', () => {
+  for (const type of Object.keys(minigolf.types)) {
+    let s = minigolf.start(0, false, undefined, type), holes = 0;
+    for (; minigolf.result(s) === null; holes++) {
+      s = order(playing(s), 0);
+      s = step(step(miss(used(s, 1, 9), 1)));
+    }
+    expect([holes, points(s)]).toEqual([s.holes.length, [holes, holes * 10]]);
+  }
+});
+
+test('who leaves has no strokes and no time, and those of the others stay', () => {
+  let s = step(order(playing(start(3)), 0, 1, 2));
+  const { ties } = view(s);
+  s = minigolf.leave!(s, 1);
+  expect(view(s)).toMatchObject({ scores: [1, 0, 1], ties: [ties[0], 0, ties[2]] });
+  s = order(playing(s), 2, 0);
+  expect(view(s)).toMatchObject({ phase: 'score', scores: [2, 0, 2] });
+  expect(view(s).ties[1]).toBe(0);
+});
+
+test('when the last one still playing leaves, the hole ends for the others', () => {
+  let s = step(miss(used(order(playing(start(3)), 0), 1, 9), 1));
+  wait(500);
+  const end = now(s);
+  s = minigolf.leave!(s, 2);
+  expect(view(s)).toMatchObject({ phase: 'score', scores: [1, 10, 0], ties: [until(s, 0), end, 0] });
+});
+
+test('a hole ends no earlier than its last player, also when the last ball fell before that by a shot dated back', () => {
+  let s = playing(start());
+  s = shoot(used(s, 0, 9), 0, [0.05, 0]);
+  const end = until(s, 0);
+  s = step(s);
+  s = shoot(near(s, 1), 1, [0, -0.3], 0);
+  expect(until(s, 1)).toBeLessThan(end);
+  s = step(s);
+  expect(view(s)).toMatchObject({ phase: 'score', ties: [end, until(s, 1)] });
+});
+
+test('a tenth stroke that was to end after the 60 seconds ends with them after a stop', () => {
+  let s = miss(used(order(playing(start()), 1), 0, 9), 0);
+  const cut = until(s, 0) - 10, stopped = Date.now() + 10;
+  wait(3_600_000);
+  s = resume({ ...s, cut }, stopped);
+  expect(view(s)).toMatchObject({ phase: 'score', ms: 0, scores: [10, 1], ties: [cut, until(s, 1)] });
+});
+
+test('who left does not make a hole longer for who is not in', () => {
+  let s = playing(start(3));
+  s = shoot(used(s, 2, 9), 2, [0.05, 0]);
+  s = step(shoot(used(s, 0, 9), 0, [0.07, 0]));
+  const early = until(s, 2), late = until(s, 0);
+  s = minigolf.leave!(step(s), 0);
+  s = step(shoot(near(s, 1), 1, [0, -0.3], 0));
+  expect([early < late, until(s, 1) < late]).toEqual([true, true]);
+  expect(view(s)).toMatchObject({ phase: 'score', scores: [0, 1, 10], ties: [0, until(s, 1), Math.max(early, until(s, 1))] });
+});
+
+test('the scores show for four seconds after the last ball lies still, also when it rolls on after the 60 seconds, and that costs no time', () => {
+  for (const stops of [[], [100, 3000, 1000]]) {
+    let s = order(playing(start(3, false, 'ijs')), 0);
+    const { cut } = s;
+    wait(cut! - 100 - now(s));
+    s = shoot(shoot(s, 1, [0.06, -0.6]), 2, MISS);
+    s = step(s);
+    const over = s.since + 4000, still = until(s, 1);
+    expect([still - cut! > 6000, over - Date.now()]).toEqual([true, still - cut! + 4000]);
+    for (const gone of stops) {
+      wait(gone);
+      s = resume(JSON.parse(JSON.stringify(s)));
+      expect(Date.now() + minigolf.timer!(s)!.ms).toBe(over);
+    }
+    expect(view(s)).toMatchObject({ phase: 'score', ms: 0, scores: [1, 10, 10], ties: [until(s, 0), cut, cut] });
+    s = step(s);
+    expect([Date.now(), view(s).phase, view(s).number]).toEqual([over, 'load', 2]);
+  }
+});
+
+test('a ball in the water at the end is back before the scores, and nobody waits for the ball of who left', () => {
+  let s = { ...playing(start(3)), holes: ['brug', 'heuvel', 'molen'] };
+  s = { ...s, balls: s.balls.map((b) => ({ ...b, at: lie(HOLES.brug, -1.5, -3) })) };
+  s = step(putt(s, 0));
+  const { cut } = s;
+  wait(cut! - 100 - now(s));
+  s = shoot(s, 1, [0, -0.5]);
+  expect(s.balls[1].shot!.lost).toBe(true);
+  const end = s.since + cut!;
+  expect(step(s).since).toBe(end + until(s, 1) + 2000 - cut!);
+  vi.setSystemTime(end - 100);
+  expect(step(minigolf.leave!(s, 1)).since).toBe(end);
 });

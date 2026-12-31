@@ -112,10 +112,10 @@ export function Invited({ invite, send }: { invite: Snapshot['invite']; send: Se
   );
 }
 
-/** The two players on top of a game, with a crown for who leads; the one whose turn it is lights up. */
-export function Scores({ room, me, score = room.wins, turn = null, marks }: { room: Room; me: string; score?: number[]; turn?: Seat | null; marks?: [ReactNode, ReactNode] }) {
+/** The two players on top of a game, with a crown for who leads, which with `fewest` is the lowest score; the one whose turn it is lights up. */
+export function Scores({ room, me, score = room.wins, fewest = false, turn = null, marks }: { room: Room; me: string; score?: number[]; fewest?: boolean; turn?: Seat | null; marks?: [ReactNode, ReactNode] }) {
   const them = otherSeat(room.seat), two = room.opponent !== null || !WITH_REGION.includes(room.game), computer = room.opponent?.name ?? 'Computer';
-  const lead = score[room.seat] - score[them];
+  const lead = (score[room.seat] - score[them]) * (fewest ? -1 : 1), ahead = lead > 0 ? room.seat : them;
   const card = (seat: Seat, name: string, leads: boolean) => (
     <div className={`relative flex min-w-0 flex-1 items-center gap-3 rounded-3xl px-4 py-3 max-sm:gap-2 max-sm:px-3 short:py-2 transition-colors duration-300 ${turn === null || turn === seat ? 'bg-base-100 text-base-content' : 'bg-(--gd) text-white'}`}>
       {marks?.[seat]}
@@ -132,7 +132,7 @@ export function Scores({ room, me, score = room.wins, turn = null, marks }: { ro
         {card(room.seat, me, two && lead > 0)}
         {two && card(them, computer, lead < 0)}
       </div>
-      {two && <p className="-mb-2 pt-1.5 text-center leading-tight short:-mb-2.5 short:pt-1 short:text-sm">{lead === 0 ? `Het staat ${score[0]}-${score[1]}` : `${lead > 0 ? 'Jij' : computer} staat voor met ${Math.max(...score)}-${Math.min(...score)}`}</p>}
+      {two && <p className="-mb-2 pt-1.5 text-center leading-tight short:-mb-2.5 short:pt-1 short:text-sm">{lead === 0 ? `Het staat ${score[0]}-${score[1]}` : `${lead > 0 ? 'Jij' : computer} staat voor met ${score[ahead]}-${score[otherSeat(ahead)]}`}</p>}
     </div>
   );
 }

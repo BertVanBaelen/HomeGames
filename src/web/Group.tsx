@@ -6,12 +6,13 @@ import { ranking, upcoming } from '../shared/ranking.ts';
 import type { Send } from './server.ts';
 import { Avatar, celebrate, Crown, GameButton, Lost, Modal, nameOf, pop, TimeBar } from './ui.tsx';
 
-/** What the games for a group have in common. Only Uno has turns, and players who are out, and only minigolf tells equal points apart. */
-type Scored = { scores: number[] } & Partial<Pick<UnoView, 'out' | 'turn' | 'dir' | 'paused'> & Pick<GolfView, 'ties'>>;
+/** What the games for a group have in common. Only Uno has turns, and players who are out. Only minigolf counts strokes, and tells equal ones apart. */
+type Scored = { scores: number[] } & Partial<Pick<UnoView, 'out' | 'turn' | 'dir' | 'paused'> & Pick<GolfView, 'ties' | 'fewest'>>;
 type Of<V = Scored> = { room: Room; view: V };
 
 const players = (n: number) => (n === 1 ? '1 speler' : `${n} spelers`);
-const has = ({ game }: Room, { scores, out }: Scored, seat: Seat) => (game === 'minigolf' ? (scores[seat] === 1 ? '1 punt' : `${scores[seat]} punten`) : !out ? `${scores[seat]} juist` : out.includes(seat) ? 'is uit' : scores[seat] === 1 ? '1 kaart' : `${scores[seat]} kaarten`);
+export const strokes = (n: number) => (n === 1 ? '1 slag' : `${n} slagen`);
+const has = ({ game }: Room, { scores, out }: Scored, seat: Seat) => (game === 'minigolf' ? strokes(scores[seat]) : !out ? `${scores[seat]} juist` : out.includes(seat) ? 'is uit' : scores[seat] === 1 ? '1 kaart' : `${scores[seat]} kaarten`);
 
 /** Who leads and where you are. A tap opens the whole ranking. */
 export function Standing({ room, view, onOpen }: Of & { onOpen: () => void }) {
@@ -24,8 +25,15 @@ export function Standing({ room, view, onOpen }: Of & { onOpen: () => void }) {
       ) : (
         <>
           <Crown />
-          {first.length === 1 && <Avatar name={room.group![first[0].seat].name} size={32} />}
-          <span className="min-w-0 flex-1 truncate"><strong className="font-extrabold">{first.length === 1 ? nameOf(room, first[0].seat) : `${players(first.length)} met`}</strong> {has(room, view, first[0].seat)}</span>
+          {first.length === 1 ? (
+            <>
+              <Avatar name={room.group![first[0].seat].name} size={32} />
+              {/* Only the name is cut off when there is no room, with some space for a last letter that leans over. */}
+              <span className="flex min-w-0 flex-1 whitespace-pre"><strong className="-mr-1 truncate pr-1 font-extrabold">{nameOf(room, first[0].seat)}</strong><span className="shrink-0"> {has(room, view, first[0].seat)}</span></span>
+            </>
+          ) : (
+            <span className="min-w-0 flex-1 truncate"><strong className="font-extrabold">{players(first.length)} met</strong> {has(room, view, first[0].seat)}</span>
+          )}
         </>
       )}
       <span className="shrink-0">Jij <strong className="font-display text-xl">{mine.place}e</strong> van {rank.length}</span>

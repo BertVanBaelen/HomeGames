@@ -12,6 +12,8 @@ export interface Solo extends Choice {
   state: any;
   round: number;
   wins: number[];
+  /** `Date.now()` when everything stood still, for as long as it does. */
+  stopped?: number;
 }
 
 const deal = ({ game, region, type }: Choice, round: number) => games[game].start(round % 2 === 0 ? 1 : 0, true, region ? REGIONS[region] : undefined, type);
@@ -64,10 +66,12 @@ export function soloRoom(solo: Solo): Room {
   };
 }
 
-/** The game after everything stood still, for example because the page was closed. Only a game with a clock of its own notices. */
+/** The game while everything stands still. Only a game with a clock of its own notices. */
+export const stopSolo = (solo: Solo, stopped = Date.now()): Solo => (games[solo.game].resume ? { ...solo, stopped } : solo);
+/** The game after everything stood still, for example because the page was closed. */
 export function resumeSolo(solo: Solo): Solo {
-  const { resume } = games[solo.game];
-  return resume ? { ...solo, state: resume(solo.state) } : solo;
+  const { resume } = games[solo.game], { stopped = null, ...rest } = solo;
+  return resume ? { ...rest, state: resume(solo.state, stopped) } : solo;
 }
 
 /** A saved game, or null when it is not one we can continue. */
