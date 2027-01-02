@@ -163,8 +163,9 @@ test('the keyboard hits, and the ball stays there after a reload and while nobod
   // The countdown of 3 seconds starts before there is anything to draw on, so a slow page never shows it. It stays in the number of phases: one for the countdown, one for playing.
   const saved = () => page.evaluate(() => localStorage.getItem('solo')!), state = async (): Promise<GolfState> => JSON.parse(await saved()).state;
   const there = await ball(page), { run, since } = await state(), least = Date.now() - since, url = page.url();
+  // The page says itself when it noticed: a busy one is later than this test, and its clock goes on until then.
+  await page.evaluate(() => document.addEventListener('visibilitychange', () => { localStorage.left = Date.now(); }));
   await page.goto('about:blank');
-  const most = Date.now() - since;
   await page.waitForTimeout(3000);
   await page.goto(url);
   await free(page);
@@ -172,7 +173,7 @@ test('the keyboard hits, and the ball stays there after a reload and while nobod
   const { run: later, played } = await state();
   expect([await ball(page), later]).toEqual([there, run + 2]);
   expect(played).toBeGreaterThanOrEqual(least);
-  expect(played).toBeLessThanOrEqual(most);
+  expect(played).toBeLessThanOrEqual(await page.evaluate(() => Number(localStorage.left)) - since);
 
   // Nobody sees it any more while a ball rolls, so that one goes back and costs nothing. The clock stops first, or the ball may lie still before this test looks.
   const clock = (more: number) => page.evaluate((more) => { const now = Date.now() + more; Date.now = () => now; return now; }, more);
